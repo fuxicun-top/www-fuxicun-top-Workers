@@ -52,7 +52,23 @@ export async function onRequest(context) {
     html = html.replace(/<title>.*?<\/title>/, '<title>' + pageTitle + ' - 福溪村</title>');
     html = html.replace('页面 - 福溪村', pageTitle + ' - 福溪村');
     if (pageDesc) {
-      html = html.replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + pageDesc + '">');
+      if (/<meta name="description"[^>]*>/.test(html)) {
+        html = html.replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + pageDesc + '">');
+      } else {
+        html = html.replace('</title>', '</title>\n  <meta name="description" content="' + pageDesc + '">');
+      }
+    }
+    // canonical 与 OG：规范 URL 固定为 www 域名下的 /p/<slug>
+    var canonicalUrl = 'https://www.fuxicun.top/p/' + encodeURIComponent(slug);
+    if (html.indexOf('rel="canonical"') === -1) {
+      html = html.replace('</head>',
+        '  <link rel="canonical" href="' + canonicalUrl + '">\n' +
+        '  <meta property="og:title" content="' + pageTitle + ' - 福溪村">\n' +
+        (pageDesc ? '  <meta property="og:description" content="' + pageDesc + '">\n' : '') +
+        '  <meta property="og:type" content="website">\n' +
+        '  <meta property="og:url" content="' + canonicalUrl + '">\n' +
+        '  <meta property="og:image" content="https://www.fuxicun.top/images/banners/banner1.svg">\n' +
+        '</head>');
     }
 
     return new Response(html, {

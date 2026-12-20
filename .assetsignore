@@ -6,3 +6,15 @@ node_modules/
 .git/
 *.mp4
 dist/
+
+# 配置与源码不作为静态资源公开（防止 wrangler 配置、依赖清单、函数源码被直接访问）
+wrangler.jsonc
+wrangler.toml
+wrangler.jsonc.example
+wrangler.toml.example
+package.json
+package-lock.json
+functions/
+*.md
+.gitignore
+.assetsignore
