@@ -66,19 +66,19 @@
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">快速导航</h4>' +
         '<div class="footer-links">' +
-          '<a href="/about.html">走进福溪</a>' +
-          '<a href="/culture.html">理学文化</a>' +
-          '<a href="/scenery.html">古村风貌</a>' +
-          '<a href="/travel.html">旅游指南</a>' +
+          '<a href="/about">走进福溪</a>' +
+          '<a href="/culture">理学文化</a>' +
+          '<a href="/scenery">古村风貌</a>' +
+          '<a href="/travel">旅游指南</a>' +
         '</div>' +
       '</div>' +
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">社区</h4>' +
         '<div class="footer-links">' +
-          '<a href="/news.html">新闻动态</a>' +
-          '<a href="/articles.html">全部文章</a>' +
-          '<a href="/articles.html?category=villager-stories">村民故事</a>' +
-          '<a href="/gallery.html">图片画廊</a>' +
+          '<a href="/news">新闻动态</a>' +
+          '<a href="/articles">全部文章</a>' +
+          '<a href="/articles?category=villager-stories">村民故事</a>' +
+          '<a href="/gallery">图片画廊</a>' +
         '</div>' +
       '</div>' +
       '<div class="footer-section">' +

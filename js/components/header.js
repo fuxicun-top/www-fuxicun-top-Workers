@@ -9,13 +9,13 @@
   // 默认导航（API 加载失败时的降级方案）
   var defaultNavItems = [
     { name: '首页', url: '/', is_external: 0 },
-    { name: '走进福溪', url: '/about.html', is_external: 0 },
-    { name: '理学文化', url: '/culture.html', is_external: 0 },
-    { name: '古村风貌', url: '/scenery.html', is_external: 0 },
-    { name: '民族文化', url: '/ethnic.html', is_external: 0 },
-    { name: '旅游指南', url: '/travel.html', is_external: 0 },
-    { name: '新闻动态', url: '/news.html', is_external: 0 },
-    { name: '全部文章', url: '/articles.html', is_external: 0 }
+    { name: '走进福溪', url: '/about', is_external: 0 },
+    { name: '理学文化', url: '/culture', is_external: 0 },
+    { name: '古村风貌', url: '/scenery', is_external: 0 },
+    { name: '民族文化', url: '/ethnic', is_external: 0 },
+    { name: '旅游指南', url: '/travel', is_external: 0 },
+    { name: '新闻动态', url: '/news', is_external: 0 },
+    { name: '全部文章', url: '/articles', is_external: 0 }
   ];
 
   function initHeader() {
