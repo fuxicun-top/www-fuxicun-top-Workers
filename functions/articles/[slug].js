@@ -228,7 +228,7 @@ function generateArticlePage(article) {
     '            <span>' + (article.views || 0) + ' 浏览</span>\n' +
     '          </div>\n' +
     '        </div>\n' +
-    (article.cover_image ? '        <img src="' + escapeHtml(article.cover_image) + '" alt="' + escapeHtml(article.title) + '" class="article-detail__cover" loading="lazy">\n' : '') +
+    (article.cover_image && (article.content || '').indexOf(article.cover_image) === -1 ? '        <img src="' + escapeHtml(article.cover_image) + '" alt="' + escapeHtml(article.title) + '" class="article-detail__cover" loading="lazy">\n' : '') +
     '        <div class="article-detail__content">' + renderMarkdown(article.content || '') + '</div>\n' +
     '        <div class="article-detail__actions">\n' +
     '          <button class="btn-like" id="btn-like">\n' +

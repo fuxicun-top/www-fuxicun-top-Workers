@@ -345,7 +345,7 @@
     }
 
     var date = Utils.formatDate(article.published_at || article.created_at);
-    var cover = article.cover_image
+    var cover = article.cover_image && (!article.content || article.content.indexOf(article.cover_image) === -1)
       ? '<img src="' + article.cover_image + '" alt="' + Utils.escapeHtml(article.title) + '" class="article-detail__cover" loading="lazy">'
       : '';
 
