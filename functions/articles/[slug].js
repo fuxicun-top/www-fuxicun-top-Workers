@@ -42,7 +42,7 @@ export async function onRequest(context) {
   try {
     var article = await env.FUXICUN_DB.prepare(
       `SELECT a.id, a.title, a.slug, a.content, a.excerpt, a.cover_image,
-              a.published_at, a.updated_at, a.views, a.likes,
+              a.published_at, a.updated_at, a.views, a.likes, a.category_id,
               COALESCE(u.display_name, u.username) AS author_name,
               c.name AS category_name, c.slug AS category_slug
        FROM articles a
@@ -55,7 +55,7 @@ export async function onRequest(context) {
       // slug 未找到，尝试按标题模糊匹配
       article = await env.FUXICUN_DB.prepare(
         `SELECT a.id, a.title, a.slug, a.content, a.excerpt, a.cover_image,
-                a.published_at, a.updated_at, a.views, a.likes,
+                a.published_at, a.updated_at, a.views, a.likes, a.category_id,
                 COALESCE(u.display_name, u.username) AS author_name,
                 c.name AS category_name, c.slug AS category_slug
          FROM articles a
@@ -72,8 +72,25 @@ export async function onRequest(context) {
       }
     }
 
+    // 相关阅读：同分类与标题关键词优先，排除自身，服务端直出内链
+    var relatedArticles = [];
+    try {
+      var relatedResult = await env.FUXICUN_DB.prepare(
+        `SELECT a.id, a.title, a.slug, a.excerpt, a.cover_image,
+                a.published_at, a.category_id, c.name AS category_name
+         FROM articles a
+         LEFT JOIN categories c ON a.category_id = c.id
+         WHERE a.status = 'published' AND a.id != ? AND a.slug IS NOT NULL AND a.slug != ''
+         ORDER BY a.published_at DESC
+         LIMIT 50`
+      ).bind(article.id).all();
+      relatedArticles = pickRelatedArticles(article, (relatedResult && relatedResult.results) || [], 4);
+    } catch (e) {
+      console.error('相关文章查询失败:', e.message);
+    }
+
     // 生成带 SEO 标签的 HTML 页面
-    var html = generateArticlePage(article);
+    var html = generateArticlePage(article, relatedArticles);
     return new Response(html, {
       status: 200,
       headers: {
@@ -116,7 +133,7 @@ function renderMarkdown(md) {
  * @param {Object} article - 文章数据对象
  * @returns {string} 完整的 HTML 页面字符串
  */
-function generateArticlePage(article) {
+function generateArticlePage(article, relatedArticles) {
   var baseUrl = 'https://www.fuxicun.top';
   var articleUrl = baseUrl + '/articles/' + (article.slug || article.id);
   var title = escapeHtml(article.title) + ' - 福溪村';
@@ -213,7 +230,7 @@ function generateArticlePage(article) {
     '      <nav class="breadcrumb">\n' +
     '        <a href="/">首页</a>\n' +
     '        <span class="breadcrumb__sep">/</span>\n' +
-    '        <a href="/articles.html">新闻动态</a>\n' +
+    '        <a href="/articles">全部文章</a>\n' +
     '        <span class="breadcrumb__sep">/</span>\n' +
     '        <span class="breadcrumb__current">' + escapeHtml(article.title) + '</span>\n' +
     '      </nav>\n' +
@@ -236,6 +253,7 @@ function generateArticlePage(article) {
     '          </button>\n' +
     '        </div>\n' +
     '      </article>\n' +
+    renderRelatedSection(relatedArticles) +
     // 评论区
     '      <section class="comments-section" id="comments-section">\n' +
     '        <h3 class="comments-title">评论</h3>\n' +
@@ -267,6 +285,54 @@ function generateArticlePage(article) {
     '  <script src="/js/pages/article-detail.js"></script>\n' +
     '</body>\n' +
     '</html>';
+}
+
+/**
+ * 挑选相关文章：同分类加权，标题共享关键词加权，其次按发布时间新近排序
+ */
+function pickRelatedArticles(article, candidates, limit) {
+  var keywords = ['潇贺古道', '百柱庙', '火把节', '周敦颐', '风雨桥', '古建筑', '旅游攻略', '理学', '瑶族', '岔山', '秀水'];
+  var title = article.title || '';
+  var scored = candidates.map(function (item, index) {
+    var score = 0;
+    if (article.category_id && item.category_id === article.category_id) score += 3;
+    keywords.forEach(function (kw) {
+      if (title.indexOf(kw) !== -1 && (item.title || '').indexOf(kw) !== -1) score += 2;
+    });
+    return { item: item, score: score, index: index };
+  });
+  scored.sort(function (a, b) {
+    return b.score - a.score || a.index - b.index;
+  });
+  return scored.slice(0, limit).map(function (entry) { return entry.item; });
+}
+
+/**
+ * 相关阅读区块（服务端直出，爬虫无需 JS 即可看到内链）
+ */
+function renderRelatedSection(relatedArticles) {
+  var cards = (relatedArticles || []).map(function (item) {
+    var date = (item.published_at || '').substring(0, 10);
+    var cover = item.cover_image
+      ? '          <a href="/articles/' + escapeHtml(item.slug) + '"><img src="' + escapeHtml(item.cover_image) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" style="width:100%;height:140px;object-fit:cover;border-radius:8px 8px 0 0;display:block;"></a>\n'
+      : '';
+    return '        <article style="border:1px solid var(--color-border,#e5e5e5);border-radius:8px;overflow:hidden;background:var(--color-bg,#fff);">\n' +
+      cover +
+      '          <div style="padding:14px 16px;">\n' +
+      '            <p style="margin:0 0 6px;font-size:13px;color:var(--color-text-secondary,#666);">' + escapeHtml(item.category_name || '福溪村') + (date ? ' · ' + date : '') + '</p>\n' +
+      '            <h3 style="margin:0 0 8px;font-size:16px;line-height:1.5;"><a href="/articles/' + escapeHtml(item.slug) + '">' + escapeHtml(item.title) + '</a></h3>\n' +
+      (item.excerpt ? '            <p style="margin:0;font-size:14px;line-height:1.6;color:var(--color-text-secondary,#666);">' + escapeHtml(item.excerpt.substring(0, 80)) + '</p>\n' : '') +
+      '          </div>\n' +
+      '        </article>\n';
+  }).join('');
+
+  return '      <section class="related-articles" style="margin:40px 0;">\n' +
+    '        <h2 style="font-size:22px;margin:0 0 18px;">相关阅读 · 继续了解福溪村</h2>\n' +
+    (cards
+      ? '        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">\n' + cards + '        </div>\n'
+      : '') +
+    '        <p style="margin:18px 0 0;"><a href="/articles">← 返回全部文章</a> · <a href="/news">新闻动态</a> · <a href="/">福溪村官网首页</a></p>\n' +
+    '      </section>\n';
 }
 
 /**

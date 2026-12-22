@@ -184,6 +184,9 @@
   }
 
   async function loadArticlesForModule(containerId, mode, count, slots, categories) {
+    // “最新文章”模块按全站最新排序，不受分类限制，
+    // 避免新发布的游记/攻略因分类不在配置内而无法在首页露出。
+    if (mode === 'auto_latest') categories = [];
     try {
       var articles = [];
       var usedIds = new Set();
