@@ -2,6 +2,10 @@
 
 广西贺州市富川瑶族自治县朝东镇福溪村官方网站，基于 Cloudflare Workers + Assets 全栈构建，零服务器成本。
 
+> **官网：[https://www.fuxicun.top](https://www.fuxicun.top)**
+>
+> 广西富川瑶族自治县朝东镇福溪村官网 · 千年古村 · 百柱庙 · 潇贺古道
+
 > 最后部署：2026-06-07
 
 ## 项目简介
