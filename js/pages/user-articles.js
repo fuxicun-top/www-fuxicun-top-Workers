@@ -1,7 +1,7 @@
 // ========================================
 // 文件说明：我的文章列表页脚本（卡片列表 + 状态筛选 + 标题搜索）
 // 文件路径：js/pages/user-articles.js
-// 接口：GET /api/user/articles?status=&keyword=&page=&limit=
+// 接口：GET /api/user/articles?status=&keyword=&page=&pageSize=
 //       DELETE /api/user/articles/:id
 // 返回结构沿用现有列表接口：data.list / data.total / data.page / data.pageSize
 // ========================================
@@ -162,7 +162,7 @@
     syncUrl();
 
     var seq = ++requestSeq;
-    var params = { page: currentPage, limit: PAGE_LIMIT };
+    var params = { page: currentPage, pageSize: PAGE_LIMIT };
     if (currentStatus) params.status = currentStatus;
     if (currentKeyword) params.keyword = currentKeyword;
 
@@ -177,8 +177,15 @@
       var list = data.list || data.items || (Array.isArray(data) ? data : []);
       var total = typeof data.total === 'number' ? data.total : list.length;
       var page = data.page || currentPage;
-      var pageSize = data.pageSize || data.limit || PAGE_LIMIT;
-      currentPage = page;
+      var pageSize = data.pageSize || PAGE_LIMIT;
+      // 页码越界（?page=999 / 删光本页）自动回退到最后一页
+      if (list.length === 0 && total > 0 && currentPage > 1) {
+        currentPage = Math.max(1, Math.ceil(total / pageSize));
+        loadArticles();
+        return;
+      }
+      if (total === 0) currentPage = 1;
+      else currentPage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
       lastItemCount = list.length;
       renderArticles(list);
       if (typeof Pagination !== 'undefined') {
@@ -243,7 +250,7 @@
       var title = article.title || '（无标题）';
       var excerpt = article.excerpt || article.summary || '';
       var category = article.category_name || article.category || '';
-      var cover = article.cover_image || article.cover || '';
+      var cover = Utils.safeUrl(article.cover_image || article.cover || '', '');
       var date = article.created_at ? Utils.formatDate(article.created_at) : '';
       var views = article.views || article.view_count || 0;
 
@@ -269,7 +276,7 @@
           '<div class="my-article-card__meta">' +
             (category ? '<span>📁 ' + Utils.escapeHtml(category) + '</span>' : '') +
             (date ? '<span>🗓 ' + Utils.escapeHtml(date) + '</span>' : '') +
-            '<span>👁 ' + views + ' 浏览</span>' +
+            '<span>👁 ' + Utils.escapeHtml(views) + ' 浏览</span>' +
           '</div>' +
         '</div>' +
         '<div class="my-article-card__actions">' +

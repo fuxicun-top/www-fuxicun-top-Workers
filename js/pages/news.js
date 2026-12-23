@@ -31,14 +31,6 @@
     loadNews();
   }
 
-  // 默认新闻（API 不用时显示，仅通知公告和村内新闻）
-  function getDefaultNews() {
-    return [
-      { title: '关于福溪村官方网站正式上线的公告', category_name: '通知公告', excerpt: '福溪村官方网站正式上线。本站系统展示福溪历史文化、古建筑、民族风情与旅游信息，支持游客与注册用户两种互动方式。', cover_image: '/images/about/village-overview.svg', author_name: '福溪村', created_at: '2026-05-23', views: 0, id: 7 },
-      { title: '千年古村 山水人和：央视镜头下的福溪', category_name: '村内新闻', excerpt: '2025年央视"文化中国行"以《千年古村 山水人和》为题报道福溪。这座始建于宋代、地处湘桂粤三省交界、2012年列入首批中国传统村落的古村，正以理学文化与潇贺古道为核心IP焕发新生。', cover_image: '/images/banners/banner1.svg', author_name: '福溪村', created_at: '2026-05-17', views: 0, id: 1 }
-    ];
-  }
-
   async function loadNews() {
     var container = document.getElementById('news-list');
     container.innerHTML = '<div class="skeleton" style="height:170px;border-radius:var(--radius-lg);"></div>'.repeat(3);
@@ -72,15 +64,23 @@
       var start = (currentPage - 1) * CONFIG.PAGE_SIZE;
       var pageArticles = allArticles.slice(start, start + CONFIG.PAGE_SIZE);
 
+      if (pageArticles.length === 0 && total > 0 && currentPage > 1) {
+        currentPage = Math.max(1, Math.ceil(total / CONFIG.PAGE_SIZE));
+        loadNews();
+        return;
+      }
       if (pageArticles.length > 0) {
         renderNews(pageArticles);
         renderPagination(total, currentPage, CONFIG.PAGE_SIZE);
       } else {
-        renderNews(getDefaultNews());
+        renderNews([]);
+        var pg = document.getElementById('pagination');
+        if (pg) pg.innerHTML = '';
       }
     } catch (e) {
-      // API 失败，显示默认新闻
-      renderNews(getDefaultNews());
+      container.innerHTML = '<div class="empty-state">加载失败，请稍后重试</div>';
+      var pg2 = document.getElementById('pagination');
+      if (pg2) pg2.innerHTML = '';
     }
   }
 
@@ -97,11 +97,11 @@
 
     container.innerHTML = display.map(function(article) {
       var date = Utils.formatDate(article.published_at || article.created_at);
-      var cover = article.cover_image || '/images/default-cover.svg';
-      var url = article.slug ? '/articles/' + article.slug : '/article-detail.html?id=' + article.id;
+      var cover = Utils.safeUrl(article.cover_image, '/images/default-cover.svg');
+      var url = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
 
       return '<a href="' + url + '" class="news-item">' +
-        '<img src="' + cover + '" alt="' + Utils.escapeHtml(article.title) + '" class="news-item__image" loading="lazy">' +
+        '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="news-item__image" loading="lazy">' +
         '<div class="news-item__content">' +
           (article.category_name ? '<span class="news-item__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="news-item__title">' + Utils.escapeHtml(article.title) + '</h3>' +
@@ -109,7 +109,7 @@
           '<div class="news-item__meta">' +
             '<span>' + Utils.escapeHtml(article.author_name || '匿名') + '</span>' +
             '<span>' + date + '</span>' +
-            '<span>' + (article.views || 0) + ' 浏览</span>' +
+            '<span>' + Utils.escapeHtml(article.views || 0) + ' 浏览</span>' +
           '</div>' +
         '</div>' +
       '</a>';

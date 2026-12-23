@@ -13,6 +13,8 @@
   var editor = null;
   var submitting = false;
   var originalStatus = null; // 原文章状态：已发布文章提交时不带 status，避免被打回待审核下线
+  var articleLoaded = false; // 加载成功前禁用保存，防止空白覆盖原文
+  var saved = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -21,15 +23,16 @@
 
     var params = new URLSearchParams(window.location.search);
     articleId = params.get('id');
-    if (!articleId) {
-      Toast.error('文章ID不存在');
+    if (!articleId || !/^\d+$/.test(articleId)) {
+      Toast.error('文章ID不合法');
       window.location.href = '/user/articles.html';
       return;
     }
+    articleId = parseInt(articleId, 10);
     $('article-id').value = articleId;
 
     editor = ArticleEditor.create('#article-editor', {
-      storageKey: 'fuxicun:article-draft:user-edit:' + articleId,
+      storageKey: 'fuxicun:article-draft:user-edit:' + ((Auth.getUser() || {}).id || 'anon') + ':' + articleId,
       collectDraft: function() {
         return {
           title: $('article-title').value,
@@ -60,10 +63,12 @@
     $('cover-remove').onclick = function() { setCover(''); editor.scheduleAutosave(); };
     window.removeCover = function() { setCover(''); };
 
+    setSaveDisabled(true);
     document.addEventListener('keydown', function(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        saveArticle('draft');
+        // 已发布文章 Ctrl+S 保存修改（不转草稿），其余存草稿
+        saveArticle(originalStatus === 'published' ? 'pending' : 'draft');
       }
     });
 
@@ -71,6 +76,11 @@
     loadCategories()
       .then(loadArticle)
       .then(function() { editor.checkDraft(); });
+  }
+
+  function setSaveDisabled(disabled) {
+    var d = $('btn-save-draft'); if (d) d.disabled = disabled;
+    var s = $('btn-save'); if (s) s.disabled = disabled;
   }
 
   async function loadCategories() {
@@ -94,6 +104,8 @@
     try {
       var result = await API.get('/user/articles/' + articleId);
       if (result.success) {
+        articleLoaded = true;
+        setSaveDisabled(false);
         var article = result.data;
         originalStatus = article.status || null;
         if (originalStatus === 'published') $('btn-save').textContent = '保存修改';
@@ -104,11 +116,11 @@
         if (article.category_id) $('category-select').value = article.category_id;
         setCover(article.cover_image || '');
       } else {
-        Toast.error('文章不存在');
-        window.location.href = '/user/articles.html';
+        Toast.error('文章不存在（保存已禁用）');
+        setTimeout(function() { window.location.href = '/user/articles.html'; }, 1200);
       }
     } catch (e) {
-      Toast.error('加载文章失败: ' + e.message);
+      Toast.error('加载文章失败，保存已禁用，请刷新重试: ' + e.message);
     }
   }
 
@@ -150,7 +162,8 @@
   }
 
   async function saveArticle(status) {
-    if (submitting) return;
+    if (submitting || saved) return;
+    if (!articleLoaded) { Toast.error('文章尚未加载成功，不能保存'); return; }
     var title = $('article-title').value.trim();
     var content = editor.getValue().trim();
     var excerpt = $('article-excerpt').value.trim();
@@ -181,6 +194,7 @@
       if (!(status === 'pending' && originalStatus === 'published')) data.status = status;
       var result = await API.put('/articles/' + articleId, data);
       if (result.success) {
+        saved = true; // 跳转前保持禁用，防重复提交
         editor.clearDraft();
         Toast.success(status === 'draft' ? '草稿已保存' : (originalStatus === 'published' ? '修改已保存' : '文章已提交审核'));
         setTimeout(function() { window.location.href = '/user/articles.html'; }, 1200);
@@ -191,9 +205,11 @@
       Toast.error(e.message);
     } finally {
       submitting = false;
-      btnDraft.disabled = false;
-      btnSubmit.disabled = false;
-      activeBtn.textContent = originalText;
+      if (!saved) {
+        btnDraft.disabled = false;
+        btnSubmit.disabled = false;
+        activeBtn.textContent = originalText;
+      }
     }
   }
 

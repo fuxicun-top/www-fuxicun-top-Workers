@@ -9,6 +9,7 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {string} 当前状态筛选 */
   var currentStatus = '';
@@ -81,6 +82,7 @@
    * 加载评论列表
    */
   async function loadComments() {
+    var seq = ++loadSeq;
     var tbody = document.getElementById('comments-tbody');
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">加载中...</td></tr>';
 
@@ -90,10 +92,16 @@
       if (currentKeyword) params.keyword = currentKeyword;
 
       var result = await API.get('/admin/comments', params);
-      if (result.success) {
+
+      if (seq !== loadSeq) return;      if (result.success) {
         selectedIds.clear();
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadComments();
+                  return;
+                }
         renderComments(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         updateBatchBar();
@@ -101,7 +109,7 @@
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">加载失败</td></tr>';
       }
     } catch (e) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:#c62828;">加载失败: ' + e.message + '</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:#c62828;">加载失败: ' + Utils.escapeHtml(e.message) + '</td></tr>';
     }
   }
 
@@ -117,7 +125,7 @@
     }
 
     tbody.innerHTML = comments.map(function(comment) {
-      var statusClass = 'status-tag--' + comment.status;
+      var statusClass = 'status-tag--' + String(comment.status || '').replace(/[^a-z0-9_-]/gi, '');
       var statusText = { approved: '已通过', pending: '待审核', rejected: '已拒绝' }[comment.status] || comment.status;
 
       var content = Utils.escapeHtml(comment.content || '');
@@ -129,7 +137,7 @@
         '<td class="comment-content-cell" title="' + Utils.escapeHtml(comment.content) + '">' + content + '</td>' +
         '<td>' + Utils.escapeHtml(comment.username || '匿名') + '</td>' +
         '<td><a href="/article-detail.html?id=' + comment.article_id + '" class="comment-article-link" target="_blank">' + Utils.escapeHtml(comment.article_title || '已删除') + '</a></td>' +
-        '<td><span class="status-tag ' + statusClass + '">' + statusText + '</span></td>' +
+        '<td><span class="status-tag ' + statusClass + '">' + Utils.escapeHtml(statusText) + '</span></td>' +
         '<td>' + Utils.formatDate(comment.created_at) + '</td>' +
         '<td>' + renderActions(comment) + '</td>' +
       '</tr>';
@@ -256,7 +264,7 @@
    * 渲染分页
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条评论';
     Pagination.render('pagination', page, totalPages, 'CommentsPage.goToPage');
   }

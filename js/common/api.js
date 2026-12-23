@@ -38,20 +38,37 @@ var API = (function() {
     }
 
     var response = await fetch(url, options);
-    var result = await response.json();
+    var result = await parseJsonResponse(response);
 
     if (response.status === 401) {
       Storage.remove('token');
       Storage.remove('user');
-      window.location.href = '/login.html';
-      return result;
+      window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+      // 中断调用链，避免跳转竞态下继续走失败分支
+      var authErr = new Error((result && result.message) || '登录已过期，请重新登录');
+      authErr.isAuthError = true;
+      throw authErr;
     }
 
     if (!response.ok) {
-      throw new Error(result.message || '请求失败');
+      throw new Error((result && result.message) || ('请求失败（HTTP ' + response.status + '）'));
     }
 
     return result;
+  }
+
+  // 非 JSON 响应（502/HTML 错误页等）给出中文错误，不抛英文解析异常
+  async function parseJsonResponse(response) {
+    var text = await response.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      if (!response.ok) {
+        throw new Error('服务器异常（HTTP ' + response.status + '），请稍后重试');
+      }
+      throw new Error('服务器返回数据异常，请稍后重试');
+    }
   }
 
   return {
@@ -60,6 +77,31 @@ var API = (function() {
     put: function(path, data) { return request('PUT', path, data); },
     del: function(path) { return request('DELETE', path); },
     'delete': function(path) { return request('DELETE', path); },
+
+    // 头像上传：POST /user/avatar，字段名 avatar，落库 users.avatar
+    uploadAvatar: async function(file) {
+      var token = Storage.get('token');
+      var formData = new FormData();
+      formData.append('avatar', file);
+      var response = await fetch(CONFIG.API_BASE + '/user/avatar', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token },
+        body: formData
+      });
+      var result = await parseJsonResponse(response);
+      if (response.status === 401) {
+        Storage.remove('token');
+        Storage.remove('user');
+        window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+        var authErr = new Error((result && result.message) || '登录已过期，请重新登录');
+        authErr.isAuthError = true;
+        throw authErr;
+      }
+      if (!response.ok) {
+        throw new Error((result && result.message) || ('上传失败（HTTP ' + response.status + '）'));
+      }
+      return result;
+    },
 
     upload: async function(file, type) {
       var token = Storage.get('token');
@@ -74,9 +116,17 @@ var API = (function() {
         body: formData
       });
 
-      var result = await response.json();
+      var result = await parseJsonResponse(response);
+      if (response.status === 401) {
+        Storage.remove('token');
+        Storage.remove('user');
+        window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+        var authErr = new Error((result && result.message) || '登录已过期，请重新登录');
+        authErr.isAuthError = true;
+        throw authErr;
+      }
       if (!response.ok) {
-        throw new Error(result.message || '上传失败');
+        throw new Error((result && result.message) || ('上传失败（HTTP ' + response.status + '）'));
       }
       return result;
     }

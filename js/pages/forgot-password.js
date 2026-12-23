@@ -35,7 +35,7 @@ var ForgotPassword = (function() {
   }
 
   function getTurnstileToken() {
-    return window._turnstileToken || (isLocalDev ? 'XXXX.DUMMY.TOKEN.XXXX' : null);
+    return window._turnstileToken || '';
   }
 
   function resetTurnstile() {
@@ -80,7 +80,8 @@ var ForgotPassword = (function() {
 
       if (result.data && result.data.has_email === false) {
         if (result.data.phone_verified) {
-          // 输入的是手机号，已自动验证 → 直接进入邮箱输入步骤
+          // 输入的是手机号，已自动验证 → 把手机号带入 phone 字段后进邮箱步骤
+          form.phone.value = username;
           showStep('step-email');
         } else {
           // 输入的是用户名 → 需要验证手机号
@@ -137,6 +138,8 @@ var ForgotPassword = (function() {
   async function sendReset() {
     var form = document.getElementById('forgot-form');
     var phone = (form.phone.value || '').trim();
+    // 第一步直接输手机号时 phone 字段可能为空，用 savedUsername 兜底
+    if (!phone && /^1[3-9]\d{9}$/.test(savedUsername)) phone = savedUsername;
     var recipientEmail = (form.recipient_email.value || '').trim();
 
     if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {

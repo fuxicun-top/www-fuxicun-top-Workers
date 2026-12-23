@@ -33,6 +33,11 @@
       var result = await API.get('/media', { type: 'image', page: currentPage, pageSize: 40 });
       if (result.success) {
         images = result.data.list || [];
+        if (images.length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 40)));
+          loadGallery();
+          return;
+        }
         if (images.length > 0) {
           renderGallery(images);
           renderPagination(result.data.total, result.data.page, result.data.pageSize);
@@ -60,11 +65,11 @@
     }
 
     container.innerHTML = items.map(function(item, index) {
-      var url = item.url || 'https://assets.fuxicun.top/' + item.filename;
+      var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/images/default/gallery.svg');
       var name = item.original_name || item.filename || '';
 
       return '<div class="gallery-masonry__item" onclick="GalleryPage.openLightbox(' + index + ')">' +
-        '<img src="' + url + '" alt="' + Utils.escapeHtml(name) + '" loading="lazy">' +
+        '<img src="' + Utils.escapeHtml(url) + '" alt="' + Utils.escapeHtml(name) + '" loading="lazy">' +
         '<div class="gallery-masonry__overlay">' +
           '<div class="gallery-masonry__name">' + Utils.escapeHtml(name) + '</div>' +
         '</div>' +
@@ -108,7 +113,7 @@
   function updateLightbox() {
     var item = images[currentIndex];
     if (!item) return;
-    var url = item.url || 'https://assets.fuxicun.top/' + item.filename;
+    var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/images/default/gallery.svg');
     document.getElementById('lightbox-image').src = url;
     document.getElementById('lightbox-image').alt = item.original_name || '';
     document.getElementById('lightbox-info').textContent = (currentIndex + 1) + ' / ' + images.length;

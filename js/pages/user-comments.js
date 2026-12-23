@@ -7,6 +7,8 @@
   'use strict';
 
   var currentPage = 1;
+  var lastItemCount = 0;
+  var loadSeq = 0;
 
   function init() {
     if (!UserPanel.init()) return;
@@ -15,14 +17,22 @@
   }
 
   async function loadComments(page) {
-    currentPage = page;
+    currentPage = Math.max(1, page || 1);
+    var seq = ++loadSeq;
     var container = document.getElementById('comments-list');
     container.innerHTML = '<div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div>';
 
     try {
-      var result = await API.get('/user/comments', { page: page, pageSize: 10 });
+      var result = await API.get('/user/comments', { page: currentPage, pageSize: 10 });
+      if (seq !== loadSeq) return;
       if (result.success) {
-        renderComments(result.data.list);
+        var list = result.data.list || [];
+        if (list.length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+          loadComments(Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 10))));
+          return;
+        }
+        lastItemCount = list.length;
+        renderComments(list);
         if (typeof Pagination !== 'undefined') {
           Pagination.render(document.getElementById('comments-pagination'), result.data.total, result.data.page, result.data.pageSize, function(p) {
             loadComments(p);
@@ -60,7 +70,7 @@
             Utils.escapeHtml(comment.content) +
           '</div>' +
           '<div class="article-list-item__meta">' +
-            '<span class="status-badge status-badge--' + status.class + '">' + status.text + '</span>' +
+            '<span class="status-badge status-badge--' + status.class + '">' + Utils.escapeHtml(status.text) + '</span>' +
             (comment.article_title ? '<a href="/article-detail.html?id=' + comment.article_id + '" style="color:var(--color-primary);">' + Utils.escapeHtml(comment.article_title) + '</a>' : '') +
             '<span>' + date + '</span>' +
           '</div>' +
@@ -81,7 +91,8 @@
       var result = await API.del('/comments/' + id);
       if (result.success) {
         Toast.success('删除成功');
-        loadComments(currentPage);
+        // 删光本页回退一页
+        loadComments(lastItemCount <= 1 && currentPage > 1 ? currentPage - 1 : currentPage);
       } else {
         Toast.error(result.message || '删除失败');
         if (btn) { btn.disabled = false; btn.textContent = '删除'; }

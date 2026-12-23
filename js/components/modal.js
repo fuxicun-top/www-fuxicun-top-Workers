@@ -1,21 +1,32 @@
 // ========================================
 // 文件说明：弹窗组件
 // 文件路径：js/components/modal.js
+// onConfirm 返回 false 或 Promise resolve(false)/reject 时不关闭，保留输入
 // ========================================
 
 var Modal = (function() {
   'use strict';
 
+  var stack = [];
+
   function show(options) {
+    options = options || {};
     var backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
 
     var modal = document.createElement('div');
     modal.className = 'modal' + (options.className ? ' ' + options.className : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    if (options.contentWidth) {
+      modal.style.width = options.contentWidth;
+      modal.style.maxWidth = 'calc(100vw - 32px)';
+    }
 
+    var showConfirm = options.showConfirm !== false && !!options.onConfirm;
     var html = '<div class="modal-header">' +
       '<h3 class="modal-title">' + Utils.escapeHtml(options.title || '提示') + '</h3>' +
-      '<button class="modal-close" onclick="Modal.close()">&times;</button>' +
+      '<button type="button" class="modal-close" data-modal-close aria-label="关闭">&times;</button>' +
     '</div>';
 
     html += '<div class="modal-body">' + (options.content || '') + '</div>';
@@ -23,10 +34,10 @@ var Modal = (function() {
     if (options.showFooter !== false) {
       html += '<div class="modal-footer">';
       if (options.showCancel !== false) {
-        html += '<button class="btn btn-outline" onclick="Modal.close()">' + (options.cancelText || '取消') + '</button>';
+        html += '<button type="button" class="btn btn-outline" data-modal-close>' + Utils.escapeHtml(options.cancelText || '取消') + '</button>';
       }
-      if (options.onConfirm) {
-        html += '<button class="btn btn-primary" id="modal-confirm-btn">' + (options.confirmText || '确定') + '</button>';
+      if (showConfirm) {
+        html += '<button type="button" class="btn btn-primary modal-confirm-btn">' + Utils.escapeHtml(options.confirmText || '确定') + '</button>';
       }
       html += '</div>';
     }
@@ -34,16 +45,61 @@ var Modal = (function() {
     modal.innerHTML = html;
     backdrop.appendChild(modal);
     document.body.appendChild(backdrop);
+    stack.push(backdrop);
 
-    if (options.onConfirm) {
-      document.getElementById('modal-confirm-btn').onclick = function() {
-        options.onConfirm();
-        if (options.closeOnConfirm !== false) close();
+    function closeThis() {
+      var idx = stack.indexOf(backdrop);
+      if (idx !== -1) stack.splice(idx, 1);
+      backdrop.remove();
+      document.removeEventListener('keydown', onKeydown, true);
+    }
+    backdrop._modalClose = closeThis;
+
+    function onKeydown(e) {
+      if (e.key === 'Escape' && stack[stack.length - 1] === backdrop) {
+        e.preventDefault();
+        closeThis();
+      }
+    }
+    document.addEventListener('keydown', onKeydown, true);
+
+    backdrop.querySelectorAll('[data-modal-close]').forEach(function(btn) {
+      btn.onclick = closeThis;
+    });
+
+    if (showConfirm) {
+      var confirmBtn = backdrop.querySelector('.modal-confirm-btn');
+      // 兼容旧代码按 id 取确认按钮（仅最上层弹窗保留该 id）
+      stack.forEach(function(b) {
+        var old = b.querySelector('.modal-confirm-btn');
+        if (old) old.removeAttribute('id');
+      });
+      confirmBtn.id = 'modal-confirm-btn';
+      confirmBtn.onclick = function() {
+        if (confirmBtn.disabled) return;
+        var result;
+        try {
+          result = options.onConfirm();
+        } catch (e) {
+          return; // 同步异常不关闭
+        }
+        if (result && typeof result.then === 'function') {
+          confirmBtn.disabled = true;
+          result.then(function(v) {
+            confirmBtn.disabled = false;
+            if (v !== false && options.closeOnConfirm !== false) closeThis();
+          }, function() {
+            confirmBtn.disabled = false;
+            // Promise reject 不关闭，保留输入可重试
+          });
+        } else if (result !== false && options.closeOnConfirm !== false) {
+          closeThis();
+        }
       };
     }
 
     backdrop.onclick = function(e) {
-      if (e.target === backdrop) close();
+      if (e.target === backdrop) closeThis();
     };
 
     return backdrop;
@@ -53,7 +109,7 @@ var Modal = (function() {
     options = options || {};
     return show({
       title: options.title || '确认操作',
-      content: '<div class="modal-confirm"><div class="modal-icon">&#9888;</div><p class="modal-message">' + message + '</p></div>',
+      content: '<div class="modal-confirm"><div class="modal-icon">&#9888;</div><p class="modal-message">' + Utils.escapeHtml(message) + '</p></div>',
       onConfirm: onConfirm,
       confirmText: options.confirmText || '确定',
       cancelText: options.cancelText || '取消',
@@ -61,9 +117,12 @@ var Modal = (function() {
     });
   }
 
+  // 关闭最上层弹窗
   function close() {
-    var backdrop = document.querySelector('.modal-backdrop');
-    if (backdrop) backdrop.remove();
+    var backdrop = stack[stack.length - 1] || document.querySelector('.modal-backdrop');
+    if (!backdrop) return;
+    if (backdrop._modalClose) backdrop._modalClose();
+    else backdrop.remove();
   }
 
   return {

@@ -9,6 +9,7 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {Set} 已选中的用户 ID 集合 */
   var selectedIds = new Set();
@@ -94,6 +95,7 @@
    * 调用 GET /admin/users 接口
    */
   async function loadUsers() {
+    var seq = ++loadSeq;
     var keyword = document.getElementById('search-keyword').value;
     var role = document.getElementById('filter-role').value;
 
@@ -105,10 +107,16 @@
         role: role
       });
 
+      if (seq !== loadSeq) return;
       if (result.success) {
         selectedIds.clear();
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadUsers();
+                  return;
+                }
         renderUsers(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         updateBatchBar();
@@ -135,8 +143,8 @@
     var isAdmin = user && user.role === 'admin';
 
     tbody.innerHTML = users.map(function(u) {
-      var actionsHtml = '<button onclick="UsersPage.toggleStatus(' + u.id + ',\'' + u.status + '\')">' + (u.status === 'active' ? '禁用' : '启用') + '</button>' +
-        '<button onclick="UsersPage.showResetPassword(' + u.id + ',\'' + Utils.escapeHtml(u.username) + '\')">重置密码</button>';
+      var actionsHtml = '<button data-status="' + Utils.escapeHtml(u.status) + '" onclick="UsersPage.toggleStatus(' + u.id + ', this.dataset.status)">' + (u.status === 'active' ? '禁用' : '启用') + '</button>' +
+        '<button data-username="' + Utils.escapeHtml(u.username) + '" onclick="UsersPage.showResetPassword(' + u.id + ', this.dataset.username)">重置密码</button>';
 
       // 只有管理员可以删除用户
       if (isAdmin) {
@@ -148,13 +156,13 @@
         '<td>' + u.id + '</td>' +
         '<td>' + Utils.escapeHtml(u.username) + '</td>' +
         '<td>' + Utils.escapeHtml(u.display_name || u.username) + '</td>' +
-        '<td>' + (u.phone || '-') + '</td>' +
+        '<td>' + Utils.escapeHtml(u.phone || '-') + '</td>' +
         '<td><select class="filter-select" onchange="UsersPage.changeRole(' + u.id + ',this.value)" style="padding:4px 8px;font-size:12px;">' +
           '<option value="user"' + (u.role === 'user' ? ' selected' : '') + '>普通用户</option>' +
           '<option value="editor"' + (u.role === 'editor' ? ' selected' : '') + '>编辑者</option>' +
           '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>管理员</option>' +
         '</select></td>' +
-        '<td><span class="status-badge status-badge--' + (u.status === 'active' ? 'published' : 'draft') + '">' + statusMap[u.status] + '</span></td>' +
+        '<td><span class="status-badge status-badge--' + (u.status === 'active' ? 'published' : 'draft') + '">' + Utils.escapeHtml(statusMap[u.status] || u.status || '-') + '</span></td>' +
         '<td>' + Utils.formatDate(u.created_at) + '</td>' +
         '<td class="actions">' + actionsHtml + '</td>' +
       '</tr>';
@@ -168,7 +176,7 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条记录';
     Pagination.render('pagination', page, totalPages, 'UsersPage.goToPage');
   }

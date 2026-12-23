@@ -86,7 +86,7 @@ var Upload = (function() {
     var preview = document.getElementById(containerId + '-preview');
     if (preview) {
       preview.innerHTML = '<div class="preview-item">' +
-        '<img src="' + url + '" alt="预览">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(url)) + '" alt="预览">' +
         '<button class="preview-remove" onclick="this.parentNode.remove()">&times;</button>' +
       '</div>';
     }

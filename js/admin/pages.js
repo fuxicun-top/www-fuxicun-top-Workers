@@ -36,20 +36,20 @@
     tbody.innerHTML = pages.map(function(page) {
       var isSystem = SYSTEM_SLUGS.indexOf(page.slug) !== -1;
       var date = Utils.formatDate(page.updated_at);
-      var pageUrl = isSystem ? '/' + page.slug + '.html' : '/p/' + page.slug;
+      var pageUrl = isSystem ? '/' + encodeURIComponent(page.slug) + '.html' : '/p/' + encodeURIComponent(page.slug);
       var typeTag = isSystem
         ? '<span style="background:var(--color-primary-bg);color:var(--color-primary);padding:2px 8px;border-radius:4px;font-size:11px;">系统</span>'
         : '<span style="background:var(--color-bg-hover);color:var(--color-text-secondary);padding:2px 8px;border-radius:4px;font-size:11px;">自定义</span>';
       var actions = isSystem
         ? '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ')">编辑</button>'
-        : '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ')">编辑</button> <button class="btn btn-sm btn-danger" onclick="PagesPage.deletePage(' + page.id + ', \'' + Utils.escapeHtml(page.title).replace(/'/g, "\\'") + '\')">删除</button>';
+        : '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ')">编辑</button> <button class="btn btn-sm btn-danger" data-title="' + Utils.escapeHtml(page.title) + '" onclick="PagesPage.deletePage(' + page.id + ', this.dataset.title)">删除</button>';
 
       return '<tr>' +
         '<td>' + typeTag + '</td>' +
         '<td><strong>' + Utils.escapeHtml(page.title) + '</strong></td>' +
         '<td><code>' + Utils.escapeHtml(page.slug) + '</code></td>' +
         '<td>' + (page.status === 'published' ? '<span style="color:var(--color-success);">已发布</span>' : '<span style="color:var(--color-text-secondary);">草稿</span>') + '</td>' +
-        '<td><a href="' + pageUrl + '" target="_blank" style="color:var(--color-primary);">' + pageUrl + '</a></td>' +
+        '<td><a href="' + Utils.escapeHtml(pageUrl) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + Utils.escapeHtml(pageUrl) + '</a></td>' +
         '<td>' + date + '</td>' +
         '<td>' + actions + '</td>' +
       '</tr>';
@@ -70,8 +70,14 @@
           } else {
             showPageModal(page);
           }
+        } else {
+          Toast.error('页面不存在');
         }
+      } else {
+        Toast.error(result.message || '加载失败');
       }
+    }).catch(function(e) {
+      Toast.error('加载失败: ' + e.message);
     });
   }
 
@@ -100,12 +106,12 @@
 
         if (!title || !slug) {
           Toast.warning('请填写标题和 slug');
-          return;
+          return false;
         }
 
         if (!/^[a-z0-9\-]+$/.test(slug)) {
           Toast.warning('slug 只能包含小写字母、数字和连字符');
-          return;
+          return false;
         }
 
         var data = { title: title, slug: slug, content: content, cover_image: cover_image, status: status };
@@ -114,15 +120,17 @@
           ? API.put('/admin/pages/' + page.id, data)
           : API.post('/admin/pages', data);
 
-        promise.then(function(result) {
+        return promise.then(function(result) {
           if (result.success) {
             Toast.success(isEdit ? '更新成功' : '创建成功');
             loadPages();
           } else {
             Toast.error(result.message || '操作失败');
+            return false;
           }
         }).catch(function(e) {
           Toast.error('操作失败: ' + e.message);
+          return false;
         });
       }
     });
@@ -131,7 +139,7 @@
   function deletePage(id, title) {
     Modal.show({
       title: '删除页面',
-      content: '<p>确定要删除页面「' + title + '」吗？此操作不可恢复。</p>',
+      content: '<p>确定要删除页面「' + Utils.escapeHtml(title) + '」吗？此操作不可恢复。</p>',
       confirmText: '删除',
       showCancel: true,
       onConfirm: async function() {
@@ -142,9 +150,11 @@
             loadPages();
           } else {
             Toast.error(result.message || '删除失败');
+            return false;
           }
         } catch (e) {
           Toast.error('删除失败: ' + e.message);
+          return false;
         }
       }
     });
@@ -193,7 +203,7 @@
         confirmText: '保存全部',
         showCancel: true,
         contentWidth: '720px',
-        onConfirm: function() { saveSections(page.slug); }
+        onConfirm: function() { return saveSections(page.slug); }
       });
     } catch (e) {
       Toast.error('加载板块失败');
@@ -231,6 +241,7 @@
     if (!hasError) {
       Toast.success('已保存 ' + savedCount + ' 个板块');
     }
+    return !hasError; // 失败返回 false，弹窗不关闭、输入保留可重试
   }
 
   window.PagesPage = {

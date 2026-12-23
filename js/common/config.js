@@ -18,7 +18,7 @@ var CONFIG = {
   UPLOAD_VIDEO_MAX_SIZE: 100 * 1024 * 1024,  // 100MB
 
   // 允许的文件类型
-  ALLOWED_IMAGE_TYPES: ['image/jpeg', 'image/png', 'image/webp'],
+  ALLOWED_IMAGE_TYPES: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
   ALLOWED_VIDEO_TYPES: ['video/mp4'],
 
   // 网站名称

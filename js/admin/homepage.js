@@ -345,10 +345,11 @@
             '<input type="number" class="form-input banner-field" data-field="sort_order" placeholder="排序" value="' + (b.sort_order || index + 1) + '" style="width:80px;">' +
           '</div>' +
         '</div>' +
-        (b.image_url ? '<img src="' + Utils.escapeHtml(b.image_url) + '" style="width:120px;height:75px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="">' : '') +
+        (b.image_url ? '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/default/article.png')) + '" style="width:120px;max-width:100%;height:75px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="">' : '') +
         '<button class="article-row__remove" onclick="this.closest(\'.banner-manage-row\').remove()" title="删除">✕</button>' +
       '</div>' +
       (b.id ? '<input type="hidden" class="banner-field" data-field="id" value="' + b.id + '">' : '') +
+      (b.id ? '<input type="hidden" class="banner-field" data-field="status" value="' + Utils.escapeHtml(b.status || 'active') + '">' : '') +
     '</div>';
   }
 
@@ -373,10 +374,16 @@
           item[field] = f.value.trim();
         }
       });
-      if (item.title && item.image_url) {
-        banners.push(item);
-      }
+      banners.push(item);
     });
+
+    // 空行阻止保存（区分点 ✕ 删除与字段误清空），避免静默删除轮播
+    for (var vi = 0; vi < banners.length; vi++) {
+      if (!banners[vi].title || !banners[vi].image_url) {
+        Toast.warning('第 ' + (vi + 1) + ' 张轮播图标题和图片URL不能为空；如需删除请点该行 ✕');
+        return false;
+      }
+    }
 
     try {
       // 获取现有轮播图 ID 列表
@@ -389,7 +396,7 @@
           // 更新现有轮播图
           await API.put('/admin/banners/' + b.id, {
             title: b.title, subtitle: b.subtitle, image_url: b.image_url,
-            link_url: b.link_url, sort_order: b.sort_order, status: 'active'
+            link_url: b.link_url, sort_order: b.sort_order, status: b.status || 'active'
           });
           savedIds.push(b.id);
         } else {
@@ -501,13 +508,6 @@
     '</div>';
   }
 
-  function addArticleSlot() {
-    var container = document.getElementById('edit-articles-list');
-    var index = container.children.length;
-    var slot = { sort: 'latest' };
-    container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, slot));
-  }
-
   function onSlotModeChange(select) {
     var row = select.closest('.article-row');
     var index = select.dataset.index;
@@ -535,10 +535,10 @@
   function addArticleSlot(type) {
     var container = document.getElementById('edit-articles-list');
     var index = container.children.length;
-    if (type === 'custom') {
-      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { article_id: 0 }));
+    if (type === 'custom' || type === 'manual') {
+      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: 'manual' }));
     } else {
-      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: type }));
+      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: type || 'latest' }));
     }
   }
 
@@ -564,7 +564,7 @@
       '<span style="font-size:12px;color:var(--color-text-secondary);min-width:20px;">#' + (index + 1) + '</span>' +
       '<input type="text" class="form-input gallery-field" data-field="url" placeholder="图片地址（URL/R2路径/静态路径）" value="' + Utils.escapeHtml(img.url || '') + '" style="flex:1;">' +
       '<input type="text" class="form-input gallery-field" data-field="alt" placeholder="图片描述" value="' + Utils.escapeHtml(img.alt || '') + '" style="width:150px;">' +
-      (img.url ? '<img src="' + Utils.escapeHtml(img.url) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
+      (img.url ? '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.png')) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
       '<button class="article-row__remove" onclick="this.parentElement.remove()" title="删除">✕</button>' +
     '</div>';
   }
@@ -611,14 +611,19 @@
     var subtitle = document.getElementById('edit-subtitle').value.trim();
     if (!title) { Toast.warning('请输入模块标题'); return; }
 
+    var existingModule = modulesList.find(function(m) { return m.id === id; });
+    // 保留未识别的 config 键，只覆盖本表单管理的键
     var config = {};
+    if (existingModule && existingModule.config) {
+      Object.keys(existingModule.config).forEach(function(k) { config[k] = existingModule.config[k]; });
+    }
 
     switch (type) {
       case 'banner':
         // 轮播图需要先保存轮播图的增删改，再保存模块标题
         var bannerSaved = await saveBannerConfig();
         if (!bannerSaved) return;
-        config = modulesList.find(function(m) { return m.id === id; }).config || {};
+        /* config 已保留原模块配置 */
         break;
 
       case 'intro':
@@ -635,9 +640,17 @@
         });
         break;
 
-      case 'articles':
+      case 'articles': {
+        var slotRows = document.querySelectorAll('#edit-articles-list .article-row');
+        var manualMissing = false;
+        slotRows.forEach(function(row) {
+          var ms = row.querySelector('.article-slot-mode');
+          var as = row.querySelector('.article-slot-article');
+          if (ms && ms.value === 'manual' && !(as && as.value)) manualMissing = true;
+        });
+        if (manualMissing) { Toast.warning('手动文章条目必须选择一篇文章'); return; }
         config.articles = [];
-        document.querySelectorAll('#edit-articles-list .article-row').forEach(function(row) {
+        slotRows.forEach(function(row) {
           var modeSelect = row.querySelector('.article-slot-mode');
           var articleSelect = row.querySelector('.article-slot-article');
           var mode = modeSelect ? modeSelect.value : 'latest';
@@ -651,6 +664,7 @@
         config.mode = 'auto_latest';
         config.count = config.articles.length;
         break;
+      }
 
       case 'gallery':
         config.images = [];

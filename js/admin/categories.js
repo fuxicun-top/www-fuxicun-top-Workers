@@ -161,7 +161,7 @@
         var data = Form.getData(document.getElementById('category-form'));
         if (!data.name || !data.slug) {
           Toast.error('名称和别名为必填项');
-          return;
+          return false;
         }
         try {
           var result = await API.post('/admin/categories', data);
@@ -170,9 +170,11 @@
             loadCategories();
           } else {
             Toast.error(result.message || '添加失败');
+            return false;
           }
         } catch (e) {
           Toast.error(e.message);
+          return false;
         }
       }
     });
@@ -200,9 +202,11 @@
             loadCategories();
           } else {
             Toast.error(result.message || '更新失败');
+            return false;
           }
         } catch (e) {
           Toast.error(e.message);
+          return false;
         }
       }
     });

@@ -14,9 +14,12 @@
   };
 
   var memorialDates = [];
+  var configLoaded = false;
 
   function init() {
     if (!Admin.init()) return;
+    // 加载成功前禁用保存，防止加载失败时整表覆盖现有配置
+    document.getElementById('btn-save').disabled = true;
     loadConfig();
     setupColorPickers();
     setupMemorialDates();
@@ -97,8 +100,8 @@
 
     container.innerHTML = memorialDates.map(function(date) {
       return '<span class="memorial-tag">' +
-        date +
-        '<span class="memorial-tag__remove" data-date="' + date + '">&times;</span>' +
+        Utils.escapeHtml(date) +
+        '<span class="memorial-tag__remove" data-date="' + Utils.escapeHtml(date) + '">&times;</span>' +
       '</span>';
     }).join('');
 
@@ -127,6 +130,8 @@
     try {
       var result = await API.get('/admin/config');
       if (result.success) {
+        configLoaded = true;
+        document.getElementById('btn-save').disabled = false;
         var form = document.getElementById('config-form');
         var data = result.data;
 
@@ -172,13 +177,16 @@
         if (cacheEnabled) {
           cacheEnabled.checked = data.cache_enabled !== 'false'; // 默认启用
         }
+      } else {
+        Toast.error('加载配置失败，请刷新重试（保存已禁用）');
       }
     } catch (e) {
-      Toast.error('加载配置失败');
+      Toast.error('加载配置失败，请刷新重试（保存已禁用）');
     }
   }
 
   async function saveConfig() {
+    if (!configLoaded) { Toast.error('配置尚未加载成功，不能保存'); return; }
     var form = document.getElementById('config-form');
     var data = Form.getData(form);
     var btn = document.getElementById('btn-save');
@@ -234,6 +242,7 @@
       Toast.error(e.message);
     } finally {
       Form.setLoading(btn, false);
+      btn.disabled = !configLoaded;
     }
   }
 

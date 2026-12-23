@@ -12,13 +12,6 @@
     loadStories();
   }
 
-  // 默认村民故事（API 不可用时显示，仅村民故事分类）
-  function getDefaultStories() {
-    return [
-      { title: '老人讲古：风雨桥头听来的福溪百年', excerpt: '风雨桥头听老人讲古：周姓族人从湖南道州迁来、村里曾有24座戏台、五代时期124名汉族士兵驻守。', cover_image: '/images/ethnic/yao-people.svg', author_name: '福溪村', created_at: '2026-05-22', id: 6 }
-    ];
-  }
-
   async function loadStories() {
     var container = document.getElementById('stories-list');
 
@@ -30,6 +23,11 @@
       });
 
       if (result.success) {
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 9)));
+          loadStories();
+          return;
+        }
         if (result.data.list.length > 0) {
           renderStories(result.data.list);
           if (typeof Pagination !== 'undefined') {
@@ -46,14 +44,15 @@
             );
           }
         } else {
-          renderStories(getDefaultStories());
+          renderStories([]);
+          var pg = document.getElementById('pagination');
+          if (pg) pg.innerHTML = '';
         }
       } else {
-        renderStories(getDefaultStories());
+        container.innerHTML = '<div class="empty-state">加载失败，请稍后重试</div>';
       }
     } catch (e) {
-      // API 失败，显示默认故事
-      renderStories(getDefaultStories());
+      container.innerHTML = '<div class="empty-state">加载失败，请稍后重试</div>';
     }
   }
 
@@ -67,12 +66,12 @@
 
     container.innerHTML = stories.map(function(story) {
       var date = Utils.formatDate(story.published_at || story.created_at);
-      var cover = story.cover_image || '/images/default/article.png';
-      var url = story.slug ? '/articles/' + story.slug : '/article-detail.html?id=' + story.id;
+      var cover = Utils.safeUrl(story.cover_image, '/images/default/article.png');
+      var url = story.slug ? '/articles/' + encodeURIComponent(story.slug) : '/article-detail.html?id=' + encodeURIComponent(story.id);
 
       return '<div class="card article-card">' +
         '<a href="' + url + '" class="card__image-link">' +
-          '<img src="' + cover + '" alt="' + Utils.escapeHtml(story.title) + '" class="card__image" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(story.title) + '" class="card__image" loading="lazy">' +
         '</a>' +
         '<div class="card__body">' +
           '<h3 class="card__title"><a href="' + url + '">' + Utils.escapeHtml(story.title) + '</a></h3>' +

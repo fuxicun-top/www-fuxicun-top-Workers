@@ -60,7 +60,7 @@ var Database = (function() {
         content: '<p style="color:var(--color-text-secondary);font-size:14px;">即将导入备份文件：<strong>' + Utils.escapeHtml(pendingFile.name) + '</strong></p>' +
           '<p style="color:#e74c3c;font-size:14px;margin-top:8px;">当前所有数据将被覆盖，此操作不可恢复！</p>',
         confirmText: '确认导入',
-        onConfirm: function() { doImport(); }
+        onConfirm: function() { return doImport(); }
       });
     }
   }
@@ -82,9 +82,11 @@ var Database = (function() {
         document.getElementById('import-filename').textContent = '';
       } else {
         Toast.error(result.message || '导入失败');
+        return false;
       }
     } catch (e) {
       Toast.error('导入失败：' + e.message);
+      return false;
     }
   }
 
@@ -95,7 +97,7 @@ var Database = (function() {
       content: '<p style="color:var(--color-text-secondary);font-size:14px;">将清除所有内容数据并恢复为网站默认数据。</p>' +
         '<p style="color:var(--color-text-secondary);font-size:14px;margin-top:8px;">管理员账号和安装管理密码将保留不变。</p>',
       confirmText: '确认重置',
-      onConfirm: function() { doClearData(); }
+      onConfirm: function() { return doClearData(); }
     });
   }
 
@@ -106,9 +108,11 @@ var Database = (function() {
         Toast.success('数据已重置为默认状态');
       } else {
         Toast.error(result.message || '重置失败');
+        return false;
       }
     } catch (e) {
       Toast.error(e.message || '清空失败');
+      return false;
     }
   }
 

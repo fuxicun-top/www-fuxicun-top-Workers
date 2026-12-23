@@ -39,7 +39,7 @@
         '<td>' + (item.status === 'active' ? '<span style="color:var(--color-success);">启用</span>' : '<span style="color:var(--color-text-secondary);">禁用</span>') + '</td>' +
         '<td>' +
           '<button class="btn btn-sm btn-outline" onclick="NavPage.editNav(' + item.id + ')">编辑</button> ' +
-          '<button class="btn btn-sm btn-danger" onclick="NavPage.deleteNav(' + item.id + ', \'' + Utils.escapeHtml(item.name).replace(/'/g, "\\'") + '\')">删除</button>' +
+          '<button class="btn btn-sm btn-danger" data-name="' + Utils.escapeHtml(item.name) + '" onclick="NavPage.deleteNav(' + item.id + ', this.dataset.name)">删除</button>' +
         '</td>' +
       '</tr>';
     }).join('');
@@ -54,7 +54,12 @@
       if (result.success) {
         var item = result.data.find(function(n) { return n.id === id; });
         if (item) showNavModal(item);
+        else Toast.error('导航项不存在');
+      } else {
+        Toast.error(result.message || '加载失败');
       }
+    }).catch(function(e) {
+      Toast.error('加载失败: ' + e.message);
     });
   }
 
@@ -82,7 +87,7 @@
 
         if (!name || !url) {
           Toast.warning('请填写名称和链接');
-          return;
+          return false;
         }
 
         var data = { name: name, url: url, sort_order: sort_order, is_external: is_external, status: status };
@@ -91,15 +96,17 @@
           ? API.put('/admin/nav/' + item.id, data)
           : API.post('/admin/nav', data);
 
-        promise.then(function(result) {
+        return promise.then(function(result) {
           if (result.success) {
             Toast.success(isEdit ? '更新成功' : '添加成功');
             loadNav();
           } else {
             Toast.error(result.message || '操作失败');
+            return false;
           }
         }).catch(function(e) {
           Toast.error('操作失败: ' + e.message);
+          return false;
         });
       }
     });
@@ -108,7 +115,7 @@
   function deleteNav(id, name) {
     Modal.show({
       title: '删除导航',
-      content: '<p>确定要删除导航「' + name + '」吗？</p>',
+      content: '<p>确定要删除导航「' + Utils.escapeHtml(name) + '」吗？</p>',
       confirmText: '删除',
       showCancel: true,
       onConfirm: async function() {
@@ -119,9 +126,11 @@
             loadNav();
           } else {
             Toast.error(result.message || '删除失败');
+            return false;
           }
         } catch (e) {
           Toast.error('删除失败: ' + e.message);
+          return false;
         }
       }
     });

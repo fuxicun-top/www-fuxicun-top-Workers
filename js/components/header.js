@@ -43,13 +43,13 @@
 
     var navHtml = items.map(function(item) {
       var target = item.is_external ? ' target="_blank"' : '';
-      return '<a href="' + Utils.escapeHtml(item.url) + '" class="header-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
+      return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="header-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
     navHtml += '<div class="header-nav__more" style="display:none;"><button class="header-nav__more-btn" onclick="toggleNavMore(event)">更多 ▾</button><div class="header-nav__dropdown"></div></div>';
 
     var mobileHtml = items.map(function(item) {
       var target = item.is_external ? ' target="_blank"' : '';
-      return '<a href="' + Utils.escapeHtml(item.url) + '" class="mobile-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
+      return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="mobile-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
 
     header.innerHTML = '<div class="header-inner">' +
@@ -128,7 +128,7 @@
     if (hiddenLinks.length > 0) {
       moreWrap.style.display = 'inline-block';
       dropdown.innerHTML = hiddenLinks.map(function(l) {
-        return '<a href="' + l.getAttribute('href') + '" class="header-nav__dropdown-link">' + l.textContent + '</a>';
+        return '<a href="' + Utils.escapeHtml(Utils.safeUrl(l.getAttribute('href'), '#')) + '" class="header-nav__dropdown-link">' + Utils.escapeHtml(l.textContent) + '</a>';
       }).join('');
     }
   }

@@ -43,10 +43,10 @@
     tbody.innerHTML = banners.map(function(b, index) {
       return '<tr draggable="true" data-id="' + b.id + '" data-sort="' + b.sort_order + '">' +
         '<td class="drag-handle" title="拖拽排序" style="cursor:grab;">⠿ ' + b.sort_order + '</td>' +
-        '<td><img src="' + Utils.escapeHtml(b.image_url) + '" style="width:120px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.src=\'/images/default/article.png\'"></td>' +
+        '<td><img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/default/article.png')) + '" style="width:120px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.src=\'/images/default/article.png\'"></td>' +
         '<td>' + Utils.escapeHtml(b.title) + '</td>' +
         '<td>' + Utils.escapeHtml(Utils.truncate(b.subtitle || '-', 20)) + '</td>' +
-        '<td>' + (b.link_url ? '<a href="' + Utils.escapeHtml(b.link_url) + '" target="_blank" style="color:var(--color-primary);">查看</a>' : '-') + '</td>' +
+        '<td>' + (b.link_url && Utils.safeUrl(b.link_url) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(b.link_url)) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">查看</a>' : '-') + '</td>' +
         '<td><span class="status-badge status-badge--' + (b.status === 'active' ? 'published' : 'draft') + '">' + (b.status === 'active' ? '启用' : '禁用') + '</span></td>' +
         '<td class="actions">' +
           '<button onclick="showEditModal(' + JSON.stringify(b).replace(/"/g, '&quot;') + ')">编辑</button>' +
@@ -171,7 +171,7 @@
         var data = Form.getData(document.getElementById('banner-form'));
         if (!data.title || !data.image_url) {
           Toast.error('标题和图片为必填项');
-          return;
+          return false;
         }
         try {
           var result = await API.post('/admin/banners', data);
@@ -180,9 +180,11 @@
             loadBanners();
           } else {
             Toast.error(result.message || '添加失败');
+            return false;
           }
         } catch (e) {
           Toast.error(e.message);
+          return false;
         }
       }
     });
@@ -205,9 +207,11 @@
             loadBanners();
           } else {
             Toast.error(result.message || '更新失败');
+            return false;
           }
         } catch (e) {
           Toast.error(e.message);
+          return false;
         }
       }
     });

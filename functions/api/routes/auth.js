@@ -324,8 +324,44 @@ async function changePassword(request, env) {
 }
 
 // 找回密码（双路径，纯邮箱方案）
-// 阶段1：输入用户名 → 自动判断有无邮箱 → 有邮箱直接发
-// 阶段2：无邮箱 → 验证手机号 → 输入代收邮箱 → 发送
+// 阶段1：输入用户名/手机号 → 有绑定邮箱直接发绑定邮箱；无邮箱进手机号验证
+// 阶段2：验证手机号；阶段3：普通用户可发代收邮箱，admin/editor 禁止代收、只发绑定邮箱
+// Turnstile 仅在真正发邮件时验证（env 配置了 secret 才验，与注册/登录一致）
+async function verifyForgotTurnstile(env, token, clientIp) {
+  if (!env.TURNSTILE_SECRET) return true;
+  return await verifyTurnstile(token, env.TURNSTILE_SECRET, clientIp);
+}
+
+async function sendResetEmail(env, request, user, toEmail) {
+  const token = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  await dbRun(
+    env.FUXICUN_DB,
+    'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
+    [user.id, token, expiresAt]
+  );
+  if (env.RESEND_API_KEY) {
+    try {
+      const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: env.EMAIL_FROM || 'noreply@fuxicun.top',
+          to: toEmail,
+          subject: '福溪村官网 - 密码重置',
+          html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
+        })
+      });
+    } catch (e) {
+      console.error('Send email error:', e);
+    }
+  }
+}
+
 async function forgotPassword(request, env) {
   try {
     const { username, phone, recipient_email, turnstile_token } = await request.json();
@@ -342,13 +378,18 @@ async function forgotPassword(request, env) {
         return errorResponse('操作过于频繁，请稍后再试', 429);
       }
     }
+    // 限流：按账号每小时最多 5 次（key 用输入的 username 小写）
+    const accountLimit = await checkRateLimit(env.FUXICUN_KV, 'forgot_account:' + String(username).toLowerCase(), 5, 3600);
+    if (accountLimit.limited) {
+      return errorResponse('该账号找回密码操作过于频繁，请稍后再试', 429);
+    }
 
-    // ===== 阶段 2：仅验证手机号（无 recipient_email） =====
+    // ===== 阶段 2：仅验证手机号（无 recipient_email，不发邮件、不验 Turnstile） =====
     if (phone && !recipient_email) {
       const user = await dbQueryFirst(
         env.FUXICUN_DB,
-        'SELECT id, username FROM users WHERE username = ? AND phone = ?',
-        [username, phone]
+        'SELECT id, username FROM users WHERE (username = ? OR phone = ?) AND phone = ?',
+        [username, username, phone]
       );
 
       if (!user) {
@@ -358,107 +399,67 @@ async function forgotPassword(request, env) {
       return successResponse({ verified: true }, '手机号验证通过');
     }
 
-    // ===== 阶段 3：验证手机号 + 发送到代收邮箱 =====
+    // ===== 阶段 3：验证手机号 + 发送重置邮件 =====
     if (phone && recipient_email) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient_email)) {
         return errorResponse('请输入有效的邮箱地址');
       }
 
-      // 用 username + phone 双因素校验
+      // username 可能是用户名也可能是手机号本身
       const user = await dbQueryFirst(
         env.FUXICUN_DB,
-        'SELECT id, username FROM users WHERE username = ? AND phone = ?',
-        [username, phone]
+        'SELECT id, username, email, role FROM users WHERE (username = ? OR phone = ?) AND phone = ?',
+        [username, username, phone]
       );
 
-      // 验证不通过（用户名不存在或手机号不匹配）
       if (!user) {
         return successResponse({ sent: false }, '用户名或手机号验证失败，请检查后重试');
       }
 
-      const token = crypto.randomUUID();
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-      await dbRun(
-        env.FUXICUN_DB,
-        'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
-        [user.id, token, expiresAt]
-      );
-
-      // 发送邮件到一次性代收邮箱（不绑定到用户账号）
-      if (env.RESEND_API_KEY) {
-        try {
-          const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
-          await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + env.RESEND_API_KEY,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              from: env.EMAIL_FROM || 'noreply@fuxicun.top',
-              to: recipient_email,
-              subject: '福溪村官网 - 密码重置',
-              html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
-            })
-          });
-        } catch (e) {
-          console.error('Send email error:', e);
+      // 管理员/编辑禁止代收邮箱：只发绑定邮箱；无绑定邮箱则拒绝
+      const isPrivileged = user.role === 'admin' || user.role === 'editor';
+      let toEmail = recipient_email;
+      if (isPrivileged) {
+        if (!user.email) {
+          return successResponse({ sent: false }, '管理员/编辑账号未绑定邮箱，无法通过代收邮箱找回，请联系站长处理');
         }
+        toEmail = user.email;
       }
 
+      // 真正发邮件阶段才验 Turnstile
+      if (!(await verifyForgotTurnstile(env, turnstile_token, clientIp))) {
+        return errorResponse('人机验证失败，请重试');
+      }
+
+      await sendResetEmail(env, request, user, toEmail);
+
+      if (isPrivileged) {
+        const emailHint = maskEmail(user.email);
+        return successResponse({ sent: true, email_hint: emailHint }, '管理员/编辑账号重置链接已发送到绑定邮箱 ' + emailHint);
+      }
       return successResponse({ sent: true, email_hint: recipient_email }, '重置链接已发送到 ' + recipient_email);
     }
 
-    // ===== 阶段 1：输入用户名，自动判断有无邮箱 =====
+    // ===== 阶段 1：输入用户名/手机号，自动判断有无绑定邮箱 =====
     const user = await dbQueryFirst(
       env.FUXICUN_DB,
-      'SELECT id, username, email FROM users WHERE username = ? OR phone = ?',
+      'SELECT id, username, email, phone, role FROM users WHERE username = ? OR phone = ?',
       [username, username]
     );
 
-    // 防枚举：用户不存在时表现和"无邮箱"一样
+    // 防枚举：用户不存在时表现和"无邮箱"一样；phone_verified 须 DB 真匹配
     if (!user || !user.email) {
-      // 如果第一步输入的本身就是手机号，则跳过验证步骤
-      const isPhoneInput = /^1[3-9]\d{9}$/.test(username);
-      return successResponse({ has_email: false, phone_verified: isPhoneInput }, '该账号未绑定邮箱，请验证手机号后输入接收邮箱');
+      const phoneVerified = !!(user && /^1[3-9]\d{9}$/.test(username) && user.phone === username);
+      return successResponse({ has_email: false, phone_verified: phoneVerified }, '该账号未绑定邮箱，请验证手机号后输入接收邮箱');
     }
 
-    // 有邮箱：直接生成 token 并发送
-    const token = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    // 有绑定邮箱：真正发邮件前验 Turnstile
+    if (!(await verifyForgotTurnstile(env, turnstile_token, clientIp))) {
+      return errorResponse('人机验证失败，请重试');
+    }
 
-    await dbRun(
-      env.FUXICUN_DB,
-      'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
-      [user.id, token, expiresAt]
-    );
-
-    // 生成邮箱掩码提示（如 x***@163.com）
+    await sendResetEmail(env, request, user, user.email);
     const emailHint = maskEmail(user.email);
-
-    // 发送邮件到用户绑定邮箱
-    if (env.RESEND_API_KEY) {
-      try {
-        const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + env.RESEND_API_KEY,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            from: env.EMAIL_FROM || 'noreply@fuxicun.top',
-            to: user.email,
-            subject: '福溪村官网 - 密码重置',
-            html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
-          })
-        });
-      } catch (e) {
-        console.error('Send email error:', e);
-      }
-    }
-
     return successResponse({ has_email: true, sent: true, email_hint: emailHint }, '重置链接已发送到 ' + emailHint);
   } catch (e) {
     console.error('Forgot password error:', e);

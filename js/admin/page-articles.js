@@ -8,6 +8,7 @@ var PageArticles = (function() {
 
   var currentSlug = 'about';
   var currentData = null;
+  var loadSeq = 0;
 
   var MODE_OPTIONS = [
     { value: 'latest', label: '最新发布' },
@@ -32,8 +33,11 @@ var PageArticles = (function() {
   }
 
   async function loadPageArticles() {
+    var seq = ++loadSeq;
+    var slug = currentSlug;
     try {
-      var result = await API.get('/admin/page-articles?slug=' + currentSlug);
+      var result = await API.get('/admin/page-articles?slug=' + slug);
+      if (seq !== loadSeq || slug !== currentSlug) return;
       if (result.success) {
         currentData = result.data;
         renderArticleList(currentData.articles);
@@ -69,7 +73,7 @@ var PageArticles = (function() {
         info = '<span class="article-info">' + Utils.escapeHtml(article.title) + '</span>';
       } else if (article.mode !== 'manual') {
         var modeLabel = MODE_OPTIONS.find(function(o) { return o.value === article.mode; });
-        info = '<span class="article-info article-info--auto">' + (modeLabel ? modeLabel.label : article.mode) + '</span>';
+        info = '<span class="article-info article-info--auto">' + Utils.escapeHtml(modeLabel ? modeLabel.label : article.mode) + '</span>';
       }
 
       return '<div class="article-slot" data-id="' + article.id + '">' +
@@ -129,6 +133,8 @@ var PageArticles = (function() {
         showConfirm: false,
         cancelText: '取消'
       });
+    }).catch(function(e) {
+      Toast.error('加载失败: ' + e.message);
     });
   }
 
@@ -176,6 +182,17 @@ var PageArticles = (function() {
   }
 
   async function changeMode(slotId, mode) {
+    var prevMode = null;
+    if (currentData && currentData.articles) {
+      var found = currentData.articles.find(function(a) { return a.id === slotId; });
+      if (found) prevMode = found.mode;
+    }
+    function rollbackMode() {
+      var sel = document.querySelector('.mode-select[data-id="' + slotId + '"]');
+      if (sel && prevMode) sel.value = prevMode;
+      var detailEl2 = document.getElementById('detail-' + slotId);
+      if (detailEl2 && prevMode !== 'manual') detailEl2.innerHTML = '';
+    }
     // 手动模式：显示文章选择器，不立即调用 API
     if (mode === 'manual') {
       var detailEl = document.getElementById('detail-' + slotId);
@@ -191,14 +208,25 @@ var PageArticles = (function() {
         loadPageArticles();
       } else {
         Toast.error(result.message || '更新失败');
+        rollbackMode();
       }
     } catch (e) {
       Toast.error('更新失败');
+      rollbackMode();
     }
   }
 
   async function selectArticle(slotId, articleId) {
     if (!articleId) return;
+    var prevArticleId = '';
+    if (currentData && currentData.articles) {
+      var found2 = currentData.articles.find(function(a) { return a.id === slotId; });
+      if (found2 && found2.article_id) prevArticleId = String(found2.article_id);
+    }
+    function rollbackSelect() {
+      var sel = document.querySelector('.article-select[data-slot="' + slotId + '"]');
+      if (sel) sel.value = prevArticleId;
+    }
     try {
       var result = await API.put('/admin/page-articles/' + slotId + '/mode', { mode: 'manual', article_id: parseInt(articleId) });
       if (result.success) {
@@ -206,9 +234,11 @@ var PageArticles = (function() {
         loadPageArticles();
       } else {
         Toast.error(result.message || '设置失败');
+        rollbackSelect();
       }
     } catch (e) {
       Toast.error('设置失败');
+      rollbackSelect();
     }
   }
 

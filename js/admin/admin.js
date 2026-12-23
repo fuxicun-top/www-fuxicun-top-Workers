@@ -14,7 +14,8 @@ var Admin = (function() {
       { icon: '📝', text: '文章管理', href: '/admin/articles.html' },
       { icon: '📁', text: '分类管理', href: '/admin/categories.html' },
       { icon: '💬', text: '评论管理', href: '/admin/comments.html' },
-      { icon: '🖼️', text: '媒体库', href: '/admin/media.html' }
+      { icon: '🖼️', text: '媒体库', href: '/admin/media.html' },
+      { icon: '🎠', text: '轮播图管理', href: '/admin/banners.html' }
     ]},
     { group: '网站设置', items: [
       { icon: '🏠', text: '首页配置', href: '/admin/homepage.html' },
@@ -25,6 +26,7 @@ var Admin = (function() {
     ]},
     { group: '系统', items: [
       { icon: '👥', text: '用户管理', href: '/admin/users.html' },
+      { icon: '🔑', text: '重置用户密码', href: '/admin/reset-password.html' },
       { icon: '💾', text: '数据库管理', href: '/admin/database.html' },
       { icon: '📋', text: '操作日志', href: '/admin/logs.html' }
     ]}
@@ -52,7 +54,7 @@ var Admin = (function() {
 
   function renderLayout() {
     var user = Auth.getUser();
-    var initial = user ? (user.display_name || user.username).charAt(0).toUpperCase() : 'A';
+    var initial = Utils.escapeHtml(user ? (user.display_name || user.username || 'A').charAt(0).toUpperCase() : 'A');
     var isAdmin = user && user.role === 'admin';
 
     var sidebar = document.getElementById('admin-sidebar');
@@ -63,7 +65,7 @@ var Admin = (function() {
       var filteredItems = group.items.filter(function(item) {
         if (!isAdmin) {
           // editor 无法访问的菜单
-          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html'];
+          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html'];
           return adminOnly.indexOf(item.href) === -1;
         }
         return true;

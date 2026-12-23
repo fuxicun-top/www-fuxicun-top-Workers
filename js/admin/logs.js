@@ -9,6 +9,7 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {string} 当前操作类型筛选 */
   var currentAction = '';
@@ -110,6 +111,7 @@
    * 加载操作日志列表
    */
   async function loadLogs() {
+    var seq = ++loadSeq;
     var list = document.getElementById('log-list');
     list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">⏳</div><div class="log-empty__text">加载中...</div></div>';
 
@@ -118,7 +120,13 @@
       if (currentAction) params.action = currentAction;
 
       var result = await API.get('/admin/logs', params);
+      if (seq !== loadSeq) return;
       if (result.success) {
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadLogs();
+                  return;
+                }
         renderLogs(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         document.getElementById('timeline-count').textContent = '共 ' + result.data.total + ' 条';
@@ -126,7 +134,7 @@
         list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败</div></div>';
       }
     } catch (e) {
-      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败: ' + e.message + '</div></div>';
+      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败: ' + Utils.escapeHtml(e.message) + '</div></div>';
     }
   }
 
@@ -158,10 +166,10 @@
         '<div class="log-item__content">' +
           '<div class="log-item__header">' +
             '<span class="log-item__action log-item__action--' + actionInfo.class + '">' +
-              actionInfo.icon + ' ' + actionInfo.text +
+              actionInfo.icon + ' ' + Utils.escapeHtml(actionInfo.text) +
             '</span>' +
             '<span class="log-item__user">' + Utils.escapeHtml(log.username || '系统') + '</span>' +
-            (targetType ? '<span class="log-item__target">操作了' + targetType + '</span>' : '') +
+            (targetType ? '<span class="log-item__target">操作了' + Utils.escapeHtml(targetType) + '</span>' : '') +
           '</div>' +
           (log.detail ? '<div class="log-item__detail log-item__detail--' + actionInfo.class + '">' + Utils.escapeHtml(log.detail) + '</div>' : '') +
           '<div class="log-item__meta">' +
@@ -179,7 +187,7 @@
    * 渲染分页
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '第 ' + page + ' / ' + totalPages + ' 页';
     Pagination.render('pagination', page, totalPages, 'LogsPage.goToPage');
   }

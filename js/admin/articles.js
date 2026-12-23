@@ -9,6 +9,7 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {Set} 已选中的文章 ID 集合 */
   var selectedIds = new Set();
@@ -84,6 +85,7 @@
    * 调用 GET /admin/articles 接口
    */
   async function loadArticles() {
+    var seq = ++loadSeq;
     var keyword = document.getElementById('search-keyword').value;
     var status = document.getElementById('filter-status').value;
 
@@ -95,10 +97,16 @@
         status: status
       });
 
+      if (seq !== loadSeq) return;
       if (result.success) {
         selectedIds.clear();
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadArticles();
+                  return;
+                }
         renderArticles(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         updateBatchBar();
@@ -137,8 +145,8 @@
         '<td>' + Utils.escapeHtml(a.category_name || '-') + '</td>' +
         '<td>' + topBadge + '</td>' +
         '<td>' + Utils.escapeHtml(a.author_name || '-') + '</td>' +
-        '<td><span class="status-badge ' + s.class + '">' + s.text + '</span></td>' +
-        '<td>' + (a.views || 0) + '</td>' +
+        '<td><span class="status-badge ' + s.class + '">' + Utils.escapeHtml(s.text) + '</span></td>' +
+        '<td>' + Utils.escapeHtml(a.views || 0) + '</td>' +
         '<td>' + Utils.formatDate(a.created_at) + '</td>' +
         '<td class="actions">' +
           renderStatusButtons(a) +
@@ -185,7 +193,7 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条记录';
     Pagination.render('pagination', page, totalPages, 'ArticlesPage.goToPage');
   }

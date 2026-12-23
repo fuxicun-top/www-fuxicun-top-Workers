@@ -35,13 +35,13 @@
           '<th>标题</th><th>状态</th><th>发布时间</th></tr></thead><tbody>';
 
         result.data.forEach(function(article) {
-          var statusClass = 'status-badge--' + article.status;
+          var statusClass = 'status-badge--' + String(article.status || '').replace(/[^a-z0-9_-]/gi, '');
           var statusText = { published: '已发布', pending: '待审核', draft: '草稿' }[article.status] || article.status;
 
           html += '<tr>' +
             '<td><a href="/article-detail.html?id=' + article.id + '" style="color:var(--color-text-primary);">' +
               Utils.escapeHtml(Utils.truncate(article.title, 30)) + '</a></td>' +
-            '<td><span class="status-badge ' + statusClass + '">' + statusText + '</span></td>' +
+            '<td><span class="status-badge ' + statusClass + '">' + Utils.escapeHtml(statusText) + '</span></td>' +
             '<td>' + Utils.timeAgo(article.created_at) + '</td>' +
           '</tr>';
         });
@@ -68,7 +68,7 @@
       try {
         Toast.info('正在生成备份文件...');
         var token = Auth.getToken();
-        var response = await fetch('/api/admin/backup', {
+        var response = await fetch(CONFIG.API_BASE + '/admin/database/export', {
           method: 'GET',
           headers: {
             'Authorization': 'Bearer ' + token

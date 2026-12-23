@@ -9,6 +9,7 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {string} 当前类型筛选 */
   var currentType = '';
@@ -123,6 +124,7 @@
    * 调用 GET /admin/media 接口
    */
   async function loadMedia() {
+    var seq = ++loadSeq;
     var grid = document.getElementById('media-grid');
     grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">加载中...</p>';
 
@@ -131,12 +133,18 @@
       if (currentType) params.type = currentType;
 
       var result = await API.get('/admin/media', params);
-      if (result.success) {
+
+      if (seq !== loadSeq) return;      if (result.success) {
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadMedia();
+                  return;
+                }
         renderMedia(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
       }
     } catch (e) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#c62828;">加载失败: ' + e.message + '</p>';
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#c62828;">加载失败: ' + Utils.escapeHtml(e.message) + '</p>';
     }
   }
 
@@ -158,7 +166,7 @@
 
       var preview = '';
       if (isImage) {
-        preview = '<img src="' + item.url + '" alt="' + Utils.escapeHtml(item.original_name) + '" class="media-item__img" loading="lazy">';
+        preview = '<img src="' + Utils.escapeHtml(Utils.safeUrl(item.url)) + '" alt="' + Utils.escapeHtml(item.original_name) + '" class="media-item__img" loading="lazy">';
       } else {
         preview = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#f5f5f5;font-size:32px;">&#127916;</div>';
       }
@@ -188,7 +196,7 @@
 
     var previewHtml = '';
     if (img) {
-      previewHtml = '<img src="' + img.src + '" class="media-detail-preview">';
+      previewHtml = '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.src)) + '" class="media-detail-preview">';
     } else {
       previewHtml = '<div style="padding:40px;text-align:center;font-size:48px;background:#f5f5f5;border-radius:4px;margin-bottom:16px;">&#127916;</div>';
     }
@@ -196,8 +204,8 @@
     var content = previewHtml +
       '<div class="media-detail-info">' +
         '<p><strong>文件名：</strong>' + Utils.escapeHtml(name) + '</p>' +
-        '<p><strong>大小：</strong>' + size + '</p>' +
-        '<p><strong>URL：</strong><input type="text" value="' + (img ? img.src : '') + '" readonly style="width:100%;padding:4px;border:1px solid #ddd;border-radius:4px;font-size:12px;" onclick="this.select()"></p>' +
+        '<p><strong>大小：</strong>' + Utils.escapeHtml(size) + '</p>' +
+        '<p><strong>URL：</strong><input type="text" value="' + Utils.escapeHtml(img ? img.src : '') + '" readonly style="width:100%;padding:4px;border:1px solid #ddd;border-radius:4px;font-size:12px;" onclick="this.select()"></p>' +
       '</div>';
 
     if (typeof Modal !== 'undefined') {
@@ -249,7 +257,7 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 个文件';
     Pagination.render('pagination', page, totalPages, 'MediaPage.goToPage');
   }

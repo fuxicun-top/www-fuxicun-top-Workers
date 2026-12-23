@@ -116,13 +116,13 @@
         email: data.email
       };
 
-      // Turnstile token（本地开发环境自动使用测试 token）
+      // Turnstile token（本地无 secret 时后端不验，传空 token）
       var hostname = window.location.hostname;
       var isLocalDev = hostname === 'localhost' || hostname === '127.0.0.1' ||
         /^192\.168\.\d+\.\d+$/.test(hostname) ||
         /^10\.\d+\.\d+\.\d+$/.test(hostname) ||
         /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname);
-      postData.turnstile_token = window._turnstileToken || (isLocalDev ? 'XXXX.DUMMY.TOKEN.XXXX' : null);
+      postData.turnstile_token = window._turnstileToken || '';
 
       var result = await API.post('/auth/register', postData);
 
