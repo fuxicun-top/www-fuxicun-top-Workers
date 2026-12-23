@@ -91,11 +91,42 @@ var UserPanel = (function() {
     }
   }
 
+  function closeMobileSidebar() {
+    var sidebar = document.getElementById('user-panel-sidebar');
+    if (sidebar) sidebar.classList.remove('user-panel-sidebar--mobile-open');
+    var overlay = document.querySelector('.user-panel-overlay');
+    if (overlay) overlay.classList.remove('is-visible');
+  }
+
   function toggleSidebar() {
     var sidebar = document.getElementById('user-panel-sidebar');
-    sidebar.classList.toggle('user-panel-sidebar--collapsed');
-    sidebar.classList.toggle('user-panel-sidebar--mobile-open');
+    if (!sidebar) return;
+    if (window.innerWidth <= 768) {
+      // 手机：抽屉 + 遮罩，不动桌面折叠状态
+      sidebar.classList.remove('user-panel-sidebar--collapsed');
+      var open = sidebar.classList.toggle('user-panel-sidebar--mobile-open');
+      var overlay = document.querySelector('.user-panel-overlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'admin-sidebar-overlay user-panel-overlay';
+        overlay.addEventListener('click', closeMobileSidebar);
+        document.body.appendChild(overlay);
+      }
+      overlay.classList.toggle('is-visible', open);
+    } else {
+      // 桌面：只折叠/展开，不开抽屉
+      closeMobileSidebar();
+      sidebar.classList.toggle('user-panel-sidebar--collapsed');
+    }
   }
+
+  // 点菜单关闭抽屉；跨断点清理另一套状态
+  document.addEventListener('click', function(e) {
+    if (e.target.closest && e.target.closest('.user-panel-menu__item')) closeMobileSidebar();
+  });
+  window.addEventListener('resize', function() {
+    if (window.innerWidth > 768) closeMobileSidebar();
+  });
 
   return {
     init: init,

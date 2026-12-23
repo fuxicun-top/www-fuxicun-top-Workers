@@ -45,6 +45,7 @@ var Admin = (function() {
 
     renderLayout();
     setActiveMenu();
+    initSidebar();
     Auth.updateUI();
     return true;
   }
@@ -92,15 +93,16 @@ var Admin = (function() {
     var header = document.getElementById('admin-header');
     if (header) {
       header.innerHTML = '<div class="admin-header__left">' +
-        '<button class="admin-header__toggle" onclick="Admin.toggleSidebar()">☰</button>' +
+        '<button type="button" class="admin-header__toggle" id="admin-sidebar-toggle" aria-label="打开或收起菜单" aria-expanded="false" onclick="Admin.toggleSidebar()">☰</button>' +
         '<span class="admin-header__breadcrumb" id="admin-breadcrumb"></span>' +
       '</div>' +
       '<div class="admin-header__right">' +
-        '<a href="/" target="_blank" style="font-size:13px;color:var(--color-text-secondary);">访问前台</a>' +
-        '<div class="admin-user" onclick="Auth.logout()">' +
+        '<a href="/" target="_blank" class="admin-header__front-link">访问前台</a>' +
+        '<div class="admin-user">' +
           '<div class="admin-user__avatar">' + initial + '</div>' +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
         '</div>' +
+        '<button type="button" class="admin-header__logout" onclick="Auth.logout()">退出</button>' +
       '</div>';
     }
   }
@@ -122,14 +124,111 @@ var Admin = (function() {
     }
   }
 
+  // ---- 侧边栏：桌面折叠 / 移动抽屉，两套状态互不混用 ----
+  var MOBILE_MAX = 768;
+  var overlay = null;
+
+  function isMobile() {
+    return window.innerWidth <= MOBILE_MAX;
+  }
+
+  function ensureOverlay() {
+    if (overlay && document.body.contains(overlay)) return overlay;
+    overlay = document.createElement('div');
+    overlay.className = 'admin-sidebar-overlay panel-sidebar-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.addEventListener('click', closeMobileSidebar);
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function syncToggleAria(expanded) {
+    var toggle = document.getElementById('admin-sidebar-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+
+  function openMobileSidebar() {
+    var sidebar = document.getElementById('admin-sidebar');
+    if (!sidebar) return;
+    sidebar.classList.remove('admin-sidebar--collapsed');
+    sidebar.classList.add('admin-sidebar--mobile-open');
+    ensureOverlay().classList.add('is-visible');
+    document.body.classList.add('panel-sidebar-open');
+    syncToggleAria(true);
+  }
+
+  function closeMobileSidebar() {
+    var sidebar = document.getElementById('admin-sidebar');
+    if (sidebar) sidebar.classList.remove('admin-sidebar--mobile-open');
+    if (overlay) overlay.classList.remove('is-visible');
+    document.body.classList.remove('panel-sidebar-open');
+    syncToggleAria(false);
+  }
+
+  function initSidebar() {
+    var sidebar = document.getElementById('admin-sidebar');
+    if (!sidebar) return;
+    ensureOverlay();
+
+    // 桌面端恢复上次折叠状态
+    if (!isMobile()) {
+      try {
+        if (window.localStorage.getItem('admin-sidebar-collapsed') === '1') {
+          sidebar.classList.add('admin-sidebar--collapsed');
+          syncToggleAria(true);
+        }
+      } catch (e) { /* localStorage 不可用时忽略 */ }
+    }
+
+    // 点菜单链接关闭移动抽屉
+    sidebar.addEventListener('click', function(e) {
+      var link = e.target.closest ? e.target.closest('a.menu-item, .sidebar-logo a') : null;
+      if (link && isMobile()) closeMobileSidebar();
+    });
+
+    // Esc 关闭抽屉
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeMobileSidebar();
+    });
+
+    // 跨断点时清理另一套状态，避免残留遮罩/折叠
+    var wasMobile = isMobile();
+    window.addEventListener('resize', function() {
+      var nowMobile = isMobile();
+      if (nowMobile === wasMobile) return;
+      wasMobile = nowMobile;
+      if (nowMobile) {
+        sidebar.classList.remove('admin-sidebar--collapsed');
+      } else {
+        closeMobileSidebar();
+      }
+    });
+  }
+
   function toggleSidebar() {
     var sidebar = document.getElementById('admin-sidebar');
-    sidebar.classList.toggle('admin-sidebar--collapsed');
-    sidebar.classList.toggle('admin-sidebar--mobile-open');
+    if (!sidebar) return;
+    if (isMobile()) {
+      // 移动端：只切抽屉，不碰桌面折叠类
+      if (sidebar.classList.contains('admin-sidebar--mobile-open')) {
+        closeMobileSidebar();
+      } else {
+        openMobileSidebar();
+      }
+    } else {
+      // 桌面端：只切折叠，不碰移动抽屉类
+      closeMobileSidebar();
+      var collapsed = sidebar.classList.toggle('admin-sidebar--collapsed');
+      syncToggleAria(collapsed);
+      try {
+        window.localStorage.setItem('admin-sidebar-collapsed', collapsed ? '1' : '0');
+      } catch (e) { /* localStorage 不可用时忽略 */ }
+    }
   }
 
   return {
     init: init,
-    toggleSidebar: toggleSidebar
+    toggleSidebar: toggleSidebar,
+    closeMobileSidebar: closeMobileSidebar
   };
 })();

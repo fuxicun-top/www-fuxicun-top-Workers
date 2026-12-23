@@ -49,21 +49,33 @@ export function escapeHtml(str) {
  */
 export function sanitizeHtml(html) {
   if (!html) return '';
-  return html
-    // 移除 script 标签及内容
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    // 移除事件处理属性（onclick, onload 等）- 支持有引号和无引号形式
-    .replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '')
-    .replace(/\s+on\w+\s*=\s*[^\s>"']+/gi, '')
-    // 移除 javascript: 和 data: 协议链接
-    .replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"')
-    .replace(/href\s*=\s*["']data:[^"']*["']/gi, 'href="#"')
-    .replace(/src\s*=\s*["']javascript:[^"']*["']/gi, 'src=""')
-    .replace(/src\s*=\s*["']data:[^"']*["']/gi, 'src=""')
-    // 移除 iframe 标签
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    // 移除 object/embed 标签
-    .replace(/<(object|embed)\b[^<]*(?:(?!<\/\1>)<[^<]*)*<\/\1>/gi, '')
-    // 移除 style 标签中的 expression()
-    .replace(/expression\s*\([^)]*\)/gi, '');
+  // 注意：只清理危险 HTML/链接，不触碰 Markdown 语法（#、**、-、>、```、|表格|、![img](url) 原样保留可渲染）
+  return String(html)
+    // 移除 script/iframe/object/embed 标签及内容（含未闭合的开标签）
+    .replace(/<(script|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|iframe|object|embed|link|meta|base)\b[^>]*\/?>/gi, '')
+    // 移除事件处理属性（onclick, onload 等）- 支持有引号/无引号/反引号及 / 分隔形式
+    .replace(/[\s/]+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, ' ')
+    // 移除 href/src/action/formaction 中的 javascript:/vbscript:/data: 链接
+    // （含无引号、实体编码 &#106;、控制字符/空格混淆形式）
+    .replace(/\b(href|src|action|formaction|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>"']+)/gi, function (match, attr, raw) {
+      var val = raw.replace(/^["']|["']$/g, '')
+        .replace(/&#[xX]([0-9a-fA-F]+);?/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+        .replace(/&#(\d+);?/g, function (m, d) { return String.fromCharCode(parseInt(d, 10)); })
+        .replace(/&(Tab|NewLine|colon);/gi, function (m, n) { return n.toLowerCase() === 'colon' ? ':' : ''; })
+        .replace(/[\u0000-\u0020]+/g, '');
+      if (/^(javascript|vbscript|data):/i.test(val)) {
+        return attr.toLowerCase() === 'src' ? attr + '=""' : attr + '="#"';
+      }
+      return match;
+    })
+    // 移除 Markdown 链接/图片目的地与自动链接中的 javascript:/vbscript:/data:text/html
+    // （正常 Markdown 图片 ![img](https://...) 与 data:image 不受影响）
+    .replace(/(\]\(\s*<?)(?:javascript|vbscript)\s*:(?:[^()]|\([^()]*\))*(>?)/gi, '$1#$2')
+    .replace(/(\]\(\s*<?)data\s*:\s*text\/html[^)\s>]*(>?)/gi, '$1#$2')
+    .replace(/<\s*(?:javascript|vbscript)\s*:[^>]*>/gi, '')
+    // 仅移除 style 属性中的 expression()/javascript:（正文/Markdown 文本中的 expression(...) 不再误删）
+    .replace(/\bstyle\s*=\s*("[^"]*"|'[^']*')/gi, function (match) {
+      return /expression\s*\(|javascript\s*:|vbscript\s*:/i.test(match) ? '' : match;
+    });
 }

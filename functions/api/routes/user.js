@@ -9,7 +9,31 @@ import { dbQuery, dbQueryFirst, dbRun } from '../utils/db.js';
 import { authenticate } from '../middleware/auth.js';
 import { hashPassword, verifyPassword } from '../utils/hash.js';
 import { clearArticlesCache } from '../utils/cache.js';
-import { generateSlug } from '../utils/helpers.js';
+import { generateSlug, sanitizeHtml } from '../utils/helpers.js';
+
+// excerpt/summary 双兼容 + status 钳制（DB 列名只有 excerpt，响应同时带 summary 同值）
+const ARTICLE_STATUSES = ['draft', 'pending', 'published', 'rejected'];
+function resolveArticleStatus(requested, role, fallback) {
+  if (requested === undefined || requested === null || requested === '') return fallback;
+  if (!ARTICLE_STATUSES.includes(requested)) return fallback;
+  // 普通用户只能 draft/pending，传 published/rejected 钳制为 pending
+  if (!['editor', 'admin'].includes(role) && !['draft', 'pending'].includes(requested)) return 'pending';
+  return requested;
+}
+function withSummary(article) {
+  if (article) {
+    if (article.excerpt === undefined || article.excerpt === null) article.excerpt = '';
+    article.summary = article.excerpt;
+  }
+  return article;
+}
+// 转入 published（或 published_at 为空）时刷新发布时间；已发布编辑不刷新；下线/转草稿保留原 published_at
+function nextPublishedAt(oldArticle, newStatus) {
+  if (newStatus === 'published' && (!oldArticle || oldArticle.status !== 'published' || !oldArticle.published_at)) {
+    return new Date().toISOString();
+  }
+  return oldArticle ? (oldArticle.published_at || null) : null;
+}
 
 /**
  * 用户中心路由分发
@@ -31,6 +55,12 @@ export async function handleUser(request, env, path, method) {
   // === 发布文章（普通用户投稿，需审核） ===
   if (path === '/user/articles' && method === 'POST') {
     return await createUserArticle(request, env, auth.user);
+  }
+
+  // === 我的文章详情（仅作者本人，任意状态，供编辑页加载草稿） ===
+  const detailMatch = path.match(/^\/user\/articles\/(\d+)$/);
+  if (detailMatch && method === 'GET') {
+    return await getUserArticle(env, detailMatch[1], auth.user);
   }
 
   // === 更新我的文章 ===
@@ -68,25 +98,61 @@ export async function handleUser(request, env, path, method) {
 // ==============================
 async function getUserArticles(request, env, userId) {
   const url = new URL(request.url);
-  const page = parseInt(url.searchParams.get('page')) || 1;
+  const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
   const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 10));
+  const status = url.searchParams.get('status') || '';
+  const keyword = url.searchParams.get('keyword') || '';
   const offset = (page - 1) * pageSize;
+
+  // 筛选：status 精确匹配、keyword 标题模糊（参数化防注入）
+  let where = 'a.author_id = ?';
+  const params = [userId];
+  if (status) {
+    where += ' AND a.status = ?';
+    params.push(status);
+  }
+  if (keyword) {
+    where += ' AND a.title LIKE ?';
+    params.push('%' + keyword + '%');
+  }
 
   // 统计总数
   const countResult = await dbQueryFirst(
     env.FUXICUN_DB,
-    'SELECT COUNT(*) as count FROM articles WHERE author_id = ?',
-    [userId]
+    'SELECT COUNT(*) as count FROM articles a WHERE ' + where,
+    params
   );
 
-  // 查询文章列表
+  // 查询文章列表（JOIN categories 返回 category_name，保持旧字段并补 summary/published_at）
   const articles = await dbQuery(
     env.FUXICUN_DB,
-    'SELECT id, title, slug, excerpt, cover_image, status, views, likes, created_at, updated_at FROM articles WHERE author_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?',
-    [userId, pageSize, offset]
+    'SELECT a.id, a.title, a.slug, a.excerpt, a.cover_image, a.category_id, a.status, a.views, a.likes, a.published_at, a.created_at, a.updated_at, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN categories c ON a.category_id = c.id WHERE ' + where + ' ORDER BY a.created_at DESC LIMIT ? OFFSET ?',
+    [...params, pageSize, offset]
   );
 
-  return listResponse(articles.results || [], countResult?.count || 0, page, pageSize);
+  const list = (articles.results || []).map(withSummary);
+  return listResponse(list, countResult?.count || 0, page, pageSize);
+}
+
+// ==============================
+// 我的文章详情（仅作者本人，任意状态）
+// ==============================
+async function getUserArticle(env, id, user) {
+  const article = await dbQueryFirst(
+    env.FUXICUN_DB,
+    'SELECT a.*, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN categories c ON a.category_id = c.id WHERE a.id = ?',
+    [id]
+  );
+
+  if (!article) {
+    return errorResponse('文章不存在', 404);
+  }
+  if (article.author_id !== user.id) {
+    return errorResponse('无权限查看此文章', 403);
+  }
+
+  article.content = sanitizeHtml(article.content);
+  return successResponse(withSummary(article));
 }
 
 // ==============================
@@ -94,7 +160,9 @@ async function getUserArticles(request, env, userId) {
 // ==============================
 async function createUserArticle(request, env, user) {
   try {
-    const { title, content, excerpt, cover_image, category_id } = await request.json();
+    const body = await request.json();
+    const { title, content, cover_image, category_id } = body;
+    const excerpt = body.excerpt ? body.excerpt : (body.summary ?? body.excerpt ?? '');
 
     // 参数校验
     if (!title || !content) {
@@ -105,9 +173,11 @@ async function createUserArticle(request, env, user) {
       return errorResponse('标题不能超过200个字符');
     }
 
-    // 普通用户投稿状态为 pending（待审核），编辑者/管理员直接发布
-    const status = ['editor', 'admin'].includes(user.role) ? 'published' : 'pending';
-    const publishedAt = status === 'published' ? new Date().toISOString() : null;
+    // 状态：可传 draft/pending（普通用户传 published 钳制为 pending）；
+    // 未传/非法时默认普通用户 pending、编辑者/管理员 published（保存草稿必须真的是 draft）
+    const status = resolveArticleStatus(body.status, user.role,
+      ['editor', 'admin'].includes(user.role) ? 'published' : 'pending');
+    const publishedAt = nextPublishedAt(null, status);
 
     // 生成 SEO 友好的 slug
     const slug = generateSlug(title);
@@ -115,15 +185,15 @@ async function createUserArticle(request, env, user) {
     const result = await dbRun(
       env.FUXICUN_DB,
       "INSERT INTO articles (title, slug, content, excerpt, cover_image, category_id, author_id, status, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [title, slug, content, excerpt || '', cover_image || '', category_id || null, user.id, status, publishedAt]
+      [title, slug, content, excerpt, cover_image || '', category_id || null, user.id, status, publishedAt]
     );
 
     // 清除文章列表缓存
     await clearArticlesCache(env);
 
     return successResponse(
-      { id: result.meta.last_row_id, slug: slug },
-      status === 'published' ? '发布成功' : '提交成功，等待审核'
+      { id: result.meta.last_row_id, slug: slug, status: status, excerpt: excerpt, summary: excerpt, published_at: publishedAt },
+      status === 'published' ? '发布成功' : (status === 'draft' ? '草稿已保存' : '提交成功，等待审核')
     );
   } catch (e) {
     console.error('用户创建文章失败:', e);
@@ -152,18 +222,25 @@ async function updateUserArticle(request, env, id, user) {
       return errorResponse('无权限修改此文章', 403);
     }
 
-    const { title, content, excerpt, cover_image, category_id } = await request.json();
+    const body = await request.json();
+    const { title, content, cover_image, category_id } = body;
+    const excerpt = body.excerpt ? body.excerpt : (body.summary ?? body.excerpt ?? article.excerpt);
+    // 未传/非法状态保持原状态；普通用户传 published 钳制为 pending
+    const status = resolveArticleStatus(body.status, user.role, article.status);
+    const publishedAt = nextPublishedAt(article, status);
 
     await dbRun(
       env.FUXICUN_DB,
-      "UPDATE articles SET title = ?, content = ?, excerpt = ?, cover_image = ?, category_id = ?, updated_at = datetime('now') WHERE id = ?",
-      [title || article.title, content || article.content, excerpt ?? article.excerpt, cover_image ?? article.cover_image, category_id ?? article.category_id, id]
+      "UPDATE articles SET title = ?, content = ?, excerpt = ?, cover_image = ?, category_id = ?, status = ?, published_at = ?, updated_at = datetime('now') WHERE id = ?",
+      [title || article.title, content || article.content, excerpt, cover_image ?? article.cover_image, category_id ?? article.category_id, status, publishedAt, id]
     );
 
     // 清除文章列表缓存
     await clearArticlesCache(env);
 
-    return successResponse(null, '更新成功');
+    return successResponse(
+      { id: Number(id), status: status, excerpt: excerpt ?? '', summary: excerpt ?? '', published_at: publishedAt },
+      '更新成功');
   } catch (e) {
     console.error('用户更新文章失败:', e);
     return errorResponse('更新文章失败');
@@ -185,7 +262,7 @@ async function deleteUserArticle(request, env, id, user) {
       return errorResponse('文章不存在', 404);
     }
 
-    // 只有作者本人可以删除自己的文章
+    // 只有作者本人可以删除自己的文章（不限角色，editor 删自己文章可用）
     if (article.author_id !== user.id) {
       return errorResponse('无权限删除此文章', 403);
     }
