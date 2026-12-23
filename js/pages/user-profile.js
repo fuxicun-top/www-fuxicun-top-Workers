@@ -44,7 +44,7 @@
           document.getElementById('avatar-img').style.display = 'block';
           document.getElementById('avatar-initial').style.display = 'none';
         } else {
-          document.getElementById('avatar-initial').textContent = (user.display_name || user.username).charAt(0).toUpperCase();
+          document.getElementById('avatar-initial').textContent = (user.display_name || user.username || 'U').charAt(0).toUpperCase();
         }
       }
     } catch (e) {
@@ -99,6 +99,9 @@
       return;
     }
 
+    var btn = document.getElementById('btn-upload-avatar');
+    btn.disabled = true;
+    btn.textContent = '上传中...';
     try {
       var result = await API.upload(file, 'image');
       if (result.success && result.data) {
@@ -115,9 +118,15 @@
         }
 
         Toast.success('头像上传成功');
+      } else {
+        Toast.error((result && result.message) || '上传失败');
       }
     } catch (e) {
       Toast.error(e.message || '上传失败');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '更换头像';
+      document.getElementById('avatar-file').value = '';
     }
   }
 

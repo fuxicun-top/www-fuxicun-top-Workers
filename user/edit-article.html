@@ -13,6 +13,24 @@
   <link rel="stylesheet" href="/css/common/utilities.css">
   <link rel="stylesheet" href="/css/components/user-panel.css">
   <link rel="stylesheet" href="/css/components/form.css">
+  <link rel="stylesheet" href="/css/pages/user-center.css?v=20261223">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261223">
+  <link rel="stylesheet" href="/css/components/article-editor.css?v=20261223">
+  <style>
+    /* 文章编辑表单：手机自适应、输入全宽、按钮触控 >= 44px */
+    .publish-form .form-input { width: 100%; box-sizing: border-box; }
+    .publish-form .form-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    .publish-form .form-actions .btn {
+      min-height: 44px; padding: 10px 22px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .cover-preview img { max-width: 100%; height: auto; border-radius: 8px; }
+    .editor-hint { font-size: 12px; color: var(--color-text-secondary); margin-top: 6px; }
+    @media (max-width: 768px) {
+      .publish-form .form-input { font-size: 16px; }
+      .publish-form .form-actions .btn { flex: 1; }
+    }
+  </style>
   <script src="/js/common/theme-loader.js"></script>
 </head>
 <body>
@@ -28,12 +46,12 @@
             <input type="hidden" id="article-id" value="">
 
             <div class="form-group">
-              <label class="form-label">文章标题 <span class="required">*</span></label>
-              <input type="text" name="title" class="form-input" required maxlength="200" placeholder="请输入文章标题">
+              <label class="form-label" for="article-title">文章标题 <span class="required">*</span></label>
+              <input type="text" name="title" id="article-title" class="form-input" required maxlength="200" placeholder="请输入文章标题">
             </div>
 
             <div class="form-group">
-              <label class="form-label">文章分类</label>
+              <label class="form-label" for="category-select">文章分类</label>
               <select name="category_id" class="form-input" id="category-select">
                 <option value="">请选择分类</option>
               </select>
@@ -44,29 +62,31 @@
               <div class="cover-upload">
                 <input type="hidden" name="cover_image" id="cover-image-input">
                 <div class="cover-preview" id="cover-preview" style="display:none;">
-                  <img id="cover-preview-img" src="" alt="">
-                  <button type="button" class="btn btn-sm btn-danger" onclick="removeCover()">移除</button>
+                  <img id="cover-preview-img" src="" alt="封面预览">
+                  <button type="button" class="btn btn-sm btn-danger" id="cover-remove">移除</button>
                 </div>
                 <div class="cover-upload-btn" id="cover-upload-btn">
                   <input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp" style="display:none;">
-                  <button type="button" class="btn btn-outline" onclick="document.getElementById('cover-file').click()">选择图片</button>
+                  <button type="button" class="btn btn-outline" id="cover-upload-trigger">选择图片</button>
                   <p class="cover-upload-tip">支持 JPG、PNG、WebP，最大 5MB</p>
                 </div>
               </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label">文章摘要</label>
-              <textarea name="summary" class="form-input form-textarea" rows="3" maxlength="500" placeholder="简短描述文章内容（可选）"></textarea>
+              <label class="form-label" for="article-excerpt">文章摘要</label>
+              <textarea name="excerpt" id="article-excerpt" class="form-input" rows="3" maxlength="500" placeholder="简短描述文章内容（可选，不填则自动截取正文）"></textarea>
             </div>
 
             <div class="form-group">
               <label class="form-label">文章内容 <span class="required">*</span></label>
-              <textarea name="content" class="form-input form-textarea publish-content" required placeholder="请输入文章内容，支持 HTML 格式"></textarea>
+              <div id="article-editor"></div>
+              <p class="editor-hint">Markdown 编辑器：桌面左右分屏实时预览，手机可切换编辑/预览；图片可粘贴或拖拽自动上传；内容会自动保存到本地草稿。</p>
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-save">保存修改</button>
+              <button type="button" class="btn btn-outline" id="btn-save-draft">保存草稿</button>
+              <button type="submit" class="btn btn-primary" id="btn-save">提交审核</button>
               <a href="/user/articles.html" class="btn btn-outline">取消</a>
             </div>
           </form>
@@ -81,7 +101,8 @@
   <script src="/js/common/api.js"></script>
   <script src="/js/common/auth.js"></script>
   <script src="/js/common/toast.js"></script>
-  <script src="/js/components/user-panel.js"></script>
-  <script src="/js/pages/user-edit-article.js"></script>
+  <script src="/js/components/user-panel.js?v=20261223"></script>
+  <script src="/js/components/article-editor.js?v=20261223"></script>
+  <script src="/js/pages/user-edit-article.js?v=20261223"></script>
 </body>
 </html>

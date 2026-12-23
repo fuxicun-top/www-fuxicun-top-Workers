@@ -17,7 +17,7 @@
   async function loadComments(page) {
     currentPage = page;
     var container = document.getElementById('comments-list');
-    container.innerHTML = '<div class="skeleton" style="height:80px;margin-bottom:16px;"></div><div class="skeleton" style="height:80px;margin-bottom:16px;"></div><div class="skeleton" style="height:80px;"></div>';
+    container.innerHTML = '<div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div>';
 
     try {
       var result = await API.get('/user/comments', { page: page, pageSize: 10 });
@@ -29,10 +29,10 @@
           });
         }
       } else {
-        container.innerHTML = '<div class="empty-state">加载失败</div>';
+        container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="location.reload()">重新加载</button></div></div>';
       }
     } catch (e) {
-      container.innerHTML = '<div class="empty-state">加载失败</div>';
+      container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="location.reload()">重新加载</button></div></div>';
     }
   }
 
@@ -40,7 +40,7 @@
     var container = document.getElementById('comments-list');
 
     if (!list || list.length === 0) {
-      container.innerHTML = '<div class="empty-state">暂无评论</div>';
+      container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">💬</div><div class="panel-empty__title">暂无评论</div><div>去文章下留下你的看法吧。</div></div>';
       return;
     }
 
@@ -56,7 +56,7 @@
 
       return '<div class="article-list-item" data-id="' + comment.id + '">' +
         '<div class="article-list-item__info">' +
-          '<div class="article-list-item__title" style="font-size:14px;line-height:1.6;color:var(--color-text-primary);">' +
+          '<div class="article-list-item__title" style="font-size:14px;font-weight:400;">' +
             Utils.escapeHtml(comment.content) +
           '</div>' +
           '<div class="article-list-item__meta">' +
@@ -66,15 +66,16 @@
           '</div>' +
         '</div>' +
         '<div class="article-list-item__actions">' +
-          '<button class="btn btn-outline btn-sm btn-danger" onclick="deleteComment(' + comment.id + ')">删除</button>' +
+          '<button class="btn btn-outline btn-sm btn-danger" onclick="deleteComment(' + comment.id + ', this)">删除</button>' +
         '</div>' +
       '</div>';
     }).join('');
   }
 
   // 全局删除函数
-  window.deleteComment = async function(id) {
+  window.deleteComment = async function(id, btn) {
     if (!confirm('确定要删除这条评论吗？')) return;
+    if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
 
     try {
       var result = await API.del('/comments/' + id);
@@ -83,9 +84,11 @@
         loadComments(currentPage);
       } else {
         Toast.error(result.message || '删除失败');
+        if (btn) { btn.disabled = false; btn.textContent = '删除'; }
       }
     } catch (e) {
       Toast.error(e.message || '删除失败');
+      if (btn) { btn.disabled = false; btn.textContent = '删除'; }
     }
   };
 

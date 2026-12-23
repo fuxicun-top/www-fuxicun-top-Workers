@@ -107,24 +107,65 @@ export async function onRequest(context) {
 // 简易 Markdown 渲染器
 function renderMarkdown(md) {
   if (!md) return '';
-  if (/<[a-z][\s\S]*>/i.test(md)) return md;
-  var html = md
-    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;border-radius:4px;">')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--color-primary);">$1</a>')
-    .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
-    .replace(/^---$/gm, '<hr style="border:none;border-top:1px solid #ddd;margin:16px 0;">')
-    .replace(/^[\-\*] (.+)$/gm, '<li>$1</li>')
-    .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
-    .replace(/\n\n/g, '</p><p>')
-    .replace(/\n/g, '<br>');
-  return '<p>' + html + '</p>';
+  // 旧 HTML 内容（以标签开头）直接返回，入库时已 sanitize
+  if (/^\s*</.test(md)) return sanitizeHtml(md);
+  var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var inline = function (s) {
+    return esc(s)
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
+        return /^(https?:\/\/|\/)/.test(url) ? '<img src="' + url + '" alt="' + alt + '" style="max-width:100%;border-radius:4px;" loading="lazy">' : alt;
+      })
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
+        return /^(https?:\/\/|\/|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + text + '</a>' : text;
+      })
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/~~(.+?)~~/g, '<del>$1</del>')
+      .replace(/\*([^*\n]+?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  };
+  var lines = String(md).replace(/\r\n/g, '\n').split('\n');
+  var out = [], i = 0;
+  var isTableSep = function (l) { return /^\s*\|?[\s:|-]+\|?\s*$/.test(l) && l.indexOf('-') > -1; };
+  var cells = function (l) { return l.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); }); };
+  while (i < lines.length) {
+    var line = lines[i];
+    if (/^```/.test(line)) {
+      var buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+      i++;
+      out.push('<pre><code>' + esc(buf.join('\n')) + '</code></pre>');
+    } else if (/^\s*$/.test(line)) { i++; }
+    else if (/^#{1,3}\s/.test(line)) {
+      var lvl = line.match(/^#+/)[0].length;
+      out.push('<h' + lvl + '>' + inline(line.replace(/^#+\s/, '')) + '</h' + lvl + '>'); i++;
+    } else if (/^---+$/.test(line.trim())) { out.push('<hr style="border:none;border-top:1px solid #ddd;margin:16px 0;">'); i++; }
+    else if (/^>\s?/.test(line)) {
+      var q = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(lines[i].replace(/^>\s?/, '')); i++; }
+      out.push('<blockquote>' + inline(q.join(' ')) + '</blockquote>');
+    } else if (line.indexOf('|') > -1 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      var head = cells(line); i += 2; var rows = [];
+      while (i < lines.length && lines[i].indexOf('|') > -1 && lines[i].trim()) { rows.push(cells(lines[i])); i++; }
+      var t = '<div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;"><thead><tr>' +
+        head.map(function (c) { return '<th style="border:1px solid #ddd;padding:8px;text-align:left;">' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td style="border:1px solid #ddd;padding:8px;">' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '</tbody></table></div>';
+      out.push(t);
+    } else if (/^\s*[-*]\s/.test(line)) {
+      var items = [];
+      while (i < lines.length && /^\s*[-*]\s/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*]\s/, '')); i++; }
+      out.push('<ul>' + items.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</ul>');
+    } else if (/^\s*\d+\.\s/.test(line)) {
+      var oitems = [];
+      while (i < lines.length && /^\s*\d+\.\s/.test(lines[i])) { oitems.push(lines[i].replace(/^\s*\d+\.\s/, '')); i++; }
+      out.push('<ol>' + oitems.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</ol>');
+    } else {
+      var p = [line]; i++;
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|```|\s*[-*]\s|\s*\d+\.\s)/.test(lines[i]) && !(lines[i].indexOf('|') > -1 && i + 1 < lines.length && isTableSep(lines[i + 1]))) { p.push(lines[i]); i++; }
+      out.push('<p>' + p.map(inline).join('<br>') + '</p>');
+    }
+  }
+  return out.join('\n');
 }
 
 /**
@@ -387,12 +428,33 @@ function escapeHtml(str) {
  */
 function sanitizeHtml(html) {
   if (!html) return '';
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '')
-    .replace(/\s+on\w+\s*=\s*[^\s>"']+/gi, '')
-    .replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"')
-    .replace(/src\s*=\s*["']javascript:[^"']*["']/gi, 'src=""')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/<(object|embed)\b[^<]*(?:(?!<\/\1>)<[^<]*)*<\/\1>/gi, '');
+  // 注意：只清理危险 HTML/链接，不触碰 Markdown 语法（#、**、-、>、```、|表格|、![img](url) 原样保留可渲染）
+  return String(html)
+    // 移除 script/iframe/object/embed 标签及内容（含未闭合的开标签）
+    .replace(/<(script|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|iframe|object|embed|link|meta|base)\b[^>]*\/?>/gi, '')
+    // 移除事件处理属性（onclick, onload 等）- 支持有引号/无引号/反引号及 / 分隔形式
+    .replace(/[\s/]+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^\s>"'`]+)/gi, ' ')
+    // 移除 href/src/action/formaction 中的 javascript:/vbscript:/data: 链接
+    // （含无引号、实体编码 &#106;、控制字符/空格混淆形式）
+    .replace(/\b(href|src|action|formaction|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>"']+)/gi, function (match, attr, raw) {
+      var val = raw.replace(/^["']|["']$/g, '')
+        .replace(/&#[xX]([0-9a-fA-F]+);?/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+        .replace(/&#(\d+);?/g, function (m, d) { return String.fromCharCode(parseInt(d, 10)); })
+        .replace(/&(Tab|NewLine|colon);/gi, function (m, n) { return n.toLowerCase() === 'colon' ? ':' : ''; })
+        .replace(/[\u0000-\u0020]+/g, '');
+      if (/^(javascript|vbscript|data):/i.test(val)) {
+        return attr.toLowerCase() === 'src' ? attr + '=""' : attr + '="#"';
+      }
+      return match;
+    })
+    // 移除 Markdown 链接/图片目的地与自动链接中的 javascript:/vbscript:/data:text/html
+    // （正常 Markdown 图片 ![img](https://...) 与 data:image 不受影响）
+    .replace(/(\]\(\s*<?)(?:javascript|vbscript)\s*:(?:[^()]|\([^()]*\))*(>?)/gi, '$1#$2')
+    .replace(/(\]\(\s*<?)data\s*:\s*text\/html[^)\s>]*(>?)/gi, '$1#$2')
+    .replace(/<\s*(?:javascript|vbscript)\s*:[^>]*>/gi, '')
+    // 仅移除 style 属性中的 expression()/javascript:（正文/Markdown 文本中的 expression(...) 不再误删）
+    .replace(/\bstyle\s*=\s*("[^"]*"|'[^']*')/gi, function (match) {
+      return /expression\s*\(|javascript\s*:|vbscript\s*:/i.test(match) ? '' : match;
+    });
 }

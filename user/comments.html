@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="/css/components/form.css">
   <link rel="stylesheet" href="/css/components/user-panel.css">
   <link rel="stylesheet" href="/css/components/pagination.css">
+  <link rel="stylesheet" href="/css/pages/user-center.css?v=20261223">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261223">
   <script src="/js/common/theme-loader.js"></script>
 </head>
 <body>
@@ -21,13 +23,13 @@
     <div class="user-panel-main">
       <header class="user-panel-header" id="user-panel-header"></header>
       <main class="user-panel-content">
-        <h2 style="font-size:20px;font-weight:600;margin-bottom:24px;">我的评论</h2>
+        <h2 class="panel-page-title">我的评论</h2>
 
-        <div class="user-card">
-          <div id="comments-list">
-            <div class="skeleton" style="height:80px;margin-bottom:16px;"></div>
-            <div class="skeleton" style="height:80px;margin-bottom:16px;"></div>
-            <div class="skeleton" style="height:80px;"></div>
+        <div class="panel-card user-card">
+          <div id="comments-list" aria-live="polite">
+            <div class="panel-skeleton panel-skeleton-line"></div>
+            <div class="panel-skeleton panel-skeleton-line"></div>
+            <div class="panel-skeleton panel-skeleton-line"></div>
           </div>
         </div>
 
@@ -42,8 +44,8 @@
   <script src="/js/common/api.js"></script>
   <script src="/js/common/auth.js"></script>
   <script src="/js/common/toast.js"></script>
-  <script src="/js/components/user-panel.js"></script>
+  <script src="/js/components/user-panel.js?v=20261223"></script>
   <script src="/js/components/pagination.js"></script>
-  <script src="/js/pages/user-comments.js"></script>
+  <script src="/js/pages/user-comments.js?v=20261223"></script>
 </body>
 </html>

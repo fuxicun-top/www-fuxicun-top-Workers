@@ -22,9 +22,22 @@
     var newPassword = form.new_password.value;
     var confirmPassword = form.confirm_password.value;
 
+    if (!oldPassword) {
+      Toast.error('请输入当前密码');
+      document.getElementById('old-password').focus();
+      return;
+    }
+
     // 验证两次密码一致
     if (newPassword !== confirmPassword) {
       Toast.error('两次输入的新密码不一致');
+      document.getElementById('confirm-password').focus();
+      return;
+    }
+
+    if (newPassword === oldPassword) {
+      Toast.error('新密码不能与当前密码相同');
+      document.getElementById('new-password').focus();
       return;
     }
 

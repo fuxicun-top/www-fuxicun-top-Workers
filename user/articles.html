@@ -13,6 +13,9 @@
   <link rel="stylesheet" href="/css/common/utilities.css">
   <link rel="stylesheet" href="/css/components/user-panel.css">
   <link rel="stylesheet" href="/css/components/pagination.css">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261223">
+  <link rel="stylesheet" href="/css/pages/user-center.css?v=20261223">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261223">
   <script src="/js/common/theme-loader.js"></script>
 </head>
 <body>
@@ -21,16 +24,41 @@
     <div class="user-panel-main">
       <header class="user-panel-header" id="user-panel-header"></header>
       <main class="user-panel-content">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <h2 class="user-main__title" style="margin-bottom:0;">我的文章</h2>
+        <div class="panel-page-head">
+          <h2 class="panel-page-title user-main__title">我的文章</h2>
           <a href="/user/publish.html" class="btn btn-primary">发表文章</a>
         </div>
 
-        <div class="user-card">
-          <div id="articles-list">
-            <div class="skeleton" style="height:80px;margin-bottom:16px;"></div>
-            <div class="skeleton" style="height:80px;margin-bottom:16px;"></div>
-            <div class="skeleton" style="height:80px;"></div>
+        <div class="my-articles-toolbar">
+          <div class="my-articles-tabs" id="articles-tabs" role="tablist" aria-label="按状态筛选">
+            <button type="button" class="my-articles-tab active" data-status="" role="tab" aria-selected="true">全部</button>
+            <button type="button" class="my-articles-tab" data-status="published" role="tab" aria-selected="false">已发布</button>
+            <button type="button" class="my-articles-tab" data-status="pending" role="tab" aria-selected="false">待审核</button>
+            <button type="button" class="my-articles-tab" data-status="draft" role="tab" aria-selected="false">草稿</button>
+            <button type="button" class="my-articles-tab" data-status="rejected" role="tab" aria-selected="false">未通过</button>
+          </div>
+          <div class="my-articles-search">
+            <input type="search" id="articles-keyword" class="form-input" placeholder="搜索文章标题…" aria-label="搜索文章标题" autocomplete="off">
+            <button type="button" class="btn btn-primary" id="articles-search-btn">搜索</button>
+            <button type="button" class="btn btn-outline" id="articles-clear-btn" hidden>清除</button>
+          </div>
+        </div>
+
+        <div class="my-articles-grid" id="articles-list" aria-live="polite">
+          <div class="my-article-card my-article-card--skeleton" aria-hidden="true">
+            <div class="my-article-card__cover panel-skeleton"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line" style="width:60%;"></div>
+          </div>
+          <div class="my-article-card my-article-card--skeleton" aria-hidden="true">
+            <div class="my-article-card__cover panel-skeleton"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line" style="width:60%;"></div>
+          </div>
+          <div class="my-article-card my-article-card--skeleton" aria-hidden="true">
+            <div class="my-article-card__cover panel-skeleton"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line"></div>
+            <div class="panel-skeleton my-article-card__skeleton-line" style="width:60%;"></div>
           </div>
         </div>
 
@@ -45,8 +73,8 @@
   <script src="/js/common/api.js"></script>
   <script src="/js/common/auth.js"></script>
   <script src="/js/common/toast.js"></script>
-  <script src="/js/components/user-panel.js"></script>
+  <script src="/js/components/user-panel.js?v=20261223"></script>
   <script src="/js/components/pagination.js"></script>
-  <script src="/js/pages/user-articles.js"></script>
+  <script src="/js/pages/user-articles.js?v=20261223"></script>
 </body>
 </html>
