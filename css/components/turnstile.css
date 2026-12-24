@@ -9,13 +9,11 @@
 }
 /* 验证框 iframe 一出现，占位立即由 CSS 隐藏，不依赖 JS 加载时机；
    占位绝对定位覆盖容器，即使隐藏稍晚也不与验证框叠出两块高度 */
-.turnstile-container:has(iframe) .turnstile-loading {
+.turnstile-container:has(iframe) .turnstile-loading,
+.turnstile-container:has(.cf-turnstile > *) .turnstile-loading {
   display: none;
 }
 .turnstile-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;

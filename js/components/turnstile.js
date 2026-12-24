@@ -61,8 +61,13 @@ window.TurnstileBox = (function() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
+  // CF 卡片一出现即算 shown（不等打钩）：widget 容器有任何子节点
+  // （iframe/隐藏 input）或已有高度，都说明官方卡片已插入
   function widgetShown() {
-    return !!(container && container.querySelector('iframe'));
+    if (!container) return false;
+    if (container.querySelector('iframe')) return true;
+    var w = container.querySelector('.cf-turnstile');
+    return !!(w && (w.children.length || w.offsetHeight > 0));
   }
 
   // 验证框 iframe 一出现就撤占位：先立即检查，再观察 + 轮询兜底，
