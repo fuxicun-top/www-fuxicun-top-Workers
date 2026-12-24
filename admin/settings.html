@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
   <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-5">
   <link rel="stylesheet" href="/css/components/panel.css?v=20261224-5">
-  <script src="/js/common/theme-loader.js?v=20261224-5"></script>
+  <script src="/js/common/theme-loader.js?v=20261225-9"></script>
 </head>
 <body>
   <div class="admin-layout">
@@ -96,8 +96,16 @@
               <div id="memorial-dates-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input type="text" id="memorial-name-input" class="form-input" style="width:180px;" placeholder="自定义名称，如：村祭日">
+                <select id="memorial-calendar-input" class="form-input" style="width:auto;">
+                  <option value="solar">公历</option>
+                  <option value="lunar">农历</option>
+                </select>
                 <input type="date" id="memorial-date-input" class="form-input" style="width:auto;">
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;">
+                <span id="memorial-lunar-inputs" style="display:none;gap:6px;align-items:center;font-size:13px;">
+                  农历<input type="number" id="memorial-lunar-month" class="form-input" style="width:64px;" min="1" max="12" placeholder="月">月
+                  <input type="number" id="memorial-lunar-day" class="form-input" style="width:64px;" min="1" max="30" placeholder="日">日
+                </span>
+                <label id="memorial-annual-label" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;">
                   <input type="checkbox" id="memorial-annual-input" checked style="width:auto;">每年重复
                 </label>
                 <button type="button" class="btn btn-outline" id="btn-add-memorial" style="font-size:13px;white-space:nowrap;">添加纪念日</button>
@@ -213,6 +221,6 @@
   <script src="/js/common/toast.js?v=20261224-5"></script>
   <script src="/js/components/form.js?v=20261224-5"></script>
   <script src="/js/admin/admin.js?v=20261224-5"></script>
-  <script src="/js/admin/settings.js?v=20261225-3"></script>
+  <script src="/js/admin/settings.js?v=20261225-9"></script>
 </body>
 </html>
