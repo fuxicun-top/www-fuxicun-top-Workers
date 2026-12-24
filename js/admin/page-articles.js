@@ -35,26 +35,68 @@ var PageArticles = (function() {
   async function loadPageArticles() {
     var seq = ++loadSeq;
     var slug = currentSlug;
+    var container = document.getElementById('article-list');
+    container.innerHTML = '<p style="color:var(--color-text-secondary);text-align:center;padding:24px;">⏳ 文章数据加载中…</p>';
     try {
       var result = await API.get('/admin/page-articles?slug=' + slug);
       if (seq !== loadSeq || slug !== currentSlug) return;
       if (result.success) {
         currentData = result.data;
         renderArticleList(currentData.articles);
+      } else {
+        container.innerHTML = '<p style="color:var(--color-danger);text-align:center;padding:24px;">加载失败：' +
+          Utils.escapeHtml(result.message || '') +
+          ' <button class="btn btn-outline btn-sm" onclick="PageArticles.reload()">重新加载</button></p>';
       }
     } catch (e) {
-      Toast.error('加载失败');
+      if (seq !== loadSeq) return;
+      container.innerHTML = '<p style="color:var(--color-danger);text-align:center;padding:24px;">加载失败：' +
+        Utils.escapeHtml(e.message || '') +
+        ' <button class="btn btn-outline btn-sm" onclick="PageArticles.reload()">重新加载</button></p>';
     }
+  }
+
+  var SOURCE_LABELS = {
+    'manual': '管理员自定义',
+    'latest': '最新发布',
+    'likes': '最多点赞',
+    'views': '最多浏览',
+    'auto-fill': '自动补齐'
+  };
+
+  function renderEffectivePreview() {
+    var effective = (currentData && currentData.effectiveArticles) || [];
+    var configured = (currentData && currentData.articles) || [];
+    var html = '<div style="background:var(--color-primary-bg);border:1px solid var(--color-border);border-radius:var(--radius-base);padding:14px 16px;margin-bottom:16px;">';
+    if (configured.length === 0) {
+      html += '<p style="font-size:14px;margin-bottom:8px;">ℹ️ 这个页面还没有配置相关文章条目，前台底部会<strong>自动显示该分类最新已发布文章</strong>（最多 3 篇），不是没有数据。想固定显示某几篇，点「+ 添加文章」配置即可。</p>';
+    } else if (effective.some(function(a) { return a.source === 'auto-fill'; })) {
+      html += '<p style="font-size:14px;margin-bottom:8px;">ℹ️ 已配置 ' + configured.length + ' 条，不足 3 条的部分前台会用该分类最新文章自动补齐。</p>';
+    } else {
+      html += '<p style="font-size:14px;margin-bottom:8px;">ℹ️ 前台底部按下面配置显示。</p>';
+    }
+    if (effective.length === 0) {
+      html += '<p style="font-size:13px;color:var(--color-text-secondary);">该分类暂无已发布文章，前台暂不显示相关文章板块；发布文章后会自动出现。</p>';
+    } else {
+      html += '<p style="font-size:13px;font-weight:600;margin-bottom:6px;">前台实际显示：</p><ol style="margin:0;padding-left:20px;font-size:13px;color:var(--color-text-secondary);line-height:1.9;">' +
+        effective.map(function(a) {
+          return '<li>' + Utils.escapeHtml(a.title) +
+            ' <span style="font-size:11px;">（' + (SOURCE_LABELS[a.source] || a.source) + '）</span></li>';
+        }).join('') + '</ol>';
+    }
+    html += '</div>';
+    return html;
   }
 
   function renderArticleList(articles) {
     var container = document.getElementById('article-list');
     if (!articles || articles.length === 0) {
-      container.innerHTML = '<p style="color:var(--color-text-secondary);text-align:center;padding:24px;">暂无文章条目，点击下方按钮添加</p>';
+      container.innerHTML = renderEffectivePreview() +
+        '<p style="color:var(--color-text-secondary);text-align:center;padding:24px;">暂无配置条目，点击「+ 添加文章」可固定显示指定文章</p>';
       return;
     }
 
-    container.innerHTML = articles.map(function(article, index) {
+    container.innerHTML = renderEffectivePreview() + articles.map(function(article, index) {
       var modeSelect = '<select class="form-input mode-select" data-id="' + article.id + '" onchange="PageArticles.changeMode(' + article.id + ', this.value)" style="width:auto;min-width:120px;">';
       MODE_OPTIONS.forEach(function(opt) {
         modeSelect += '<option value="' + opt.value + '"' + (article.mode === opt.value ? ' selected' : '') + '>' + opt.label + '</option>';
@@ -101,9 +143,20 @@ var PageArticles = (function() {
     return html;
   }
 
-  function showAddModal() {
+  var addModalLoading = false;
+
+  function showAddModal(btn) {
+    if (addModalLoading) return;
+    addModalLoading = true;
+    Utils.setBtnLoading(btn, true, '加载中…');
+    var loadingModal = Modal.showLoading('添加文章条目', '文章列表加载中…', 'page-articles-add');
     // 先获取该分类的文章列表
     API.get('/admin/page-articles?slug=' + currentSlug).then(function(result) {
+      var cancelled = !document.body.contains(loadingModal);
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      addModalLoading = false;
+      Utils.setBtnLoading(btn, false);
+      if (cancelled) return;
       var allArticles = result.success ? result.data.allArticles : [];
 
       var articleOptions = allArticles.map(function(a) {
@@ -128,17 +181,25 @@ var PageArticles = (function() {
         '</div>';
 
       Modal.show({
+        key: 'page-articles-add-form',
         title: '添加文章条目',
         content: html,
         showConfirm: false,
         cancelText: '取消'
       });
     }).catch(function(e) {
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      addModalLoading = false;
+      Utils.setBtnLoading(btn, false);
       Toast.error('加载失败: ' + e.message);
     });
   }
 
+  var addingSlot = false;
+
   async function addSlot(mode) {
+    if (addingSlot) return;
+    addingSlot = true;
     Modal.close();
     try {
       var result = await API.post('/admin/page-articles', {
@@ -153,6 +214,8 @@ var PageArticles = (function() {
       }
     } catch (e) {
       Toast.error('添加失败');
+    } finally {
+      addingSlot = false;
     }
   }
 
@@ -163,6 +226,8 @@ var PageArticles = (function() {
       Toast.warning('请先选择一篇文章');
       return;
     }
+    if (addingSlot) return;
+    addingSlot = true;
     Modal.close();
     try {
       var result = await API.post('/admin/page-articles', {
@@ -178,6 +243,8 @@ var PageArticles = (function() {
       }
     } catch (e) {
       Toast.error('添加失败');
+    } finally {
+      addingSlot = false;
     }
   }
 
@@ -260,6 +327,7 @@ var PageArticles = (function() {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
+    reload: loadPageArticles,
     showAddModal: showAddModal,
     addSlot: addSlot,
     addManualSlot: addManualSlot,

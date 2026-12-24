@@ -43,6 +43,13 @@
     'page_update': { text: '更新页面', class: 'update', icon: '✏️' },
     'page_delete': { text: '删除页面', class: 'delete', icon: '🗑️' },
     'database_reset': { text: '重置数据库', class: 'delete', icon: '⚠️' },
+    'user_role_change': { text: '修改用户角色', class: 'status', icon: '🔑' },
+    'user_status_change': { text: '用户状态变更', class: 'status', icon: '🔄' },
+    'banner_sort': { text: '轮播图排序', class: 'update', icon: '↕️' },
+    'category_sort': { text: '分类排序', class: 'update', icon: '↕️' },
+    'page_article_add': { text: '添加页面文章', class: 'create', icon: '📄' },
+    'backup_export': { text: '导出备份', class: 'status', icon: '💾' },
+    'backup_import': { text: '导入备份', class: 'status', icon: '📥' },
     'database_clear': { text: '清空数据库', class: 'delete', icon: '⚠️' }
   };
 

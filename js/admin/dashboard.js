@@ -23,7 +23,10 @@
         document.getElementById('stat-views').textContent = d.totalViews || 0;
       }
     } catch (e) {
-      console.error('加载统计失败:', e);
+      ['stat-users', 'stat-articles', 'stat-comments', 'stat-views'].forEach(function(id) {
+        document.getElementById(id).textContent = '加载失败';
+      });
+      Toast.error('统计数据加载失败，请刷新重试');
     }
   }
 
@@ -48,11 +51,16 @@
 
         html += '</tbody></table>';
         document.getElementById('recent-articles').innerHTML = html;
-      } else {
+      } else if (result.success) {
         document.getElementById('recent-articles').innerHTML = '<p style="text-align:center;padding:20px;color:var(--color-text-placeholder);">暂无文章</p>';
+      } else {
+        throw new Error(result.message || '加载失败');
       }
     } catch (e) {
-      console.error('加载文章失败:', e);
+      document.getElementById('recent-articles').innerHTML =
+        '<p style="text-align:center;padding:20px;color:var(--color-danger);">最新文章加载失败：' +
+        Utils.escapeHtml(e.message || '') +
+        ' <button class="btn btn-outline btn-sm" onclick="DashboardPage.reloadRecent()">重新加载</button></p>';
     }
   }
 
@@ -62,6 +70,7 @@
   // 数据备份 - 导出为 JSON 文件下载
   // ==============================
   window.DashboardPage = {
+    reloadRecent: loadRecentArticles,
     exportBackup: async function() {
       if (!confirm('确定要导出数据备份吗？文件将以 JSON 格式下载。')) return;
 

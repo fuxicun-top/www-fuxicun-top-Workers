@@ -11,8 +11,16 @@ var Modal = (function() {
 
   function show(options) {
     options = options || {};
+    // 单例：同一 key 的弹窗已打开时直接返回已有的，不再叠加
+    // （防止连点编辑/删除按钮弹出多个窗口）
+    if (options.key) {
+      for (var i = 0; i < stack.length; i++) {
+        if (stack[i].dataset.modalKey === options.key) return stack[i];
+      }
+    }
     var backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
+    if (options.key) backdrop.dataset.modalKey = options.key;
 
     var modal = document.createElement('div');
     modal.className = 'modal' + (options.className ? ' ' + options.className : '');
@@ -47,7 +55,9 @@ var Modal = (function() {
     document.body.appendChild(backdrop);
     stack.push(backdrop);
 
+    var submitting = false;
     function closeThis() {
+      if (submitting) return; // 提交中禁止关闭，避免以为取消其实已提交
       var idx = stack.indexOf(backdrop);
       if (idx !== -1) stack.splice(idx, 1);
       backdrop.remove();
@@ -84,12 +94,22 @@ var Modal = (function() {
           return; // 同步异常不关闭
         }
         if (result && typeof result.then === 'function') {
+          submitting = true;
           confirmBtn.disabled = true;
+          var originalText = confirmBtn.textContent;
+          confirmBtn.textContent = '处理中…';
+          backdrop.querySelectorAll('[data-modal-close]').forEach(function(b) { b.disabled = true; });
           result.then(function(v) {
+            submitting = false;
             confirmBtn.disabled = false;
+            confirmBtn.textContent = originalText;
+            backdrop.querySelectorAll('[data-modal-close]').forEach(function(b) { b.disabled = false; });
             if (v !== false && options.closeOnConfirm !== false) closeThis();
           }, function() {
+            submitting = false;
             confirmBtn.disabled = false;
+            confirmBtn.textContent = originalText;
+            backdrop.querySelectorAll('[data-modal-close]').forEach(function(b) { b.disabled = false; });
             // Promise reject 不关闭，保留输入可重试
           });
         } else if (result !== false && options.closeOnConfirm !== false) {
@@ -105,9 +125,25 @@ var Modal = (function() {
     return backdrop;
   }
 
+  // 立即打开的加载弹窗：点击后先给反馈，数据回来再关掉换正式弹窗。
+  // 返回 backdrop；调用方在打开正式弹窗前应检查它是否仍在文档中
+  // （用户已手动关闭则不要再弹出）。
+  function showLoading(title, text, key) {
+    return show({
+      title: title || '加载中',
+      key: key || 'modal-loading',
+      content: '<div class="modal-loading" role="status" aria-live="polite">' +
+        '<span class="modal-loading__spinner" aria-hidden="true"></span>' +
+        '<span class="modal-loading__text">' + Utils.escapeHtml(text || '数据加载中…') + '</span></div>',
+      showConfirm: false,
+      cancelText: '取消'
+    });
+  }
+
   function confirm(message, onConfirm, options) {
     options = options || {};
     return show({
+      key: options.key || ('confirm:' + message),
       title: options.title || '确认操作',
       content: '<div class="modal-confirm"><div class="modal-icon">&#9888;</div><p class="modal-message">' + Utils.escapeHtml(message) + '</p></div>',
       onConfirm: onConfirm,
@@ -127,6 +163,7 @@ var Modal = (function() {
 
   return {
     show: show,
+    showLoading: showLoading,
     confirm: confirm,
     close: close
   };

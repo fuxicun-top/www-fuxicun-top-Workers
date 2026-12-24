@@ -217,7 +217,31 @@ var Utils = (function() {
       '<span class="avatar-fu__text">福</span>' + img + '</span>';
   }
 
+  // 按钮加载反馈：禁用 + 转圈 + 改文案，防重复点击；恢复时还原原文案
+  function setBtnLoading(btn, loading, loadingText) {
+    if (!btn) return;
+    if (loading) {
+      if (btn.dataset.btnLoading === '1') return;
+      btn.dataset.btnLoading = '1';
+      btn.dataset.btnOriginalText = btn.textContent;
+      btn.disabled = true;
+      btn.classList.add('btn--loading');
+      btn.setAttribute('aria-busy', 'true');
+      btn.innerHTML = '<span class="btn__spinner" aria-hidden="true"></span>' +
+        escapeHtml(loadingText || '加载中…');
+    } else {
+      if (btn.dataset.btnLoading !== '1') return;
+      delete btn.dataset.btnLoading;
+      btn.disabled = false;
+      btn.classList.remove('btn--loading');
+      btn.removeAttribute('aria-busy');
+      btn.textContent = btn.dataset.btnOriginalText || btn.textContent;
+      delete btn.dataset.btnOriginalText;
+    }
+  }
+
   return {
+    setBtnLoading: setBtnLoading,
     avatarHtml: avatarHtml,
     showLoading: showLoading,
     hideLoading: hideLoading,

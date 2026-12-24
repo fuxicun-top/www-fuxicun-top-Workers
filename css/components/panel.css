@@ -1370,3 +1370,17 @@ body .log-pagination {
     animation-duration: 2s;
   }
 }
+
+/* 按钮加载状态（Utils.setBtnLoading）：禁用防重复点击 + 转圈 */
+.btn--loading { opacity: 0.75; cursor: wait; }
+.btn__spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: panel-loading-spin 0.8s linear infinite;
+}

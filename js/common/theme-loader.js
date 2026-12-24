@@ -15,7 +15,8 @@
   };
 
   // 判断当前页面是否为后台管理页面
-  var isAdminPage = window.location.pathname.indexOf('/admin/') === 0;
+  var isAdminPage = window.location.pathname.indexOf('/admin/') === 0 ||
+    window.location.pathname.indexOf('/user/') === 0;
 
   // 从 localStorage 快速读取缓存的主题配置（避免闪烁）
   function applyCachedTheme() {
@@ -60,6 +61,44 @@
     };
   }
 
+  // 清明节公历日期（4月几日）：节气算法，21世纪 C=4.81，
+  // 日期 = int(年份后两位*0.2422 + C) - int(年份后两位/4)
+  function qingmingDay(year) {
+    var y = year % 100;
+    return Math.floor(y * 0.2422 + 4.81) - Math.floor(y / 4);
+  }
+
+  // 按 Asia/Shanghai 日期判断今天是否为已启用的纪念日
+  // 条目格式：{name,type:'annual',month,day,enabled} 每年固定月日；
+  // {type:'qingming'} 清明节气当日；{type:'date',date:'YYYY-MM-DD'} 一次性；
+  // 兼容旧格式字符串数组 ['YYYY-MM-DD']。
+  function isMemorialToday(raw) {
+    try {
+      var list = JSON.parse(raw || '[]');
+      if (!Array.isArray(list)) return false;
+      var parts = {};
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date()).forEach(function(part) {
+        parts[part.type] = parseInt(part.value, 10);
+      });
+      var todayStr = parts.year + '-' + String(parts.month).padStart(2, '0') +
+        '-' + String(parts.day).padStart(2, '0');
+      return list.some(function(item) {
+        if (typeof item === 'string') return item === todayStr;
+        if (!item || item.enabled === false) return false;
+        if (item.type === 'qingming') {
+          return parts.month === 4 && parts.day === qingmingDay(parts.year);
+        }
+        if (item.type === 'date') return item.date === todayStr;
+        return parseInt(item.month, 10) === parts.month &&
+          parseInt(item.day, 10) === parts.day;
+      });
+    } catch (e) {
+      return false;
+    }
+  }
+
   // 应用主题颜色到 CSS 变量
   function applyTheme(config) {
     var root = document.documentElement;
@@ -88,17 +127,7 @@
     var isMemorialDay = false;
 
     if (!memorialMode) {
-      // 检查当前日期是否在纪念日列表中
-      try {
-        var dates = JSON.parse(config.theme_memorial_dates || '[]');
-        var today = new Date();
-        var todayStr = today.getFullYear() + '-' +
-          String(today.getMonth() + 1).padStart(2, '0') + '-' +
-          String(today.getDate()).padStart(2, '0');
-        isMemorialDay = dates.indexOf(todayStr) !== -1;
-      } catch (e) {
-        // 忽略解析错误
-      }
+      isMemorialDay = isMemorialToday(config.theme_memorial_dates);
     }
 
     if (memorialMode || isMemorialDay) {
@@ -142,6 +171,8 @@
   // 暴露接口供其他脚本调用（如后台设置页面保存后立即应用主题）
   window.ThemeLoader = {
     applyTheme: applyTheme,
-    refresh: fetchAndApplyTheme
+    refresh: fetchAndApplyTheme,
+    isMemorialToday: isMemorialToday,
+    qingmingDay: qingmingDay
   };
 })();

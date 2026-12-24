@@ -697,7 +697,35 @@ async function updateConfig(request, env, user) {
 
   for (const [key, value] of Object.entries(data)) {
     if (!ALLOWED_CONFIG_KEYS.includes(key)) continue;
-    const strValue = String(value).substring(0, 10000);
+    let strValue = String(value).substring(0, 10000);
+    // 纪念日清单校验：必须是条目数组，逐条清洗，防止脏数据让前台黑白判断失效
+    if (key === 'theme_memorial_dates') {
+      let list;
+      try { list = JSON.parse(strValue); } catch (e) { return errorResponse('纪念日数据格式错误'); }
+      if (!Array.isArray(list) || list.length > 50) return errorResponse('纪念日条目过多或格式错误');
+      const cleaned = [];
+      for (const item of list) {
+        if (typeof item === 'string') {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(item)) cleaned.push({ name: '纪念日', type: 'date', date: item, enabled: true });
+          continue;
+        }
+        if (!item || typeof item !== 'object') continue;
+        const name = String(item.name || '纪念日').substring(0, 50);
+        const enabled = item.enabled !== false;
+        if (item.type === 'qingming') {
+          cleaned.push({ name, type: 'qingming', enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
+        } else if (item.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.date || ''))) {
+          cleaned.push({ name, type: 'date', date: item.date, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
+        } else {
+          const month = parseInt(item.month, 10);
+          const day = parseInt(item.day, 10);
+          if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            cleaned.push({ name, type: 'annual', month, day, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
+          }
+        }
+      }
+      strValue = JSON.stringify(cleaned);
+    }
 
     // 对比新旧值，只记录真正变化的
     const oldValue = currentConfig[key] || '';
@@ -1868,9 +1896,43 @@ async function getPageArticlesAdmin(request, env) {
     [categorySlug]
   );
 
+  // 前台实际显示预览：配置条目解析结果 + 不足 3 条时自动补齐的最新文章，
+  // 与公开接口 getPageArticles 的逻辑保持一致，让管理员看清页面上到底显示什么。
+  const slotRows = articles.results || [];
+  const effective = [];
+  for (const slot of slotRows) {
+    if (slot.mode === 'manual' && slot.article_id && slot.title) {
+      effective.push({ id: slot.article_id, title: slot.title, source: 'manual' });
+    } else if (slot.mode !== 'manual') {
+      const sortField = slot.mode === 'likes' ? 'a.likes DESC' : slot.mode === 'views' ? 'a.views DESC' : 'a.published_at DESC';
+      const usedIds = effective.map(a => a.id);
+      const excludeClause = usedIds.length > 0 ? 'AND a.id NOT IN (' + usedIds.join(',') + ')' : '';
+      const row = await dbQueryFirst(
+        env.FUXICUN_DB,
+        `SELECT a.id, a.title FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+         WHERE a.status = 'published' AND c.slug = ? ${excludeClause} ORDER BY ${sortField} LIMIT 1`,
+        [categorySlug]
+      );
+      if (row) effective.push({ id: row.id, title: row.title, source: slot.mode });
+    }
+  }
+  if (effective.length < 3) {
+    const usedIds = effective.map(a => a.id);
+    const excludeClause = usedIds.length > 0 ? 'AND a.id NOT IN (' + usedIds.join(',') + ')' : '';
+    const fill = await dbQuery(
+      env.FUXICUN_DB,
+      `SELECT a.id, a.title FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+       WHERE a.status = 'published' AND c.slug = ? ${excludeClause}
+       ORDER BY a.published_at DESC LIMIT ?`,
+      [categorySlug, 3 - effective.length]
+    );
+    (fill.results || []).forEach(a => effective.push({ id: a.id, title: a.title, source: 'auto-fill' }));
+  }
+
   return successResponse({
-    articles: articles.results || [],
+    articles: slotRows,
     allArticles: allArticles.results || [],
+    effectiveArticles: effective,
     category: PAGE_CATEGORY_MAP[slug]
   });
 }
@@ -1971,6 +2033,7 @@ async function sortPageArticles(request, env, user) {
 async function clearPageArticlesCache(env, slug) {
   if (env.FUXICUN_KV) {
     try {
+      await env.FUXICUN_KV.delete('cache:page-articles:v2:' + slug);
       await env.FUXICUN_KV.delete('cache:page-articles:' + slug);
     } catch (e) { /* 忽略 */ }
   }

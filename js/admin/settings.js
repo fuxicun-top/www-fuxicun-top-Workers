@@ -16,6 +16,36 @@
   var memorialDates = [];
   var configLoaded = false;
 
+  // 中国大陆默认纪念日清单（与后端 schema.js 种子保持一致）
+  // 克制原则：仅国家公祭日默认启用，其余可选默认关
+  var DEFAULT_MEMORIALS = [
+    { name: '南京大屠杀死难者国家公祭日', type: 'annual', month: 12, day: 13, enabled: true, builtin: true, note: '2014年全国人大常委会立法设立，全国网站变灰惯例' },
+    { name: '清明节', type: 'qingming', enabled: false, builtin: true, note: '节气当日（4月4日或5日逐年浮动），非法定哀悼日' },
+    { name: '烈士纪念日', type: 'annual', month: 9, day: 30, enabled: false, builtin: true, note: '2014年立法设立、《英雄烈士保护法》明确' },
+    { name: '九一八事变纪念日', type: 'annual', month: 9, day: 18, enabled: false, builtin: true, note: '多地鸣警报纪念，非立法国家纪念日' }
+  ];
+
+  function normalizeMemorials(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(function(item) {
+      if (typeof item === 'string') {
+        return { name: '纪念日', type: 'date', date: item, enabled: true };
+      }
+      return item;
+    }).filter(function(item) { return item && item.name; });
+  }
+
+  function memorialDateLabel(item) {
+    if (item.type === 'qingming') {
+      var year = new Date().getFullYear();
+      var day = window.ThemeLoader && window.ThemeLoader.qingmingDay
+        ? window.ThemeLoader.qingmingDay(year) : 5;
+      return '清明节气当日（' + year + '年4月' + day + '日）';
+    }
+    if (item.type === 'date') return item.date + '（一次性）';
+    return '每年' + item.month + '月' + item.day + '日';
+  }
+
   function init() {
     if (!Admin.init()) return;
     // 加载成功前禁用保存，防止加载失败时整表覆盖现有配置
@@ -71,44 +101,101 @@
 
   function setupMemorialDates() {
     document.getElementById('btn-add-memorial').onclick = function() {
+      var nameInput = document.getElementById('memorial-name-input');
       var dateInput = document.getElementById('memorial-date-input');
+      var annualInput = document.getElementById('memorial-annual-input');
+      var name = nameInput.value.trim();
       var date = dateInput.value;
-      if (!date) return;
-      if (memorialDates.indexOf(date) === -1) {
-        memorialDates.push(date);
-        memorialDates.sort();
-        renderMemorialTags();
-        previewTheme();
-      }
+      if (!name) { Toast.warning('请填写纪念日名称'); return; }
+      if (!date) { Toast.warning('请选择日期'); return; }
+      var parts = date.split('-');
+      var item = annualInput.checked
+        ? { name: name, type: 'annual', month: parseInt(parts[1], 10), day: parseInt(parts[2], 10), enabled: true }
+        : { name: name, type: 'date', date: date, enabled: true };
+      var exists = memorialDates.some(function(m) {
+        return m.name === item.name && m.type === item.type &&
+          m.month === item.month && m.day === item.day && m.date === item.date;
+      });
+      if (exists) { Toast.warning('该纪念日已存在'); return; }
+      memorialDates.push(item);
+      renderMemorialTags();
+      previewTheme();
+      nameInput.value = '';
       dateInput.value = '';
+      Toast.success('已添加，保存设置后生效');
+    };
+
+    document.getElementById('btn-restore-memorial').onclick = function() {
+      var added = 0;
+      DEFAULT_MEMORIALS.forEach(function(def) {
+        var exists = memorialDates.some(function(m) { return m.name === def.name; });
+        if (!exists) {
+          memorialDates.push(JSON.parse(JSON.stringify(def)));
+          added++;
+        }
+      });
+      renderMemorialTags();
+      previewTheme();
+      Toast.success(added > 0 ? '已补回 ' + added + ' 条默认纪念日，保存设置后生效' : '默认清单已齐全');
     };
 
     var memorialCheckbox = document.getElementById('theme_memorial_mode');
     if (memorialCheckbox) {
-      memorialCheckbox.addEventListener('change', previewTheme);
+      memorialCheckbox.addEventListener('change', function() {
+        previewTheme();
+        renderMemorialStatus();
+      });
     }
+  }
+
+  function renderMemorialStatus() {
+    var el = document.getElementById('memorial-status');
+    if (!el) return;
+    var manual = document.getElementById('theme_memorial_mode');
+    if (manual && manual.checked) {
+      el.innerHTML = '当前状态：<strong>手动黑白模式已开启</strong>（保存后前台立即黑白，记得事后关闭）';
+      return;
+    }
+    var today = window.ThemeLoader && window.ThemeLoader.isMemorialToday
+      ? window.ThemeLoader.isMemorialToday(JSON.stringify(memorialDates)) : false;
+    el.innerHTML = today
+      ? '当前状态：<strong>今天是已启用的纪念日，前台黑白模式生效中</strong>'
+      : '当前状态：今天不是已启用的纪念日，前台正常彩色';
   }
 
   function renderMemorialTags() {
     var container = document.getElementById('memorial-dates-list');
     document.getElementById('theme_memorial_dates').value = JSON.stringify(memorialDates);
+    renderMemorialStatus();
 
     if (memorialDates.length === 0) {
-      container.innerHTML = '<span style="font-size:13px;color:var(--color-text-placeholder);">暂无设置纪念日</span>';
+      container.innerHTML = '<span style="font-size:13px;color:var(--color-text-placeholder);">暂无纪念日，点「恢复默认清单」可补回官方默认清单</span>';
       return;
     }
 
-    container.innerHTML = memorialDates.map(function(date) {
-      return '<span class="memorial-tag">' +
-        Utils.escapeHtml(date) +
-        '<span class="memorial-tag__remove" data-date="' + Utils.escapeHtml(date) + '">&times;</span>' +
-      '</span>';
+    container.innerHTML = memorialDates.map(function(item, index) {
+      return '<div class="memorial-row' + (item.enabled === false ? ' memorial-row--off' : '') + '">' +
+        '<label style="display:flex;align-items:center;gap:6px;white-space:nowrap;">' +
+          '<input type="checkbox" class="memorial-toggle" data-index="' + index + '"' +
+            (item.enabled === false ? '' : ' checked') + ' style="width:auto;">启用' +
+        '</label>' +
+        '<span class="memorial-row__date">' + Utils.escapeHtml(memorialDateLabel(item)) + '</span>' +
+        '<strong>' + Utils.escapeHtml(item.name) + '</strong>' +
+        (item.note ? '<span class="memorial-row__note">' + Utils.escapeHtml(item.note) + '</span>' : '') +
+        '<span class="memorial-tag__remove" data-index="' + index + '" title="删除">&times;</span>' +
+      '</div>';
     }).join('');
 
+    container.querySelectorAll('.memorial-toggle').forEach(function(box) {
+      box.onchange = function() {
+        memorialDates[parseInt(box.dataset.index, 10)].enabled = box.checked;
+        renderMemorialTags();
+        previewTheme();
+      };
+    });
     container.querySelectorAll('.memorial-tag__remove').forEach(function(btn) {
       btn.onclick = function() {
-        var d = btn.getAttribute('data-date');
-        memorialDates = memorialDates.filter(function(item) { return item !== d; });
+        memorialDates.splice(parseInt(btn.dataset.index, 10), 1);
         renderMemorialTags();
         previewTheme();
       };
@@ -123,7 +210,7 @@
       if (textInput) textInput.value = DEFAULT_COLORS[key];
     });
     previewTheme();
-    Toast.success('已恢复默认颜色');
+    Toast.success('已填入默认颜色，保存设置后生效');
   }
 
   async function loadConfig() {
@@ -155,7 +242,7 @@
 
         // 填充纪念日
         try {
-          memorialDates = JSON.parse(data.theme_memorial_dates || '[]');
+          memorialDates = normalizeMemorials(JSON.parse(data.theme_memorial_dates || '[]'));
         } catch (e) {
           memorialDates = [];
         }
@@ -166,6 +253,7 @@
         if (memorialMode) {
           memorialMode.checked = data.theme_memorial_mode === 'true';
         }
+        renderMemorialStatus();
 
         // 填充评论审核开关
         var commentReview = document.getElementById('comment_review');

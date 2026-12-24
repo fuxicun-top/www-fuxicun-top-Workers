@@ -283,7 +283,7 @@ async function getPageArticles(request, env) {
     return errorResponse('缺少页面标识');
   }
 
-  const cacheKey = 'cache:page-articles:' + slug;
+  const cacheKey = 'cache:page-articles:v2:' + slug;
   const cacheEnabled = await isCacheEnabled(env);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
@@ -346,6 +346,25 @@ async function getPageArticles(request, env) {
       );
       if (article) articles.push(article);
     }
+  }
+
+  // 未配置条目（或配置不足 3 条）时，按页面对应分类的最新已发布文章自动补齐到 3 条，
+  // 避免内容页面底部相关文章为空；管理员在后台添加条目后优先显示配置的条目。
+  if (articles.length < 3) {
+    const usedIds = articles.map(a => a.id);
+    const excludeClause = usedIds.length > 0 ? 'AND a.id NOT IN (' + usedIds.join(',') + ')' : '';
+    const fill = await dbQuery(
+      env.FUXICUN_DB,
+      `SELECT a.id, a.title, a.slug, a.excerpt, a.cover_image, a.published_at,
+              COALESCE(u.display_name, u.username) as author_name
+       FROM articles a
+       LEFT JOIN users u ON a.author_id = u.id
+       LEFT JOIN categories c ON a.category_id = c.id
+       WHERE a.status = 'published' AND c.slug = ? ${excludeClause}
+       ORDER BY a.published_at DESC LIMIT ?`,
+      [categorySlug, 3 - articles.length]
+    );
+    (fill.results || []).forEach(a => articles.push({ ...a, auto_filled: true }));
   }
 
   const data = { articles: articles };

@@ -17,9 +17,13 @@
       var result = await API.get('/admin/nav');
       if (result.success) {
         renderNav(result.data);
+      } else {
+        throw new Error(result.message || '加载失败');
       }
     } catch (e) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;">加载失败</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--color-danger);">加载失败：' +
+        Utils.escapeHtml(e.message || '') +
+        ' <button class="btn btn-outline btn-sm" onclick="NavPage.reload()">重新加载</button></td></tr>';
     }
   }
 
@@ -38,7 +42,7 @@
         '<td>' + (item.is_external ? '外部链接' : '内部页面') + '</td>' +
         '<td>' + (item.status === 'active' ? '<span style="color:var(--color-success);">启用</span>' : '<span style="color:var(--color-text-secondary);">禁用</span>') + '</td>' +
         '<td>' +
-          '<button class="btn btn-sm btn-outline" onclick="NavPage.editNav(' + item.id + ')">编辑</button> ' +
+          '<button class="btn btn-sm btn-outline" onclick="NavPage.editNav(' + item.id + ', this)">编辑</button> ' +
           '<button class="btn btn-sm btn-danger" data-name="' + Utils.escapeHtml(item.name) + '" onclick="NavPage.deleteNav(' + item.id + ', this.dataset.name)">删除</button>' +
         '</td>' +
       '</tr>';
@@ -49,8 +53,22 @@
     showNavModal(null);
   }
 
-  function editNav(id) {
+  var editingNavId = null;
+
+  function editNav(id, btn) {
+    if (editingNavId !== null) return;
+    editingNavId = id;
+    Utils.setBtnLoading(btn, true, '加载中…');
+    var loadingModal = Modal.showLoading('编辑导航', '导航数据加载中…', 'nav-edit');
+    function finish() {
+      editingNavId = null;
+      Utils.setBtnLoading(btn, false);
+    }
     API.get('/admin/nav').then(function(result) {
+      var cancelled = !document.body.contains(loadingModal);
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      finish();
+      if (cancelled) return;
       if (result.success) {
         var item = result.data.find(function(n) { return n.id === id; });
         if (item) showNavModal(item);
@@ -59,6 +77,8 @@
         Toast.error(result.message || '加载失败');
       }
     }).catch(function(e) {
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      finish();
       Toast.error('加载失败: ' + e.message);
     });
   }
@@ -74,6 +94,7 @@
     '</div>';
 
     Modal.show({
+      key: 'nav-edit-form',
       title: isEdit ? '编辑导航' : '添加导航',
       content: html,
       confirmText: isEdit ? '保存' : '添加',
@@ -114,6 +135,7 @@
 
   function deleteNav(id, name) {
     Modal.show({
+      key: 'nav-delete-' + id,
       title: '删除导航',
       content: '<p>确定要删除导航「' + Utils.escapeHtml(name) + '」吗？</p>',
       confirmText: '删除',
@@ -137,6 +159,7 @@
   }
 
   window.NavPage = {
+    reload: loadNav,
     showAddModal: showAddModal,
     editNav: editNav,
     deleteNav: deleteNav

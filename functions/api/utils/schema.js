@@ -245,7 +245,8 @@ export const SEED_DATA_SQL = [
     ('theme_primary_light', '#40916c'),
     ('theme_primary_bg', '#f0f7f4'),
     ('theme_secondary_color', '#d4a373'),
-    ('theme_memorial_dates', '[]'),
+    ('theme_memorial_dates', '[{"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），非法定哀悼日"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日"}]'),
+    ('theme_memorial_seeded', '1'),
     ('theme_memorial_mode', 'false'),
     ('comment_policy', 'open'),
     ('comment_review', 'false'),
@@ -491,6 +492,22 @@ export async function migrateDatabase(db, env) {
     for (const [old, rep] of updates) {
       await db.prepare("UPDATE banners SET image_url = ? WHERE image_url = ?").bind(rep, old).run();
       await db.prepare("UPDATE articles SET cover_image = ? WHERE cover_image = ?").bind(rep, old).run();
+    }
+  } catch (e) { /* 忽略 */ }
+
+  // 特殊日期黑白模式：首次补全中国大陆默认纪念日清单（幂等，只补一次；
+  // 管理员之后删改不会被重新塞回。默认仅国家公祭日启用，其余列入可选默认关）
+  try {
+    const seeded = await db.prepare("SELECT value FROM site_config WHERE key = 'theme_memorial_seeded'").first();
+    if (!seeded) {
+      const cur = await db.prepare("SELECT value FROM site_config WHERE key = 'theme_memorial_dates'").first();
+      let curList = [];
+      try { curList = JSON.parse((cur && cur.value) || '[]'); } catch (e) { curList = []; }
+      if (!Array.isArray(curList) || curList.length === 0) {
+        await db.prepare("INSERT INTO site_config (key, value, updated_at) VALUES ('theme_memorial_dates', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+          .bind('[{"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），非法定哀悼日"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日"}]').run();
+      }
+      await db.prepare("INSERT OR IGNORE INTO site_config (key, value, updated_at) VALUES ('theme_memorial_seeded', '1', datetime('now'))").run();
     }
   } catch (e) { /* 忽略 */ }
 
