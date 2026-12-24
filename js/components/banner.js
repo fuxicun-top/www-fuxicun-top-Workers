@@ -30,7 +30,8 @@ var Banner = (function() {
     // 异步加载动态数据
     API.bootstrap().then(function(result) {
       if (result.success && result.data && result.data.banners && result.data.banners.length > 0) {
-        render(result.data.banners);
+        var same = result.data.banners.length === defaultBanners.length && result.data.banners.every(function(b,i){ return b.image_url===defaultBanners[i].image_url && b.title===defaultBanners[i].title; });
+        if (!same) render(result.data.banners); // 与默认相同不重渲染，避免图片重载闪烁
       }
     }).catch(function() {
       // 加载失败，保持默认轮播图
@@ -41,9 +42,9 @@ var Banner = (function() {
     total = banners.length;
 
     var html = '<div class="banner__slides" id="banner-slides">';
-    banners.forEach(function(b) {
+    banners.forEach(function(b, i) {
       html += '<div class="banner__slide">' +
-        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/cdn/images/banners/banner1.webp')) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/cdn/images/banners/banner1.webp')) + '" alt="' + Utils.escapeHtml(b.title) + '" decoding="async"' + (i===0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>' +
         '<div class="banner__overlay">' +
           '<h2 class="banner__title">' + Utils.escapeHtml(b.title) + '</h2>' +
           (b.subtitle ? '<p class="banner__subtitle">' + Utils.escapeHtml(b.subtitle) + '</p>' : '') +

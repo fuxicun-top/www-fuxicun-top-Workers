@@ -1,0 +1,628 @@
+/* 公共样式包：reset+variables+typography+utilities（顺序与原逐个引用一致） */
+
+/* css/common/reset.css */
+/* ========================================
+   文件说明：样式重置
+   文件路径：css/common/reset.css
+   ======================================== */
+
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img, picture, video, canvas, svg {
+  display: block;
+  max-width: 100%;
+}
+
+input, button, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: break-word;
+}
+
+p {
+  overflow-wrap: break-word;
+}
+
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+
+/* css/common/variables.css */
+/* ========================================
+   文件说明：CSS 变量（颜色、字体、间距等）
+   文件路径：css/common/variables.css
+   ======================================== */
+
+:root {
+  /* 主题色 - 绿色系（乡村自然风格） */
+  --color-primary: #2d6a4f;
+  --color-primary-light: #40916c;
+  --color-primary-lighter: #52b788;
+  --color-primary-dark: #1b4332;
+  --color-primary-bg: #f0f7f4;
+
+  /* 辅助色 */
+  --color-secondary: #d4a373;
+  --color-secondary-light: #e9c46a;
+  --color-secondary-dark: #bc6c25;
+
+  /* 功能色 */
+  --color-success: #52b788;
+  --color-warning: #e9c46a;
+  --color-danger: #e63946;
+  --color-info: #457b9d;
+
+  /* 中性色 */
+  --color-text-primary: #1a1a2e;
+  --color-text-secondary: #4a4a68;
+  --color-text-placeholder: #a0a0b8;
+  --color-text-disabled: #c0c0d0;
+  --color-text-white: #ffffff;
+
+  /* 背景色 */
+  --color-bg: #f8f9fa;
+  --color-bg-page: #f8f9fa;
+  --color-bg-card: #ffffff;
+  --color-bg-hover: #f0f2f5;
+  --color-bg-mask: rgba(0, 0, 0, 0.5);
+
+  /* 文本颜色（兼容别名） */
+  --color-text: #1a1a2e;
+
+  /* 边框色 */
+  --color-border: #e0e0e8;
+  --color-border-light: #f0f0f5;
+
+  /* 字体 */
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-family-heading: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-family-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+
+  /* 字号 */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-3xl: 30px;
+  --font-size-4xl: 36px;
+
+  /* 间距 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-base: 16px;
+  --spacing-lg: 20px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --spacing-3xl: 48px;
+  --spacing-4xl: 64px;
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-base: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-base: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+  /* 容器宽度 */
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1200px;
+
+  /* 头部高度 */
+  --header-height: 64px;
+
+  /* 过渡 */
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s ease;
+  --transition-slow: 0.4s ease;
+
+  /* z-index */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-toast: 600;
+
+  /* 纪念日模式（默认无效果） */
+  --memorial-filter: none;
+  /* 公告头条高度：无头条时为 0 且元素不渲染，不占位 */
+  --memorial-banner-height: 0px;
+}
+
+/* 纪念日黑白模式 - 只在根元素加一层灰度覆盖全站。
+   不要对通配符 * 加 filter：body 等非根元素带 filter 会成为 fixed 后代的包含块，
+   顶部导航会被推下露出约 64px 空白条且随滚动滚走；根元素 filter 无此问题。 */
+html.memorial-mode {
+  filter: grayscale(100%) !important;
+  -webkit-filter: grayscale(100%) !important;
+  transition: filter 0.6s ease, -webkit-filter 0.6s ease;
+}
+
+/* 公告头条：当天命中已启用纪念日条目时由 theme-loader 插入导航上方，
+   内容为条目「名称 · 说明」。单行高度；文字过长横向轮播（JS 测宽加
+   --marquee 类，双份文案无缝循环），悬停暂停，减少动态偏好时静态显示。
+   头条与导航整体吸顶（均 fixed）：导航按头条实际高度下移，body 加等高
+   padding-top 推开正文；无头条时元素被移除、class 与变量清除，零占位。 */
+.memorial-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-sticky) + 1);
+  height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  background: #2b2b2b;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.memorial-banner__track {
+  display: inline-flex;
+  max-width: 100%;
+}
+.memorial-banner__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.memorial-banner__text--copy {
+  display: none;
+}
+.memorial-banner--marquee {
+  justify-content: flex-start;
+}
+.memorial-banner--marquee .memorial-banner__track {
+  max-width: none;
+  animation: memorial-marquee var(--memorial-marquee-duration, 12s) linear infinite;
+  will-change: transform;
+}
+.memorial-banner--marquee .memorial-banner__text {
+  overflow: visible;
+  text-overflow: clip;
+  padding-right: 48px;
+}
+.memorial-banner--marquee .memorial-banner__text--copy {
+  display: inline;
+}
+.memorial-banner:hover .memorial-banner__track {
+  animation-play-state: paused;
+}
+@keyframes memorial-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memorial-banner--marquee .memorial-banner__track {
+    animation: none;
+    max-width: 100%;
+  }
+  .memorial-banner--marquee .memorial-banner__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 0;
+  }
+  .memorial-banner--marquee .memorial-banner__text--copy {
+    display: none;
+  }
+}
+html.memorial-banner-on {
+  --memorial-banner-height: 36px;
+}
+html.memorial-banner-on .site-header {
+  top: var(--memorial-banner-height);
+}
+html.memorial-banner-on .mobile-nav {
+  top: calc(var(--header-height) + var(--memorial-banner-height));
+}
+html.memorial-banner-on body {
+  padding-top: var(--memorial-banner-height);
+}
+
+/* 保留按钮等交互元素的 hover 效果可识别 */
+html.memorial-mode a:hover,
+html.memorial-mode button:hover {
+  opacity: 0.8;
+}
+
+/* ===== 响应式变量覆盖（全局适配，改一处生效全局） ===== */
+@media (max-width: 1024px) {
+  :root {
+    --spacing-3xl: 40px;
+    --spacing-4xl: 56px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --font-size-2xl: 22px;
+    --font-size-3xl: 26px;
+    --font-size-4xl: 32px;
+    --spacing-3xl: 36px;
+    --spacing-4xl: 48px;
+    --header-height: 56px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --font-size-xl: 20px;
+    --font-size-2xl: 20px;
+    --font-size-3xl: 24px;
+    --font-size-4xl: 28px;
+    --spacing-3xl: 28px;
+    --spacing-4xl: 36px;
+  }
+}
+
+
+/* css/common/typography.css */
+/* ========================================
+   文件说明：排版样式
+   文件路径：css/common/typography.css
+   ======================================== */
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-page);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-family-heading);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+
+h1 { font-size: var(--font-size-4xl); }
+h2 { font-size: var(--font-size-3xl); }
+h3 { font-size: var(--font-size-2xl); }
+h4 { font-size: var(--font-size-xl); }
+h5 { font-size: var(--font-size-lg); }
+h6 { font-size: var(--font-size-md); }
+
+p {
+  margin-bottom: var(--spacing-base);
+  line-height: 1.8;
+  color: var(--color-text-secondary);
+}
+
+a {
+  color: var(--color-primary);
+  transition: color var(--transition-fast);
+}
+
+a:hover {
+  color: var(--color-primary-light);
+}
+
+/* 导航、按钮、标题等固定UI元素文字不换行 */
+.header-nav__link,
+.header-logo__text,
+.header-menu-btn,
+.btn,
+.filter-btn,
+.breadcrumb,
+.breadcrumb a,
+.page-banner__title,
+.page-banner__subtitle,
+.section-title,
+.section-subtitle,
+.section-more,
+.card__title,
+.card__category,
+.feature-card__title,
+.stat-item__label,
+.intro-card__title,
+.gallery-item__title,
+.news-item__category,
+.news-item__title,
+.featured-card__category,
+.featured-card__title,
+.article-card__category,
+.article-card__title,
+.mobile-nav__link,
+.footer-section__title,
+.footer-links a,
+.header-user__dropdown-item,
+.header-user__dropdown-name,
+.pagination button,
+.pagination a {
+  white-space: nowrap;
+}
+
+strong {
+  font-weight: 600;
+}
+
+small {
+  font-size: var(--font-size-sm);
+}
+
+.text-center { text-align: center; }
+.text-left { text-align: left; }
+.text-right { text-align: right; }
+
+
+/* css/common/utilities.css */
+/* ========================================
+   文件说明：工具类
+   文件路径：css/common/utilities.css
+   ======================================== */
+
+/* 容器 */
+.container {
+  width: 100%;
+  max-width: var(--container-xl);
+  margin: 0 auto;
+  padding: 0 var(--spacing-base);
+}
+
+/* 全局媒体元素自适应 */
+img, video, iframe, canvas, svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 显示 */
+.hidden { display: none !important; }
+.block { display: block; }
+.inline-block { display: inline-block; }
+.flex { display: flex; }
+.inline-flex { display: inline-flex; }
+.grid { display: grid; }
+
+/* Flex */
+.flex-col { flex-direction: column; }
+.flex-wrap { flex-wrap: wrap; }
+.items-center { align-items: center; }
+.items-start { align-items: flex-start; }
+.items-end { align-items: flex-end; }
+.justify-center { justify-content: center; }
+.justify-between { justify-content: space-between; }
+.justify-end { justify-content: flex-end; }
+.gap-xs { gap: var(--spacing-xs); }
+.gap-sm { gap: var(--spacing-sm); }
+.gap-md { gap: var(--spacing-md); }
+.gap-base { gap: var(--spacing-base); }
+.gap-lg { gap: var(--spacing-lg); }
+.gap-xl { gap: var(--spacing-xl); }
+
+/* 间距 */
+.mt-sm { margin-top: var(--spacing-sm); }
+.mt-base { margin-top: var(--spacing-base); }
+.mt-lg { margin-top: var(--spacing-lg); }
+.mb-sm { margin-bottom: var(--spacing-sm); }
+.mb-base { margin-bottom: var(--spacing-base); }
+.mb-lg { margin-bottom: var(--spacing-lg); }
+.p-sm { padding: var(--spacing-sm); }
+.p-base { padding: var(--spacing-base); }
+.p-lg { padding: var(--spacing-lg); }
+
+/* 文本 */
+.text-sm { font-size: var(--font-size-sm); }
+.text-base { font-size: var(--font-size-base); }
+.text-md { font-size: var(--font-size-md); }
+.text-lg { font-size: var(--font-size-lg); }
+.text-primary { color: var(--color-primary); }
+.text-secondary { color: var(--color-text-secondary); }
+.text-white { color: var(--color-text-white); }
+.text-danger { color: var(--color-danger); }
+.font-bold { font-weight: 600; }
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 背景 */
+.bg-white { background-color: var(--color-bg-card); }
+.bg-primary { background-color: var(--color-primary); }
+
+/* 圆角 */
+.rounded { border-radius: var(--radius-base); }
+.rounded-lg { border-radius: var(--radius-lg); }
+.rounded-full { border-radius: var(--radius-full); }
+
+/* 按钮基础 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  border-radius: var(--radius-base);
+  transition: all var(--transition-fast);
+  cursor: pointer;
+  border: 1px solid transparent;
+  gap: var(--spacing-sm);
+}
+
+.btn-primary {
+  background-color: var(--color-primary);
+  color: var(--color-text-white);
+}
+
+.btn-primary:hover {
+  background-color: var(--color-primary-light);
+}
+
+.btn-outline {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: transparent;
+}
+
+.btn-outline:hover {
+  background-color: var(--color-primary);
+  color: var(--color-text-white);
+}
+
+.btn-danger {
+  background-color: var(--color-danger);
+  color: var(--color-text-white);
+}
+
+.btn-danger:hover {
+  background-color: #c1121f;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: var(--font-size-sm);
+}
+
+.btn-lg {
+  padding: 12px 28px;
+  font-size: var(--font-size-md);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 卡片 */
+.card {
+  background: var(--color-bg-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-base);
+  overflow: hidden;
+  transition: box-shadow var(--transition-base);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* 分割线 */
+.divider {
+  height: 1px;
+  background: var(--color-border-light);
+  margin: var(--spacing-base) 0;
+}
+
+/* 响应式隐藏 */
+@media (max-width: 768px) {
+  .hide-mobile { display: none !important; }
+}
+
+@media (min-width: 769px) {
+  .hide-desktop { display: none !important; }
+}
+
+/* 容器留白自适应 */
+@media (max-width: 768px) {
+  .container { padding: 0 var(--spacing-md); }
+}
+
+@media (max-width: 480px) {
+  .container { padding: 0 var(--spacing-sm); }
+}
+
+/* ---------- 头像占位：「福」字 + 自定义头像淡入 ----------
+ * 用法：<span class="avatar-fu 尺寸类"><span class="avatar-fu__text">福</span>
+ *       <img class="avatar-fu__img" onload="this.classList.add('is-loaded')"></span>
+ * 图片加载完成前显示「福」字（轻微呼吸），加载后淡入覆盖；
+ * 没有自定义头像时一直显示「福」字。JS 生成可用 Utils.avatarHtml()。 */
+.avatar-fu.avatar-fu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar-fu__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.avatar-fu__img.is-loaded {
+  opacity: 1;
+}
+
+@keyframes avatar-fu-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* 仅在有图片正在加载时呼吸，无头像时静态显示 */
+.avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text {
+  animation: avatar-fu-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-fu__img { transition: none; }
+  .avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text { animation: none; }
+}
+
