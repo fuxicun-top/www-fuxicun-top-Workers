@@ -6,6 +6,8 @@
 (function() {
   'use strict';
 
+  var currentPages = [];
+
   function init() {
     if (!Admin.init()) return;
     loadPages();
@@ -13,13 +15,21 @@
 
   async function loadPages() {
     var tbody = document.getElementById('pages-tbody');
+    if (tbody && !tbody.querySelector('tr[data-row-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(7, 5);
+    }
     try {
       var result = await API.get('/admin/pages');
       if (result.success) {
+        currentPages = result.data || [];
         renderPages(result.data);
+      } else {
+        throw new Error(result.message || '加载失败');
       }
     } catch (e) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;">加载失败</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--color-danger);">加载失败：' +
+        Utils.escapeHtml(e.message || '') +
+        ' <button class="btn btn-outline btn-sm" onclick="PagesPage.reload()">重新加载</button></td></tr>';
     }
   }
 
@@ -28,28 +38,29 @@
 
   function renderPages(pages) {
     var tbody = document.getElementById('pages-tbody');
+    tbody.removeAttribute('aria-busy');
     if (!pages || pages.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;">暂无页面</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(7, '📄', '暂无页面', '点击右上角「添加页面」创建自定义页面');
       return;
     }
 
     tbody.innerHTML = pages.map(function(page) {
       var isSystem = SYSTEM_SLUGS.indexOf(page.slug) !== -1;
       var date = Utils.formatDate(page.updated_at);
-      var pageUrl = isSystem ? '/' + page.slug + '.html' : '/p/' + page.slug;
+      var pageUrl = isSystem ? '/' + encodeURIComponent(page.slug) + '.html' : '/p/' + encodeURIComponent(page.slug);
       var typeTag = isSystem
         ? '<span style="background:var(--color-primary-bg);color:var(--color-primary);padding:2px 8px;border-radius:4px;font-size:11px;">系统</span>'
         : '<span style="background:var(--color-bg-hover);color:var(--color-text-secondary);padding:2px 8px;border-radius:4px;font-size:11px;">自定义</span>';
       var actions = isSystem
-        ? '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ')">编辑</button>'
-        : '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ')">编辑</button> <button class="btn btn-sm btn-danger" onclick="PagesPage.deletePage(' + page.id + ', \'' + Utils.escapeHtml(page.title).replace(/'/g, "\\'") + '\')">删除</button>';
+        ? '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ', this)">编辑</button>'
+        : '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ', this)">编辑</button> <button class="btn btn-sm btn-danger" data-title="' + Utils.escapeHtml(page.title) + '" onclick="PagesPage.deletePage(' + page.id + ', this.dataset.title)">删除</button>';
 
-      return '<tr>' +
+      return '<tr data-row-id="' + page.id + '">' +
         '<td>' + typeTag + '</td>' +
         '<td><strong>' + Utils.escapeHtml(page.title) + '</strong></td>' +
         '<td><code>' + Utils.escapeHtml(page.slug) + '</code></td>' +
         '<td>' + (page.status === 'published' ? '<span style="color:var(--color-success);">已发布</span>' : '<span style="color:var(--color-text-secondary);">草稿</span>') + '</td>' +
-        '<td><a href="' + pageUrl + '" target="_blank" style="color:var(--color-primary);">' + pageUrl + '</a></td>' +
+        '<td><a href="' + Utils.escapeHtml(pageUrl) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + Utils.escapeHtml(pageUrl) + '</a></td>' +
         '<td>' + date + '</td>' +
         '<td>' + actions + '</td>' +
       '</tr>';
@@ -60,18 +71,45 @@
     showPageModal(null);
   }
 
-  function editPage(id) {
+  var editingPageId = null;
+
+  // 点击编辑立即反馈：按钮转圈禁用 + 加载弹窗，防重复点击叠出多个窗口
+  function editPage(id, btn) {
+    if (editingPageId !== null) return;
+    editingPageId = id;
+    Utils.setBtnLoading(btn, true, '加载中…');
+    var loadingModal = Modal.showLoading('编辑页面', '页面数据加载中…', 'page-edit');
+    function finish() {
+      editingPageId = null;
+      Utils.setBtnLoading(btn, false);
+    }
     API.get('/admin/pages').then(function(result) {
+      var cancelled = !document.body.contains(loadingModal);
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      if (cancelled) { finish(); return; }
       if (result.success) {
         var page = result.data.find(function(p) { return p.id === id; });
         if (page) {
           if (SYSTEM_SLUGS.indexOf(page.slug) !== -1) {
+            // 板块编辑器还要再请求一次，加载弹窗由它接管，按钮状态随之恢复
+            finish();
             showSectionEditor(page);
           } else {
+            finish();
             showPageModal(page);
           }
+        } else {
+          finish();
+          Toast.error('页面不存在');
         }
+      } else {
+        finish();
+        Toast.error(result.message || '加载失败');
       }
+    }).catch(function(e) {
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      finish();
+      Toast.error('加载失败: ' + e.message);
     });
   }
 
@@ -81,11 +119,13 @@
       '<div class="form-group"><label class="form-label">页面标题 *</label><input type="text" class="form-input" id="page-title" value="' + (page ? Utils.escapeHtml(page.title) : '') + '" placeholder="如：村规民约"></div>' +
       '<div class="form-group"><label class="form-label">Slug（URL 标识）*</label><input type="text" class="form-input" id="page-slug" value="' + (page ? Utils.escapeHtml(page.slug) : '') + '" placeholder="如：village-rules（仅英文、数字、连字符）"' + (isEdit ? ' readonly' : '') + '></div>' +
       '<div class="form-group"><label class="form-label">页面内容（Markdown）</label><textarea class="form-input form-textarea" id="page-content" rows="10" placeholder="支持 Markdown 格式">' + (page ? Utils.escapeHtml(page.content || '') : '') + '</textarea></div>' +
-      '<div class="form-group"><label class="form-label">封面图 URL</label><input type="text" class="form-input" id="page-cover" value="' + (page ? Utils.escapeHtml(page.cover_image || '') : '') + '"></div>' +
+      '<div class="form-group"><label class="form-label">封面图 URL</label><input type="text" class="form-input" id="page-cover" value="' + (page ? Utils.escapeHtml(page.cover_image || '') : '') + '">' +
+      '<img id="page-cover-preview" alt="封面预览" style="display:none;max-width:320px;width:100%;height:140px;object-fit:cover;border-radius:6px;margin-top:8px;"></div>' +
       '<div class="form-group"><label class="form-label">状态</label><select class="form-input" id="page-status"><option value="published" ' + (!page || page.status === 'published' ? 'selected' : '') + '>已发布</option><option value="draft" ' + (page && page.status === 'draft' ? 'selected' : '') + '>草稿</option></select></div>' +
     '</div>';
 
     Modal.show({
+      key: 'page-edit-form',
       title: isEdit ? '编辑页面' : '新建页面',
       content: html,
       confirmText: isEdit ? '保存' : '创建',
@@ -100,12 +140,12 @@
 
         if (!title || !slug) {
           Toast.warning('请填写标题和 slug');
-          return;
+          return false;
         }
 
         if (!/^[a-z0-9\-]+$/.test(slug)) {
           Toast.warning('slug 只能包含小写字母、数字和连字符');
-          return;
+          return false;
         }
 
         var data = { title: title, slug: slug, content: content, cover_image: cover_image, status: status };
@@ -114,50 +154,60 @@
           ? API.put('/admin/pages/' + page.id, data)
           : API.post('/admin/pages', data);
 
-        promise.then(function(result) {
+        return promise.then(function(result) {
           if (result.success) {
             Toast.success(isEdit ? '更新成功' : '创建成功');
             loadPages();
           } else {
             Toast.error(result.message || '操作失败');
+            return false;
           }
         }).catch(function(e) {
           Toast.error('操作失败: ' + e.message);
+          return false;
         });
       }
     });
+    Utils.bindImagePreview(document.getElementById('page-cover'), document.getElementById('page-cover-preview'));
   }
 
   function deletePage(id, title) {
-    Modal.show({
+    Utils.confirmDelete({
+      key: 'page-delete-' + id,
       title: '删除页面',
-      content: '<p>确定要删除页面「' + title + '」吗？此操作不可恢复。</p>',
-      confirmText: '删除',
-      showCancel: true,
-      onConfirm: async function() {
-        try {
-          var result = await API.delete('/admin/pages/' + id);
-          if (result.success) {
-            Toast.success('删除成功');
-            loadPages();
-          } else {
-            Toast.error(result.message || '删除失败');
-          }
-        } catch (e) {
-          Toast.error('删除失败: ' + e.message);
-        }
+      message: '确定要删除页面「' + (title || id) + '」吗？',
+      detail: '此操作不可恢复。'
+    }, async function() {
+      try {
+        var result = await API.delete('/admin/pages/' + id);
+        if (!result.success) throw new Error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，页面未删除：' + e.message);
+        return false;
       }
+      Toast.success('页面「' + (title || id) + '」已删除');
+      var row = document.querySelector('#pages-tbody tr[data-row-id="' + id + '"]');
+      currentPages = currentPages.filter(function(pg) { return pg.id !== id; });
+      Utils.fadeRemove(row, function() {
+        if (!document.querySelector('#pages-tbody tr[data-row-id]')) renderPages(currentPages);
+      });
+      return true;
     });
   }
 
   // 系统页面板块编辑器
   async function showSectionEditor(page) {
+    var loadingModal = Modal.showLoading('编辑：' + page.title, '页面板块加载中…', 'page-edit');
     try {
       var result = await API.get('/admin/page-sections?slug=' + page.slug);
+      var cancelled = !document.body.contains(loadingModal);
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      if (cancelled) return;
       var sections = result.success ? result.data : [];
 
       if (sections.length === 0) {
         Modal.show({
+          key: 'page-edit-form',
           title: '编辑：' + page.title,
           content: '<p style="text-align:center;padding:24px;color:var(--color-text-secondary);">该页面暂无可编辑板块</p>',
           showConfirm: false,
@@ -188,15 +238,17 @@
       html += '</div>';
 
       Modal.show({
+        key: 'page-edit-form',
         title: '编辑：' + page.title,
         content: html,
         confirmText: '保存全部',
         showCancel: true,
         contentWidth: '720px',
-        onConfirm: function() { saveSections(page.slug); }
+        onConfirm: function() { return saveSections(page.slug); }
       });
     } catch (e) {
-      Toast.error('加载板块失败');
+      if (loadingModal._modalClose) loadingModal._modalClose();
+      Toast.error('加载板块失败: ' + e.message);
     }
   }
 
@@ -231,9 +283,11 @@
     if (!hasError) {
       Toast.success('已保存 ' + savedCount + ' 个板块');
     }
+    return !hasError; // 失败返回 false，弹窗不关闭、输入保留可重试
   }
 
   window.PagesPage = {
+    reload: loadPages,
     showAddModal: showAddModal,
     editPage: editPage,
     deletePage: deletePage

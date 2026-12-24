@@ -6,9 +6,13 @@
 (function() {
   'use strict';
 
+  var profileLoaded = false;
+
   function init() {
     if (!UserPanel.init()) return;
 
+    // 加载成功前禁用保存，防止加载失败时清空资料
+    document.getElementById('btn-save-profile').disabled = true;
     loadProfile();
 
     document.getElementById('profile-form').onsubmit = function(e) {
@@ -27,10 +31,23 @@
     };
   }
 
+  // 显示自定义头像：图片加载完成前保持「福」字占位，加载后淡入
+  function showAvatar(url) {
+    var img = document.getElementById('avatar-img');
+    img.classList.remove('is-loaded');
+    img.onload = function() { img.classList.add('is-loaded'); };
+    img.onerror = function() { img.style.display = 'none'; };
+    img.style.display = 'block';
+    img.src = url;
+    if (img.complete && img.naturalWidth > 0) img.classList.add('is-loaded');
+  }
+
   async function loadProfile() {
     try {
       var result = await API.get('/auth/me');
       if (result.success) {
+        profileLoaded = true;
+        document.getElementById('btn-save-profile').disabled = false;
         var user = result.data;
         var form = document.getElementById('profile-form');
         form.username.value = user.username || '';
@@ -38,21 +55,20 @@
         form.email.value = user.email || '';
         form.display_name.value = user.display_name || '';
 
-        // 显示头像
+        // 显示头像：有自定义头像则淡入覆盖「福」字，没有则一直显示「福」字
         if (user.avatar) {
-          document.getElementById('avatar-img').src = user.avatar;
-          document.getElementById('avatar-img').style.display = 'block';
-          document.getElementById('avatar-initial').style.display = 'none';
-        } else {
-          document.getElementById('avatar-initial').textContent = (user.display_name || user.username || 'U').charAt(0).toUpperCase();
+          showAvatar(user.avatar);
         }
+      } else {
+        Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
       }
     } catch (e) {
-      Toast.error('加载个人信息失败');
+      Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
     }
   }
 
   async function saveProfile() {
+    if (!profileLoaded) { Toast.error('个人信息尚未加载成功，不能保存'); return; }
     var form = document.getElementById('profile-form');
     var btn = document.getElementById('btn-save-profile');
     var email = form.email.value.trim();
@@ -82,7 +98,7 @@
     } catch (e) {
       Toast.error(e.message);
     } finally {
-      btn.disabled = false;
+      btn.disabled = !profileLoaded;
       btn.textContent = '保存修改';
     }
   }
@@ -103,12 +119,10 @@
     btn.disabled = true;
     btn.textContent = '上传中...';
     try {
-      var result = await API.upload(file, 'image');
+      var result = await API.uploadAvatar(file);
       if (result.success && result.data) {
-        var avatarUrl = result.data.url;
-        document.getElementById('avatar-img').src = avatarUrl;
-        document.getElementById('avatar-img').style.display = 'block';
-        document.getElementById('avatar-initial').style.display = 'none';
+        var avatarUrl = result.data.avatar || result.data.url;
+        showAvatar(avatarUrl);
 
         // 更新 localStorage 中的用户信息
         var user = Auth.getUser();

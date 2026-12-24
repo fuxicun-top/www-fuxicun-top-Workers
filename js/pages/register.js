@@ -12,66 +12,11 @@
       return;
     }
 
-    initTurnstile();
+    // Turnstile 由统一组件 js/components/turnstile.js 初始化
 
     document.getElementById('register-form').onsubmit = function(e) {
       e.preventDefault();
       handleRegister();
-    };
-  }
-
-  // Turnstile 回调函数（必须是全局函数，供 HTML data-callback 调用）
-  window.turnstileCallback = function(token) {
-    window._turnstileToken = token;
-  };
-
-  window.turnstileErrorCallback = function() {
-    var container = document.getElementById('turnstile-container');
-    if (container) showTurnstileError(container, '人机验证加载失败');
-  };
-
-  window.turnstileExpiredCallback = function() {
-    window._turnstileToken = null;
-    Toast.warning('验证已过期，请重新验证');
-  };
-
-  function initTurnstile() {
-    var container = document.getElementById('turnstile-container');
-    if (!container) return;
-
-    // 检测是否为本地开发环境
-    var hostname = window.location.hostname;
-    var isLocal = hostname === 'localhost' || hostname === '127.0.0.1' ||
-      /^192\.168\.\d+\.\d+$/.test(hostname) ||
-      /^10\.\d+\.\d+\.\d+$/.test(hostname) ||
-      /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname);
-
-    if (isLocal) {
-      container.style.display = 'none';
-    }
-    // Turnstile 脚本会自动渲染 cf-turnstile 元素，不需要手动初始化
-  }
-
-  // 显示 Turnstile 错误和重试按钮
-  function showTurnstileError(container, message) {
-    container.innerHTML =
-      '<div class="turnstile-error">' +
-        '<span class="turnstile-error__icon">⚠️</span>' +
-        '<span class="turnstile-error__text">' + message + '</span>' +
-        '<button class="turnstile-retry" id="turnstile-retry-btn">重新验证</button>' +
-      '</div>';
-
-    // 绑定重试按钮 - 只重新加载 Turnstile，不刷新页面
-    document.getElementById('turnstile-retry-btn').onclick = function() {
-      container._turnstileInit = false;
-      // 移除旧的 cf-turnstile div
-      var oldWidget = container.querySelector('.cf-turnstile');
-      if (oldWidget) oldWidget.remove();
-      // 移除 Turnstile 创建的 iframe
-      var iframes = container.querySelectorAll('iframe');
-      iframes.forEach(function(f) { f.remove(); });
-      // 重新初始化
-      initTurnstile();
     };
   }
 
@@ -116,13 +61,8 @@
         email: data.email
       };
 
-      // Turnstile token（本地开发环境自动使用测试 token）
-      var hostname = window.location.hostname;
-      var isLocalDev = hostname === 'localhost' || hostname === '127.0.0.1' ||
-        /^192\.168\.\d+\.\d+$/.test(hostname) ||
-        /^10\.\d+\.\d+\.\d+$/.test(hostname) ||
-        /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname);
-      postData.turnstile_token = window._turnstileToken || (isLocalDev ? 'XXXX.DUMMY.TOKEN.XXXX' : null);
+      // Turnstile token（本地环境组件不渲染，传空 token，后端本地不验）
+      postData.turnstile_token = TurnstileBox.getToken();
 
       var result = await API.post('/auth/register', postData);
 
@@ -142,22 +82,12 @@
       resetTurnstile();
     } finally {
       Form.setLoading(btn, false);
+      TurnstileBox.syncButton();
     }
   }
 
   function resetTurnstile() {
-    window._turnstileToken = null;
-    var container = document.getElementById('turnstile-container');
-    if (window.turnstile && container) {
-      try {
-        turnstile.reset();
-        container.classList.remove('turnstile-success', 'turnstile-error');
-      } catch (e) {
-        // 重置失败，清除标记后重新初始化
-        container._turnstileInit = false;
-        initTurnstile();
-      }
-    }
+    TurnstileBox.reset();
   }
 
   document.addEventListener('DOMContentLoaded', init);

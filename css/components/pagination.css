@@ -53,3 +53,16 @@
   color: var(--color-text-placeholder);
   margin: 0 var(--spacing-md);
 }
+
+button.pagination__item {
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+button.pagination__item:disabled {
+  cursor: not-allowed;
+}
+.pagination__item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

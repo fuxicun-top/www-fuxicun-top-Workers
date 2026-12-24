@@ -6,15 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <title>网站设置 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css">
-  <link rel="stylesheet" href="/css/common/variables.css">
-  <link rel="stylesheet" href="/css/common/typography.css">
-  <link rel="stylesheet" href="/css/common/utilities.css">
-  <link rel="stylesheet" href="/css/components/form.css">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css">
-  <link rel="stylesheet" href="/css/admin/admin-articles.css">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261223">
-  <script src="/js/common/theme-loader.js"></script>
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-5">
+  <script src="/js/common/theme-loader.js?v=20261224-5"></script>
 </head>
 <body>
   <div class="admin-layout">
@@ -27,12 +27,13 @@
             <h2 style="font-size:18px;font-weight:600;">网站设置</h2>
           </div>
           <div class="admin-toolbar__right">
-            <button class="btn btn-primary" id="btn-save">保存设置</button>
+            <span id="settings-unsaved-hint" style="display:none;color:#e65100;font-size:13px;margin-right:10px;">有未保存的修改</span><button class="btn btn-primary" id="btn-save" disabled>保存设置</button>
           </div>
         </div>
 
-        <div style="background:var(--color-bg-card);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);">
-          <form id="config-form">
+        <div class="panel-loading-host" id="settings-card" style="background:var(--color-bg-card);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);">
+          <div class="panel-loading" data-panel-loading role="status" aria-live="polite"><span class="panel-loading__spinner" aria-hidden="true"></span><span class="panel-loading__text">网站设置加载中…</span></div>
+          <form id="config-form" inert>
             <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;">基本信息</h3>
             <div class="form-group"><label class="form-label">网站名称</label><input type="text" name="site_name" class="form-input"></div>
             <div class="form-group"><label class="form-label">网站描述</label><textarea name="site_description" class="form-input form-textarea"></textarea></div>
@@ -88,20 +89,33 @@
 
             <div class="divider"></div>
             <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;">特殊日期黑白模式</h3>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:16px;">设置纪念日日期，当天网站将自动切换为黑白色调（如清明节、国家公祭日等）。</p>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:8px;">已启用的纪念日当天（北京时间 0 点至 24 点），前台自动黑白并在导航上方显示单行公告头条，后台和用户中心不受影响。仅南京大屠杀死难者国家公祭日（12月13日）默认启用，其余按需勾选。</p>
+            <p id="memorial-status" style="font-size:13px;margin-bottom:16px;"></p>
             <div class="form-group">
-              <label class="form-label">纪念日日期列表</label>
-              <div id="memorial-dates-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
-              <div style="display:flex;gap:8px;align-items:center;">
+              <label class="form-label">纪念日列表（勾选=当天黑白）</label>
+              <div id="memorial-dates-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input type="text" id="memorial-name-input" class="form-input" style="width:180px;" placeholder="自定义名称，如：村祭日">
                 <input type="date" id="memorial-date-input" class="form-input" style="width:auto;">
-                <button type="button" class="btn btn-outline" id="btn-add-memorial" style="font-size:13px;white-space:nowrap;">添加日期</button>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;">
+                  <input type="checkbox" id="memorial-annual-input" checked style="width:auto;">每年重复
+                </label>
+                <button type="button" class="btn btn-outline" id="btn-add-memorial" style="font-size:13px;white-space:nowrap;">添加纪念日</button>
+                <button type="button" class="btn btn-outline" id="btn-restore-memorial" style="font-size:13px;white-space:nowrap;">恢复默认清单</button>
               </div>
+              <p style="font-size:12px;color:var(--color-text-secondary);margin-top:8px;">改动后点页面底部「保存设置」生效。遇到国务院公告的临时全国性哀悼日，用下方手动开关当天打开、次日关闭。</p>
               <input type="hidden" name="theme_memorial_dates" id="theme_memorial_dates">
             </div>
             <div class="form-group">
               <label class="form-label" style="display:flex;align-items:center;gap:8px;">
                 <input type="checkbox" id="theme_memorial_mode" style="width:auto;">
                 手动开启黑白模式（忽略日期，立即生效）
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" id="theme_memorial_banner_enabled" style="width:auto;" checked>
+                纪念日当天在导航上方显示公告头条（内容为该条目名称+说明；手动开黑白无对应条目时不显示）
               </label>
             </div>
 
@@ -157,26 +171,48 @@
           </form>
         </div>
 
+        <div id="mail-card" style="background:var(--color-bg-card);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);margin-top:20px;">
+          <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">邮件发送配置</h3>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:16px;">找回/重置密码邮件的发件人。发件人名称与发件邮箱保存在数据库，优先于服务器环境变量 EMAIL_FROM，留空则使用环境变量默认值。发件邮箱的域名必须已在 Resend 验证（DKIM/SPF），否则发送会被拒绝并明确报错。API 密钥只保存在 Cloudflare 环境变量/密钥中，不存数据库、页面不回显。</p>
+          <div class="form-group"><label class="form-label">发件人名称</label><input type="text" id="mail-from-name" class="form-input" placeholder="如：福溪村官网（留空只显示邮箱）"></div>
+          <div class="form-group"><label class="form-label">发件邮箱</label><input type="email" id="mail-from-email" class="form-input" placeholder="如：www@fuxicun.top（留空用环境变量 EMAIL_FROM）"></div>
+          <p style="font-size:13px;margin-bottom:8px;">当前生效发件人：<strong id="mail-effective-from">加载中…</strong></p>
+          <p style="font-size:13px;margin-bottom:16px;">API 密钥状态：<strong id="mail-key-status">加载中…</strong></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="btn btn-primary" id="btn-mail-save">保存邮件配置</button>
+          </div>
+          <div class="divider" style="margin:16px 0;border-top:1px solid var(--color-border);"></div>
+          <div class="form-group"><label class="form-label">测试收件邮箱</label><input type="email" id="mail-test-email" class="form-input" placeholder="留空则发送到管理员绑定邮箱"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-outline" id="btn-mail-test">发送测试邮件</button>
+            <span style="font-size:12px;color:var(--color-text-secondary);">发送结果会显示服务商受理编号或失败原因。</span>
+          </div>
+          <div id="mail-result" style="display:none;margin-top:16px;padding:12px 16px;border-radius:var(--radius-base);font-size:14px;word-break:break-all;"></div>
+        </div>
+
         <style>
           .color-picker-row { display:flex; gap:8px; align-items:center; }
           .color-picker-input { width:42px; height:36px; border:1px solid var(--color-border); border-radius:var(--radius-base); cursor:pointer; padding:2px; }
           .color-picker-text { flex:1; font-family:var(--font-family-mono); font-size:13px; }
-          .memorial-tag { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:var(--color-primary-bg); border:1px solid var(--color-border); border-radius:var(--radius-full); font-size:13px; }
-          .memorial-tag__remove { cursor:pointer; color:var(--color-text-secondary); font-size:16px; line-height:1; }
+          .memorial-row { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--color-primary-bg); border:1px solid var(--color-border); border-radius:var(--radius-base); font-size:13px; flex-wrap:wrap; }
+          .memorial-row--off { opacity:0.65; }
+          .memorial-row__date { font-weight:600; white-space:nowrap; }
+          .memorial-row__note { color:var(--color-text-secondary); font-size:12px; flex:1; min-width:160px; }
+          .memorial-tag__remove { cursor:pointer; color:var(--color-text-secondary); font-size:16px; line-height:1; margin-left:auto; }
           .memorial-tag__remove:hover { color:var(--color-danger); }
         </style>
       </main>
     </div>
   </div>
 
-  <script src="/js/common/config.js"></script>
-  <script src="/js/common/storage.js"></script>
-  <script src="/js/common/utils.js"></script>
-  <script src="/js/common/api.js"></script>
-  <script src="/js/common/auth.js?v=2"></script>
-  <script src="/js/common/toast.js"></script>
-  <script src="/js/components/form.js"></script>
-  <script src="/js/admin/admin.js?v=20261223"></script>
-  <script src="/js/admin/settings.js"></script>
+  <script src="/js/common/config.js?v=20261224-5"></script>
+  <script src="/js/common/storage.js?v=20261224-5"></script>
+  <script src="/js/common/utils.js?v=20261224-6"></script>
+  <script src="/js/common/api.js?v=20261224-5"></script>
+  <script src="/js/common/auth.js?v=20261224-5"></script>
+  <script src="/js/common/toast.js?v=20261224-5"></script>
+  <script src="/js/components/form.js?v=20261224-5"></script>
+  <script src="/js/admin/admin.js?v=20261224-5"></script>
+  <script src="/js/admin/settings.js?v=20261225-3"></script>
 </body>
 </html>

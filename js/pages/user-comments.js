@@ -7,6 +7,10 @@
   'use strict';
 
   var currentPage = 1;
+  var lastItemCount = 0;
+  var currentTotal = 0;
+  var currentPageSize = 10;
+  var loadSeq = 0;
 
   function init() {
     if (!UserPanel.init()) return;
@@ -15,24 +19,36 @@
   }
 
   async function loadComments(page) {
-    currentPage = page;
+    currentPage = Math.max(1, page || 1);
+    var seq = ++loadSeq;
     var container = document.getElementById('comments-list');
-    container.innerHTML = '<div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div><div class="panel-skeleton panel-skeleton-line"></div>';
+    if (!container.querySelector('.article-list-item')) {
+      container.innerHTML = Utils.skeletonList(4);
+    }
 
     try {
-      var result = await API.get('/user/comments', { page: page, pageSize: 10 });
+      var result = await API.get('/user/comments', { page: currentPage, pageSize: 10 });
+      if (seq !== loadSeq) return;
       if (result.success) {
-        renderComments(result.data.list);
+        var list = result.data.list || [];
+        if (list.length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+          loadComments(Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 10))));
+          return;
+        }
+        lastItemCount = list.length;
+        currentTotal = result.data.total || 0;
+        currentPageSize = result.data.pageSize || 10;
+        renderComments(list);
         if (typeof Pagination !== 'undefined') {
           Pagination.render(document.getElementById('comments-pagination'), result.data.total, result.data.page, result.data.pageSize, function(p) {
             loadComments(p);
           });
         }
       } else {
-        container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="location.reload()">重新加载</button></div></div>';
+        container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="reloadMyComments()">重新加载</button></div></div>';
       }
     } catch (e) {
-      container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="location.reload()">重新加载</button></div></div>';
+      container.innerHTML = '<div class="panel-empty"><div class="panel-empty__icon">⚠️</div><div class="panel-empty__title">加载失败</div><div class="panel-empty__action"><button type="button" class="btn btn-primary" onclick="reloadMyComments()">重新加载</button></div></div>';
     }
   }
 
@@ -60,7 +76,7 @@
             Utils.escapeHtml(comment.content) +
           '</div>' +
           '<div class="article-list-item__meta">' +
-            '<span class="status-badge status-badge--' + status.class + '">' + status.text + '</span>' +
+            '<span class="status-badge status-badge--' + status.class + '">' + Utils.escapeHtml(status.text) + '</span>' +
             (comment.article_title ? '<a href="/article-detail.html?id=' + comment.article_id + '" style="color:var(--color-primary);">' + Utils.escapeHtml(comment.article_title) + '</a>' : '') +
             '<span>' + date + '</span>' +
           '</div>' +
@@ -72,24 +88,44 @@
     }).join('');
   }
 
-  // 全局删除函数
-  window.deleteComment = async function(id, btn) {
-    if (!confirm('确定要删除这条评论吗？')) return;
-    if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+  window.reloadMyComments = function() { loadComments(currentPage); };
 
-    try {
-      var result = await API.del('/comments/' + id);
-      if (result.success) {
-        Toast.success('删除成功');
-        loadComments(currentPage);
-      } else {
-        Toast.error(result.message || '删除失败');
+  // 全局删除函数：确认弹窗 + 局部移除，不整页/整表刷新
+  window.deleteComment = function(id, btn) {
+    var item = document.querySelector('.article-list-item[data-id="' + id + '"]');
+    var titleEl = item ? item.querySelector('.article-list-item__title') : null;
+    var preview = titleEl ? Utils.truncate(titleEl.textContent.trim(), 30) : '';
+    Utils.confirmDelete({
+      key: 'my-comment-delete-' + id,
+      title: '删除评论',
+      message: '确定要删除这条评论' + (preview ? '「' + preview + '」' : '') + '吗？',
+      detail: '删除后不可恢复。'
+    }, async function() {
+      if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+      try {
+        var result = await API.del('/comments/' + id);
+        if (!result.success) throw new Error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，评论未删除：' + e.message);
         if (btn) { btn.disabled = false; btn.textContent = '删除'; }
+        return false;
       }
-    } catch (e) {
-      Toast.error(e.message || '删除失败');
-      if (btn) { btn.disabled = false; btn.textContent = '删除'; }
-    }
+      Toast.success('评论已删除');
+      lastItemCount = Math.max(0, lastItemCount - 1);
+      currentTotal = Math.max(0, currentTotal - 1);
+      Utils.fadeRemove(item, function() {
+        var remaining = document.querySelectorAll('.article-list-item[data-id]:not(.list-item-removing)').length;
+        if (typeof Pagination !== 'undefined') {
+          Pagination.render(document.getElementById('comments-pagination'), currentTotal, currentPage, currentPageSize, function(pg) {
+            loadComments(pg);
+          });
+        }
+        var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+        if (nextPage !== null) loadComments(nextPage);
+        else if (remaining === 0) renderComments([]);
+      });
+      return true;
+    });
   };
 
   document.addEventListener('DOMContentLoaded', init);

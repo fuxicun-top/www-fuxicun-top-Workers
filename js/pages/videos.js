@@ -31,6 +31,11 @@
     try {
       var result = await API.get('/media', { type: 'video', page: currentPage, pageSize: 12 });
       if (result.success) {
+        if ((!result.data.list || result.data.list.length === 0) && (result.data.total || 0) > 0 && currentPage > 1) {
+          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 12)));
+          loadVideos();
+          return;
+        }
         if (result.data.list && result.data.list.length > 0) {
           renderVideos(result.data.list);
           renderPagination(result.data.total, result.data.page, result.data.pageSize);
@@ -54,11 +59,11 @@
     }
 
     container.innerHTML = items.map(function(item) {
-      var url = item.url || 'https://assets.fuxicun.top/' + item.filename;
+      var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '');
       var name = item.original_name || item.filename || '';
       var date = Utils.formatDate(item.created_at);
 
-      return '<div class="video-card" onclick="VideosPage.playVideo(\'' + url + '\', \'' + Utils.escapeHtml(name).replace(/'/g, "\\'") + '\')">' +
+      return '<div class="video-card" data-url="' + Utils.escapeHtml(url) + '" data-title="' + Utils.escapeHtml(name) + '" onclick="VideosPage.playVideo(this.dataset.url, this.dataset.title)">' +
         '<div class="video-card__thumbnail">' +
           '<img src="/images/default-video-cover.png" alt="' + Utils.escapeHtml(name) + '" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 320 180%22><rect fill=%22%23222%22 width=%22320%22 height=%22180%22/><text x=%22160%22 y=%2296%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2248%22>&#9654;</text></svg>\'">' +
           '<div class="video-card__play"><div class="video-card__play-icon">&#9654;</div></div>' +

@@ -47,11 +47,11 @@
   function renderArticles(container, articles) {
     container.innerHTML = articles.map(function(article) {
       var date = Utils.formatDate(article.published_at || article.created_at);
-      var cover = article.cover_image || '/images/default-cover.svg';
-      var url = article.slug ? '/articles/' + article.slug : '/article-detail.html?id=' + article.id;
+      var cover = Utils.safeUrl(article.cover_image, '/images/default-cover.svg');
+      var url = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + article.id;
 
       return '<div class="article-item">' +
-        '<img src="' + cover + '" alt="' + Utils.escapeHtml(article.title) + '" class="article-item__image" loading="lazy">' +
+        '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="article-item__image" loading="lazy">' +
         '<div class="article-item__content">' +
           '<h3 class="article-item__title"><a href="' + url + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
           '<p class="article-item__excerpt">' + Utils.escapeHtml(article.excerpt || '') + '</p>' +

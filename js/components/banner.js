@@ -43,7 +43,7 @@ var Banner = (function() {
     var html = '<div class="banner__slides" id="banner-slides">';
     banners.forEach(function(b) {
       html += '<div class="banner__slide">' +
-        '<img src="' + Utils.escapeHtml(b.image_url) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/banners/banner1.svg')) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
         '<div class="banner__overlay">' +
           '<h2 class="banner__title">' + Utils.escapeHtml(b.title) + '</h2>' +
           (b.subtitle ? '<p class="banner__subtitle">' + Utils.escapeHtml(b.subtitle) + '</p>' : '') +

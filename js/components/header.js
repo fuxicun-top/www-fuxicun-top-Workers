@@ -43,13 +43,13 @@
 
     var navHtml = items.map(function(item) {
       var target = item.is_external ? ' target="_blank"' : '';
-      return '<a href="' + Utils.escapeHtml(item.url) + '" class="header-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
+      return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="header-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
     navHtml += '<div class="header-nav__more" style="display:none;"><button class="header-nav__more-btn" onclick="toggleNavMore(event)">更多 ▾</button><div class="header-nav__dropdown"></div></div>';
 
     var mobileHtml = items.map(function(item) {
       var target = item.is_external ? ' target="_blank"' : '';
-      return '<a href="' + Utils.escapeHtml(item.url) + '" class="mobile-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
+      return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="mobile-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
 
     header.innerHTML = '<div class="header-inner">' +
@@ -62,7 +62,7 @@
         '<div data-auth="logged-out"><a href="/login.html" class="btn btn-outline btn-sm">登录</a></div>' +
         '<div data-auth="logged-in" style="display:none" class="header-user">' +
           '<button class="header-user__toggle" onclick="toggleUserDropdown(this)" aria-label="用户菜单">' +
-            '<img class="header-user__avatar" data-avatar src="/images/default/avatar.svg" alt="">' +
+            Utils.avatarHtml('', 'header-user__avatar', '', true) +
           '</button>' +
           '<div class="header-user__dropdown" id="user-dropdown">' +
             '<div class="header-user__dropdown-header">' +
@@ -83,7 +83,7 @@
       mobileHtml +
       '<div data-auth="logged-in" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px;">' +
-          '<img class="header-user__avatar" data-avatar src="/images/default/avatar.svg" alt="" style="width:32px;height:32px;">' +
+          Utils.avatarHtml('', 'header-user__avatar', 'width:32px;height:32px;', true) +
           '<span data-username style="font-weight:600;"></span>' +
         '</div>' +
         '<a href="/user/profile.html" class="mobile-nav__link">个人中心</a>' +
@@ -128,7 +128,7 @@
     if (hiddenLinks.length > 0) {
       moreWrap.style.display = 'inline-block';
       dropdown.innerHTML = hiddenLinks.map(function(l) {
-        return '<a href="' + l.getAttribute('href') + '" class="header-nav__dropdown-link">' + l.textContent + '</a>';
+        return '<a href="' + Utils.escapeHtml(Utils.safeUrl(l.getAttribute('href'), '#')) + '" class="header-nav__dropdown-link">' + Utils.escapeHtml(l.textContent) + '</a>';
       }).join('');
     }
   }

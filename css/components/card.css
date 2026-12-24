@@ -75,6 +75,7 @@
   height: 24px;
   border-radius: var(--radius-full);
   object-fit: cover;
+  font-size: 12px;
 }
 
 /* 通用卡片内部元素（JS 动态生成的卡片使用 card__* 前缀） */

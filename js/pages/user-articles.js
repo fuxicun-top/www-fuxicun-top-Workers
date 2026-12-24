@@ -1,7 +1,7 @@
 // ========================================
 // 文件说明：我的文章列表页脚本（卡片列表 + 状态筛选 + 标题搜索）
 // 文件路径：js/pages/user-articles.js
-// 接口：GET /api/user/articles?status=&keyword=&page=&limit=
+// 接口：GET /api/user/articles?status=&keyword=&page=&pageSize=
 //       DELETE /api/user/articles/:id
 // 返回结构沿用现有列表接口：data.list / data.total / data.page / data.pageSize
 // ========================================
@@ -16,6 +16,8 @@
   var currentStatus = '';
   var currentKeyword = '';
   var lastItemCount = 0;
+  var currentTotal = 0;
+  var currentPageSize = 12;
   var requestSeq = 0;
   var searchTimer = null;
 
@@ -162,7 +164,7 @@
     syncUrl();
 
     var seq = ++requestSeq;
-    var params = { page: currentPage, limit: PAGE_LIMIT };
+    var params = { page: currentPage, pageSize: PAGE_LIMIT };
     if (currentStatus) params.status = currentStatus;
     if (currentKeyword) params.keyword = currentKeyword;
 
@@ -177,9 +179,18 @@
       var list = data.list || data.items || (Array.isArray(data) ? data : []);
       var total = typeof data.total === 'number' ? data.total : list.length;
       var page = data.page || currentPage;
-      var pageSize = data.pageSize || data.limit || PAGE_LIMIT;
-      currentPage = page;
+      var pageSize = data.pageSize || PAGE_LIMIT;
+      // 页码越界（?page=999 / 删光本页）自动回退到最后一页
+      if (list.length === 0 && total > 0 && currentPage > 1) {
+        currentPage = Math.max(1, Math.ceil(total / pageSize));
+        loadArticles();
+        return;
+      }
+      if (total === 0) currentPage = 1;
+      else currentPage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
       lastItemCount = list.length;
+      currentTotal = total;
+      currentPageSize = pageSize;
       renderArticles(list);
       if (typeof Pagination !== 'undefined') {
         Pagination.render(document.getElementById('pagination'), total, page, pageSize, function(p) {
@@ -243,7 +254,7 @@
       var title = article.title || '（无标题）';
       var excerpt = article.excerpt || article.summary || '';
       var category = article.category_name || article.category || '';
-      var cover = article.cover_image || article.cover || '';
+      var cover = Utils.safeUrl(article.cover_image || article.cover || '', '');
       var date = article.created_at ? Utils.formatDate(article.created_at) : '';
       var views = article.views || article.view_count || 0;
 
@@ -255,7 +266,7 @@
         ? '/article-detail.html?id=' + id
         : '/user/edit-article.html?id=' + id; // 未发布文章前台不可见，查看=进编辑页预览
       var viewText = article.status === 'published' ? '查看' : '预览';
-      return '<article class="my-article-card">' +
+      return '<article class="my-article-card" data-id="' + id + '">' +
         coverHtml +
         '<div class="my-article-card__body">' +
           '<div class="my-article-card__head">' +
@@ -269,41 +280,56 @@
           '<div class="my-article-card__meta">' +
             (category ? '<span>📁 ' + Utils.escapeHtml(category) + '</span>' : '') +
             (date ? '<span>🗓 ' + Utils.escapeHtml(date) + '</span>' : '') +
-            '<span>👁 ' + views + ' 浏览</span>' +
+            '<span>👁 ' + Utils.escapeHtml(views) + ' 浏览</span>' +
           '</div>' +
         '</div>' +
         '<div class="my-article-card__actions">' +
           '<a href="' + viewHref + '" class="btn btn-outline btn-sm">' + viewText + '</a>' +
           '<a href="/user/edit-article.html?id=' + id + '" class="btn btn-outline btn-sm">编辑</a>' +
-          '<button type="button" class="btn btn-outline btn-sm btn-danger" data-action="delete" data-id="' + id + '">删除</button>' +
+          '<button type="button" class="btn btn-outline btn-sm btn-danger" data-action="delete" data-id="' + id + '" data-title="' + escapeAttr(title) + '">删除</button>' +
         '</div>' +
       '</article>';
     }).join('');
   }
 
-  async function deleteArticle(id, btn) {
+  function deleteArticle(id, btn) {
     if (!id) return;
-    if (!confirm('确定要删除这篇文章吗？删除后不可恢复。')) return;
-
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '删除中…';
-    }
-    try {
-      var result = await API.del('/user/articles/' + id);
-      if (result && result.success) {
-        Toast.success('删除成功');
-        // 本页只剩这一篇且不在第一页时，回退一页避免空页
-        if (lastItemCount <= 1 && currentPage > 1) currentPage -= 1;
-        loadArticles();
-      } else {
-        Toast.error((result && result.message) || '删除失败');
+    var title = (btn && btn.dataset && btn.dataset.title) || '';
+    Utils.confirmDelete({
+      key: 'my-article-delete-' + id,
+      title: '删除文章',
+      message: '确定要删除文章' + (title ? '「' + title + '」' : '') + '吗？',
+      detail: '删除后不可恢复。'
+    }, async function() {
+      if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+      try {
+        var result = await API.del('/user/articles/' + id);
+        if (!result || !result.success) throw new Error((result && result.message) || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，文章未删除：' + (e.message || '请稍后重试'));
         if (btn) { btn.disabled = false; btn.textContent = '删除'; }
+        return false;
       }
-    } catch (e) {
-      Toast.error(e.message || '删除失败');
-      if (btn) { btn.disabled = false; btn.textContent = '删除'; }
-    }
+      Toast.success('文章已删除');
+      // 只局部移除该卡片（淡出）并更新分页计数，不整表刷新
+      var card = document.querySelector('.my-article-card[data-id="' + id + '"]');
+      lastItemCount = Math.max(0, lastItemCount - 1);
+      currentTotal = Math.max(0, currentTotal - 1);
+      Utils.fadeRemove(card, function() {
+        var remaining = document.querySelectorAll('.my-article-card[data-id]:not(.list-item-removing)').length;
+        if (typeof Pagination !== 'undefined') {
+          Pagination.render(document.getElementById('pagination'), currentTotal, currentPage, currentPageSize, function(pg) {
+            currentPage = pg;
+            loadArticles();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+        var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+        if (nextPage !== null) { currentPage = nextPage; loadArticles(); }
+        else if (remaining === 0) renderArticles([]);
+      });
+      return true;
+    });
   }
 
   // 兼容旧内联调用

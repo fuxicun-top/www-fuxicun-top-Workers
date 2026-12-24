@@ -84,14 +84,14 @@
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">联系我们</h4>' +
         '<div class="footer-links">' +
-          (config.contact_email ? '<a href="mailto:' + Utils.escapeHtml(config.contact_email) + '">' + Utils.escapeHtml(config.contact_email) + '</a>' : '') +
-          (config.contact_phone ? '<a href="tel:' + Utils.escapeHtml(config.contact_phone) + '">' + Utils.escapeHtml(config.contact_phone) + '</a>' : '') +
+          (config.contact_email ? '<a href="mailto:' + Utils.escapeHtml(encodeURIComponent(config.contact_email)) + '">' + Utils.escapeHtml(config.contact_email) + '</a>' : '') +
+          (config.contact_phone ? '<a href="tel:' + Utils.escapeHtml(String(config.contact_phone).replace(/[^0-9+\-]/g, '')) + '">' + Utils.escapeHtml(config.contact_phone) + '</a>' : '') +
           (config.contact_address ? '<a href="#">' + Utils.escapeHtml(config.contact_address) + '</a>' : '') +
         '</div>' +
       '</div>' +
     '</div>' +
     '<div class="footer-bottom">' +
-      '<span>' + copyright + '</span>' +
+      '<span>' + Utils.escapeHtml(copyright) + '</span>' +
       (config.icp_number ? '<span>' + Utils.escapeHtml(config.icp_number) + '</span>' : '') +
       '<span><a href="/terms.html" style="color:inherit;">用户协议</a> | <a href="/privacy.html" style="color:inherit;">隐私政策</a></span>' +
     '</div>';

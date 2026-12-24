@@ -26,10 +26,16 @@
   }
 
   async function loadModules() {
+    var container = document.getElementById('module-list');
+    if (container) {
+      if (!container.querySelector('.module-item')) {
+        container.innerHTML = Utils.skeletonList(5);
+      }
+    }
     try {
       var result = await API.get('/admin/home-modules');
       if (!result.success) {
-        Toast.error('加载配置失败');
+        showModulesError('首页配置加载失败，请重试。');
         return;
       }
       modulesList = result.data.modules || [];
@@ -39,24 +45,39 @@
       try {
         var bannerRes = await API.get('/admin/banners');
         if (bannerRes.success) bannersList = bannerRes.data || [];
-      } catch (e) { /* 忽略 */ }
+        else Toast.error('轮播图列表加载失败，编辑轮播前请刷新重试');
+      } catch (e) {
+        Toast.error('轮播图列表加载失败：' + e.message + '，编辑轮播前请刷新重试');
+      }
 
       renderModuleList();
     } catch (e) {
-      Toast.error('加载配置失败: ' + e.message);
+      showModulesError('首页配置加载失败：' + e.message + '，请重试。');
     }
+  }
+
+  function showModulesError(message) {
+    var container = document.getElementById('module-list');
+    if (!container) return;
+    container.innerHTML = '<div style="text-align:center;padding:40px;">' +
+      '<p style="color:var(--color-danger);margin-bottom:14px;"></p>' +
+      '<button type="button" class="btn btn-primary" id="modules-retry" style="min-height:44px;padding:10px 26px;">重新加载</button>' +
+      '</div>';
+    container.querySelector('p').textContent = message;
+    document.getElementById('modules-retry').onclick = loadModules;
   }
 
   function renderModuleList() {
     var container = document.getElementById('module-list');
     if (!container) return;
+    container.removeAttribute('aria-busy');
 
     if (modulesList.length === 0) {
-      container.innerHTML = '<p style="text-align:center;color:var(--color-text-placeholder);padding:40px;">暂无模块，点击"添加模块"开始配置首页</p>';
+      container.innerHTML = Utils.emptyStateHtml('🏠', '暂无模块', '点击「添加模块」开始配置首页');
       return;
     }
 
-    container.innerHTML = modulesList.map(function(m) {
+    container.innerHTML = modulesList.map(function(m, idx) {
       var meta = TYPE_META[m.type] || { icon: '📦', label: m.type };
       var isActive = m.status === 'active';
       var desc = getModuleDesc(m);
@@ -72,11 +93,14 @@
           (isActive ? '显示' : '隐藏') +
         '</span>' +
         '<div class="module-item__actions">' +
+          (isBanner ? '' :
+            '<button class="module-item__btn" onclick="HomepageConfig.moveModule(' + m.id + ',-1)" title="上移" aria-label="上移模块「' + Utils.escapeHtml(m.title) + '"' + (idx <= 1 ? ' disabled' : '') + '>↑ 上移</button>' +
+            '<button class="module-item__btn" onclick="HomepageConfig.moveModule(' + m.id + ',1)" title="下移" aria-label="下移模块「' + Utils.escapeHtml(m.title) + '"' + (idx >= modulesList.length - 1 ? ' disabled' : '') + '>↓ 下移</button>') +
           '<button class="module-item__btn" onclick="HomepageConfig.toggleStatus(' + m.id + ',' + !isActive + ')" title="' + (isActive ? '隐藏' : '显示') + '">' +
-            (isActive ? '👁️' : '👁️‍🗨️') +
+            (isActive ? '👁️ 隐藏' : '👁️ 显示') +
           '</button>' +
-          '<button class="module-item__btn" onclick="HomepageConfig.editModule(' + m.id + ')" title="编辑">✏️</button>' +
-          (m.protected ? '' : '<button class="module-item__btn module-item__btn--danger" onclick="HomepageConfig.deleteModule(' + m.id + ')" title="删除">🗑️</button>') +
+          '<button class="module-item__btn" onclick="HomepageConfig.editModule(' + m.id + ')" title="编辑">✏️ 编辑</button>' +
+          (m.protected ? '' : '<button class="module-item__btn module-item__btn--danger" data-title="' + Utils.escapeHtml(m.title) + '" onclick="HomepageConfig.deleteModule(' + m.id + ', this.dataset.title)" title="删除">🗑️ 删除</button>') +
         '</div>' +
       '</div>';
     }).join('');
@@ -114,13 +138,14 @@
     items.forEach(function(item) {
       item.addEventListener('dragstart', function(e) {
         dragState.dragging = item;
+        dragState.previousOrder = modulesList.slice();
         item.classList.add('dragging');
         e.dataTransfer.effectAllowed = 'move';
       });
       item.addEventListener('dragend', function() {
         item.classList.remove('dragging');
         dragState.dragging = null;
-        saveSortOrder();
+        saveSortOrder(dragState.previousOrder);
       });
       item.addEventListener('dragover', function(e) {
         e.preventDefault();
@@ -141,60 +166,100 @@
     });
   }
 
-  async function saveSortOrder() {
+  var sortSaving = false;
+  async function saveSortOrder(previousOrder) {
+    if (sortSaving) return false;
     var items = document.querySelectorAll('.module-item');
     var ids = Array.from(items).map(function(el) { return parseInt(el.dataset.id); });
+    sortSaving = true;
     try {
-      await API.put('/admin/home-modules/sort', { ids: ids });
+      var result = await API.put('/admin/home-modules/sort', { ids: ids });
+      if (!result.success) throw new Error(result.message || '排序保存失败');
       var sorted = [];
       ids.forEach(function(id) {
         var found = modulesList.find(function(m) { return m.id === id; });
         if (found) sorted.push(found);
       });
       modulesList = sorted;
+      Toast.success('模块排序已保存');
+      return true;
     } catch (e) {
-      Toast.error('排序保存失败');
+      // 失败回滚到拖拽/移动前顺序
+      if (previousOrder) modulesList = previousOrder;
+      renderModuleList();
+      Toast.error('排序保存失败，已恢复原顺序：' + e.message);
+      return false;
+    } finally {
+      sortSaving = false;
     }
+  }
+
+  // 手机端上移/下移（轮播固定首位不可移动，也不能移到它前面）
+  async function moveModule(id, delta) {
+    var idx = modulesList.findIndex(function(m) { return m.id === id; });
+    var target = idx + delta;
+    if (idx < 0 || target < 1 || target >= modulesList.length) return;
+    var previousOrder = modulesList.slice();
+    var tmp = modulesList[idx];
+    modulesList[idx] = modulesList[target];
+    modulesList[target] = tmp;
+    renderModuleList();
+    await saveSortOrder(previousOrder);
   }
 
   // ==============================
   // 状态切换 / 删除
   // ==============================
   async function toggleStatus(id, newStatus) {
-    try {
-      var result = await API.put('/admin/home-modules/' + id, { status: newStatus ? 'active' : 'inactive' });
-      if (result.success) {
-        var module = modulesList.find(function(m) { return m.id === id; });
-        if (module) module.status = newStatus ? 'active' : 'inactive';
-        renderModuleList();
-        Toast.success(newStatus ? '模块已显示' : '模块已隐藏');
+    await Utils.inFlight('module-toggle-' + id, async function() {
+      try {
+        var result = await API.put('/admin/home-modules/' + id, { status: newStatus ? 'active' : 'inactive' });
+        if (result.success) {
+          var module = modulesList.find(function(m) { return m.id === id; });
+          if (module) module.status = newStatus ? 'active' : 'inactive';
+          renderModuleList();
+          Toast.success(newStatus ? '模块已显示' : '模块已隐藏');
+        } else {
+          Toast.error(result.message || '操作失败');
+        }
+      } catch (e) {
+        Toast.error('操作失败：' + e.message);
       }
-    } catch (e) {
-      Toast.error('操作失败');
-    }
+    });
   }
 
-  async function deleteModule(id) {
-    if (!confirm('确定删除此模块？')) return;
-    try {
-      var result = await API.delete('/admin/home-modules/' + id);
-      if (result.success) {
-        modulesList = modulesList.filter(function(m) { return m.id !== id; });
-        renderModuleList();
-        Toast.success('模块已删除');
+  function deleteModule(id, title) {
+    Utils.confirmDelete({
+      key: 'module-delete-' + id,
+      title: '删除首页模块',
+      message: '确定删除模块「' + (title || id) + '」吗？',
+      detail: '删除后首页将不再显示该模块，此操作不可恢复。'
+    }, async function() {
+      try {
+        var result = await API.delete('/admin/home-modules/' + id);
+        if (!result.success) throw new Error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，模块未删除：' + e.message);
+        return false;
       }
-    } catch (e) {
-      Toast.error('删除失败');
-    }
+      Toast.success('模块「' + (title || id) + '」已删除');
+      // 局部移除该模块（淡出），再用本地数据重渲染修正上下移状态，不重新拉列表
+      var item = document.querySelector('.module-item[data-id="' + id + '"]');
+      modulesList = modulesList.filter(function(m) { return m.id !== id; });
+      Utils.fadeRemove(item, function() { renderModuleList(); });
+      return true;
+    });
   }
 
   // ==============================
   // 添加模块
   // ==============================
   function showAddModal() {
-    var html = '<div class="modal-overlay" onclick="HomepageConfig.closeModal(event)">' +
-      '<div class="modal" onclick="event.stopPropagation()">' +
-        '<div class="modal__title">添加模块</div>' +
+    Modal.show({
+      key: 'homepage-add-module',
+      title: '添加模块',
+      contentWidth: '640px',
+      content:
         '<div class="type-grid">' +
           Object.keys(TYPE_META).map(function(type) {
             var meta = TYPE_META[type];
@@ -211,14 +276,10 @@
         '<div class="form-group">' +
           '<label class="form-label">副标题（可选）</label>' +
           '<input type="text" class="form-input" id="add-subtitle" placeholder="如：按点赞量排行">' +
-        '</div>' +
-        '<div class="modal__actions">' +
-          '<button class="btn" onclick="HomepageConfig.closeModal()">取消</button>' +
-          '<button class="btn btn-primary" onclick="HomepageConfig.confirmAdd()">添加</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
-    document.body.insertAdjacentHTML('beforeend', html);
+        '</div>',
+      confirmText: '添加',
+      onConfirm: function() { return confirmAdd(); }
+    });
   }
 
   function selectType(el) {
@@ -226,19 +287,17 @@
     el.classList.add('selected');
   }
 
-  function closeModal(e) {
-    if (e && e.target !== e.currentTarget) return;
-    var modal = document.querySelector('.modal-overlay');
-    if (modal) modal.remove();
+  function closeModal() {
+    Modal.close();
   }
 
   async function confirmAdd() {
     var selected = document.querySelector('.type-option.selected');
-    if (!selected) { Toast.warning('请选择模块类型'); return; }
+    if (!selected) { Toast.warning('请选择模块类型'); return false; }
     var type = selected.dataset.type;
     var title = document.getElementById('add-title').value.trim();
     var subtitle = document.getElementById('add-subtitle').value.trim();
-    if (!title) { Toast.warning('请输入模块标题'); return; }
+    if (!title) { Toast.warning('请输入模块标题'); return false; }
 
     var defaultConfig = {};
     if (type === 'articles') {
@@ -257,11 +316,14 @@
       });
       if (result.success) {
         Toast.success('模块已添加');
-        closeModal();
         await loadModules();
+      } else {
+        Toast.error(result.message || '添加失败');
+        return false;
       }
     } catch (e) {
-      Toast.error('添加失败');
+      Toast.error('添加失败：' + e.message);
+      return false;
     }
   }
 
@@ -271,13 +333,13 @@
   function editModule(id) {
     var module = modulesList.find(function(m) { return m.id === id; });
     if (!module) return;
-
     var config = module.config || {};
     var formHtml = buildEditForm(module.type, config);
-
-    var html = '<div class="modal-overlay" onclick="HomepageConfig.closeModal(event)">' +
-      '<div class="modal" onclick="event.stopPropagation()">' +
-        '<div class="modal__title">编辑模块：' + Utils.escapeHtml(module.title) + '</div>' +
+    Modal.show({
+      key: 'homepage-edit-module-' + id,
+      title: '编辑模块：' + module.title,
+      contentWidth: '640px',
+      content:
         '<div class="form-group">' +
           '<label class="form-label">模块标题</label>' +
           '<input type="text" class="form-input" id="edit-title" value="' + Utils.escapeHtml(module.title) + '">' +
@@ -286,14 +348,22 @@
           '<label class="form-label">副标题</label>' +
           '<input type="text" class="form-input" id="edit-subtitle" value="' + Utils.escapeHtml(module.subtitle || '') + '">' +
         '</div>' +
-        formHtml +
-        '<div class="modal__actions">' +
-          '<button class="btn" onclick="HomepageConfig.closeModal()">取消</button>' +
-          '<button class="btn btn-primary" onclick="HomepageConfig.confirmEdit(' + id + ',\'' + module.type + '\')">保存</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
-    document.body.insertAdjacentHTML('beforeend', html);
+        formHtml,
+      confirmText: '保存',
+      onConfirm: function() { return confirmEdit(id, module.type); }
+    });
+    bindBannerPreviews();
+  }
+
+  function bindBannerPreviews() {
+    document.querySelectorAll('#banner-manage-list .banner-manage-row').forEach(function(row) {
+      var input = row.querySelector('.banner-field[data-field="image_url"]');
+      var img = row.querySelector('.banner-row-preview');
+      if (input && img && !input.dataset.previewBound) {
+        input.dataset.previewBound = '1';
+        Utils.bindImagePreview(input, img);
+      }
+    });
   }
 
   function buildEditForm(type, config) {
@@ -342,82 +412,112 @@
           '<input type="text" class="form-input banner-field" data-field="image_url" placeholder="图片URL" value="' + Utils.escapeHtml(b.image_url || '') + '">' +
           '<div style="display:flex;gap:8px;">' +
             '<input type="text" class="form-input banner-field" data-field="link_url" placeholder="链接URL（可选）" value="' + Utils.escapeHtml(b.link_url || '') + '" style="flex:1;">' +
-            '<input type="number" class="form-input banner-field" data-field="sort_order" placeholder="排序" value="' + (b.sort_order || index + 1) + '" style="width:80px;">' +
+            '<input type="number" class="form-input banner-field" data-field="sort_order" placeholder="排序" value="' + (b.sort_order !== undefined && b.sort_order !== null ? b.sort_order : index) + '" style="width:80px;">' +
           '</div>' +
         '</div>' +
-        (b.image_url ? '<img src="' + Utils.escapeHtml(b.image_url) + '" style="width:120px;height:75px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="">' : '') +
-        '<button class="article-row__remove" onclick="this.closest(\'.banner-manage-row\').remove()" title="删除">✕</button>' +
+        '<img class="banner-row-preview" src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url || '', '')) + '" style="width:120px;max-width:100%;height:75px;object-fit:cover;border-radius:4px;flex-shrink:0;' + (b.image_url ? '' : 'display:none;') + '" alt="轮播图预览">' +
+        '<span style="display:flex;flex-direction:column;gap:4px;">' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="HomepageConfig.moveBannerRow(this,-1)">↑ 上移</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="HomepageConfig.moveBannerRow(this,1)">↓ 下移</button>' +
+          '<button type="button" class="article-row__remove" onclick="this.closest(\'.banner-manage-row\').remove()" title="删除此轮播">✕ 删除</button>' +
+        '</span>' +
       '</div>' +
       (b.id ? '<input type="hidden" class="banner-field" data-field="id" value="' + b.id + '">' : '') +
+      (b.id ? '<input type="hidden" class="banner-field" data-field="status" value="' + Utils.escapeHtml(b.status || 'active') + '">' : '') +
     '</div>';
   }
 
   function addBannerItem() {
     var container = document.getElementById('banner-manage-list');
     container.insertAdjacentHTML('beforeend', buildBannerItemRow(null, container.children.length));
+    bindBannerPreviews();
   }
 
+  function moveBannerRow(btn, delta) {
+    var row = btn.closest('.banner-manage-row');
+    if (!row) return;
+    if (delta < 0 && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
+    if (delta > 0 && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+  }
+
+  // 幂等保存：已有 id 按 id 更新；新建成功立即把 id 写回该行，
+  // 部分失败后重试不会重复创建；排序统一按行顺序从 0 递增（与轮播图管理页一致）。
   async function saveBannerConfig() {
-    var rows = document.querySelectorAll('#banner-manage-list .banner-manage-row');
-    var banners = [];
-    rows.forEach(function(row, index) {
-      var fields = row.querySelectorAll('.banner-field');
-      var item = { sort_order: index + 1 };
-      fields.forEach(function(f) {
+    var rows = Array.from(document.querySelectorAll('#banner-manage-list .banner-manage-row'));
+    var banners = rows.map(function(row, index) {
+      var item = { sort_order: index, _row: row };
+      row.querySelectorAll('.banner-field').forEach(function(f) {
         var field = f.dataset.field;
-        if (field === 'sort_order') {
-          item[field] = parseInt(f.value) || index + 1;
-        } else if (field === 'id') {
-          item[field] = parseInt(f.value);
-        } else {
-          item[field] = f.value.trim();
-        }
+        if (field === 'sort_order') return; // 以行顺序为准
+        item[field] = field === 'id' ? parseInt(f.value, 10) : f.value.trim();
       });
-      if (item.title && item.image_url) {
-        banners.push(item);
-      }
+      return item;
     });
 
-    try {
-      // 获取现有轮播图 ID 列表
-      var existingIds = bannersList.map(function(b) { return b.id; });
-      var savedIds = [];
+    for (var vi = 0; vi < banners.length; vi++) {
+      if (!banners[vi].title || !banners[vi].image_url) {
+        Toast.warning('第 ' + (vi + 1) + ' 张轮播图标题和图片URL不能为空；如需删除请点该行「删除」');
+        return false;
+      }
+      if (banners[vi].link_url && !Utils.isValidLinkUrl(banners[vi].link_url)) {
+        Toast.warning('第 ' + (vi + 1) + ' 张轮播图跳转链接不合法，请填站内路径或 http(s) 链接');
+        return false;
+      }
+    }
 
+    var existingIds = bannersList.map(function(b) { return b.id; });
+    var savedIds = [];
+    try {
       for (var i = 0; i < banners.length; i++) {
         var b = banners[i];
         if (b.id) {
-          // 更新现有轮播图
-          await API.put('/admin/banners/' + b.id, {
+          var up = await API.put('/admin/banners/' + b.id, {
             title: b.title, subtitle: b.subtitle, image_url: b.image_url,
-            link_url: b.link_url, sort_order: b.sort_order, status: 'active'
+            link_url: b.link_url, sort_order: b.sort_order, status: b.status || 'active'
           });
+          if (!up.success) throw new Error('第 ' + (i + 1) + ' 张「' + b.title + '」保存失败：' + (up.message || ''));
           savedIds.push(b.id);
         } else {
-          // 创建新轮播图
           var res = await API.post('/admin/banners', {
             title: b.title, subtitle: b.subtitle, image_url: b.image_url,
             link_url: b.link_url, sort_order: b.sort_order
           });
-          if (res.success && res.data) savedIds.push(res.data.id);
+          if (!res.success || !res.data || !res.data.id) {
+            throw new Error('第 ' + (i + 1) + ' 张「' + b.title + '」创建失败：' + (res.message || ''));
+          }
+          // 写回 id：重试时走更新，不重复创建
+          b.id = res.data.id;
+          var hidden = document.createElement('input');
+          hidden.type = 'hidden';
+          hidden.className = 'banner-field';
+          hidden.dataset.field = 'id';
+          hidden.value = b.id;
+          b._row.appendChild(hidden);
+          savedIds.push(b.id);
         }
       }
-
-      // 删除不再存在的轮播图
       for (var j = 0; j < existingIds.length; j++) {
         if (savedIds.indexOf(existingIds[j]) === -1) {
-          await API.delete('/admin/banners/' + existingIds[j]);
+          var del = await API.delete('/admin/banners/' + existingIds[j]);
+          if (!del.success) throw new Error('删除已移除的轮播图 #' + existingIds[j] + ' 失败：' + (del.message || ''));
         }
       }
-
-      // 重新加载轮播图列表
-      var bannerRes = await API.get('/admin/banners');
-      if (bannerRes.success) bannersList = bannerRes.data || [];
-
-      return true;
     } catch (e) {
-      Toast.error('轮播图保存失败: ' + e.message);
+      // 刷新本地列表与已保存部分对齐，弹窗保留可直接重试
+      try {
+        var cur = await API.get('/admin/banners');
+        if (cur.success) bannersList = cur.data || [];
+      } catch (e2) {}
+      Toast.error('轮播图保存未完成：' + e.message + '。已保存的部分不会重复创建，可修正后重试。');
       return false;
     }
+    try {
+      var bannerRes = await API.get('/admin/banners');
+      if (bannerRes.success) bannersList = bannerRes.data || [];
+    } catch (e) {
+      Toast.warning('轮播图已保存，但列表刷新失败，请刷新页面确认');
+    }
+    return true;
   }
 
   // ==============================
@@ -501,13 +601,6 @@
     '</div>';
   }
 
-  function addArticleSlot() {
-    var container = document.getElementById('edit-articles-list');
-    var index = container.children.length;
-    var slot = { sort: 'latest' };
-    container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, slot));
-  }
-
   function onSlotModeChange(select) {
     var row = select.closest('.article-row');
     var index = select.dataset.index;
@@ -535,10 +628,10 @@
   function addArticleSlot(type) {
     var container = document.getElementById('edit-articles-list');
     var index = container.children.length;
-    if (type === 'custom') {
-      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { article_id: 0 }));
+    if (type === 'custom' || type === 'manual') {
+      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: 'manual' }));
     } else {
-      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: type }));
+      container.insertAdjacentHTML('beforeend', buildArticleSlotRow(index, { sort: type || 'latest' }));
     }
   }
 
@@ -564,7 +657,7 @@
       '<span style="font-size:12px;color:var(--color-text-secondary);min-width:20px;">#' + (index + 1) + '</span>' +
       '<input type="text" class="form-input gallery-field" data-field="url" placeholder="图片地址（URL/R2路径/静态路径）" value="' + Utils.escapeHtml(img.url || '') + '" style="flex:1;">' +
       '<input type="text" class="form-input gallery-field" data-field="alt" placeholder="图片描述" value="' + Utils.escapeHtml(img.alt || '') + '" style="width:150px;">' +
-      (img.url ? '<img src="' + Utils.escapeHtml(img.url) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
+      (img.url ? '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.png')) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
       '<button class="article-row__remove" onclick="this.parentElement.remove()" title="删除">✕</button>' +
     '</div>';
   }
@@ -609,16 +702,21 @@
   async function confirmEdit(id, type) {
     var title = document.getElementById('edit-title').value.trim();
     var subtitle = document.getElementById('edit-subtitle').value.trim();
-    if (!title) { Toast.warning('请输入模块标题'); return; }
+    if (!title) { Toast.warning('请输入模块标题'); return false; }
 
+    var existingModule = modulesList.find(function(m) { return m.id === id; });
+    // 保留未识别的 config 键，只覆盖本表单管理的键
     var config = {};
+    if (existingModule && existingModule.config) {
+      Object.keys(existingModule.config).forEach(function(k) { config[k] = existingModule.config[k]; });
+    }
 
     switch (type) {
       case 'banner':
         // 轮播图需要先保存轮播图的增删改，再保存模块标题
         var bannerSaved = await saveBannerConfig();
-        if (!bannerSaved) return;
-        config = modulesList.find(function(m) { return m.id === id; }).config || {};
+        if (!bannerSaved) return false;
+        /* config 已保留原模块配置 */
         break;
 
       case 'intro':
@@ -635,9 +733,17 @@
         });
         break;
 
-      case 'articles':
+      case 'articles': {
+        var slotRows = document.querySelectorAll('#edit-articles-list .article-row');
+        var manualMissing = false;
+        slotRows.forEach(function(row) {
+          var ms = row.querySelector('.article-slot-mode');
+          var as = row.querySelector('.article-slot-article');
+          if (ms && ms.value === 'manual' && !(as && as.value)) manualMissing = true;
+        });
+        if (manualMissing) { Toast.warning('手动文章条目必须选择一篇文章'); return false; }
         config.articles = [];
-        document.querySelectorAll('#edit-articles-list .article-row').forEach(function(row) {
+        slotRows.forEach(function(row) {
           var modeSelect = row.querySelector('.article-slot-mode');
           var articleSelect = row.querySelector('.article-slot-article');
           var mode = modeSelect ? modeSelect.value : 'latest';
@@ -651,6 +757,7 @@
         config.mode = 'auto_latest';
         config.count = config.articles.length;
         break;
+      }
 
       case 'gallery':
         config.images = [];
@@ -688,11 +795,14 @@
       });
       if (result.success) {
         Toast.success('模块已更新');
-        closeModal();
         await loadModules();
+      } else {
+        Toast.error(result.message || '保存失败');
+        return false;
       }
     } catch (e) {
-      Toast.error('保存失败');
+      Toast.error('保存失败：' + e.message);
+      return false;
     }
   }
 
@@ -710,6 +820,8 @@
     addGalleryImage: addGalleryImage,
     addTravelCard: addTravelCard,
     addBannerItem: addBannerItem,
+    moveBannerRow: moveBannerRow,
+    moveModule: moveModule,
     confirmEdit: confirmEdit
   };
 

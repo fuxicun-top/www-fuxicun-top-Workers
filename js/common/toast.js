@@ -12,7 +12,8 @@ var Toast = (function() {
     if (!container) {
       container = document.createElement('div');
       container.className = 'toast-container';
-      container.style.cssText = 'position:fixed;top:80px;right:20px;z-index:600;display:flex;flex-direction:column;gap:8px;';
+      container.style.cssText = 'position:fixed;top:80px;right:20px;z-index:600;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 40px);';
+      container.setAttribute('aria-live', 'polite');
       document.body.appendChild(container);
     }
     return container;
@@ -20,7 +21,7 @@ var Toast = (function() {
 
   function show(message, type, duration) {
     type = type || 'info';
-    duration = duration || 3000;
+    duration = duration || (type === 'error' ? 6000 : 3000);
 
     var icons = { success: '✓', error: '✕', warning: '!', info: 'i' };
     var colors = {
@@ -31,7 +32,7 @@ var Toast = (function() {
     };
 
     var toast = document.createElement('div');
-    toast.style.cssText = 'display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.15);font-size:14px;animation:slideUp 0.25s ease;min-width:240px;';
+    toast.style.cssText = 'display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.15);font-size:14px;animation:slideUp 0.25s ease;min-width:min(240px,calc(100vw - 40px));max-width:calc(100vw - 40px);box-sizing:border-box;';
 
     var icon = document.createElement('span');
     icon.style.cssText = 'width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:bold;flex-shrink:0;background:' + colors[type];
@@ -41,9 +42,19 @@ var Toast = (function() {
     text.style.cssText = 'color:#1a1a2e;';
     text.textContent = message;
 
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '关闭提示');
+    closeBtn.style.cssText = 'border:none;background:none;cursor:pointer;font-size:18px;line-height:1;color:#888;padding:4px;margin-left:auto;flex-shrink:0;';
+    closeBtn.onclick = function() { toast.remove(); };
+
     toast.appendChild(icon);
     toast.appendChild(text);
-    getContainer().appendChild(toast);
+    toast.appendChild(closeBtn);
+    var box = getContainer();
+    while (box.children.length >= 5) box.firstChild.remove();
+    box.appendChild(toast);
 
     setTimeout(function() {
       toast.style.opacity = '0';

@@ -137,7 +137,7 @@
         '<div class="intro-card__icon">' + Utils.escapeHtml(card.icon || '📖') + '</div>' +
         '<h3 class="intro-card__title">' + Utils.escapeHtml(card.title || '') + '</h3>' +
         '<p class="intro-card__desc">' + Utils.escapeHtml(card.desc || '') + '</p>' +
-        (card.link ? '<a href="' + Utils.escapeHtml(card.link) + '" class="intro-card__link">了解更多 →</a>' : '') +
+        (card.link && Utils.safeUrl(card.link) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(card.link)) + '" class="intro-card__link">了解更多 →</a>' : '') +
       '</div>';
     }).join('');
 
@@ -297,12 +297,12 @@
 
   function renderFeaturedArticles(container, articles) {
     container.innerHTML = articles.map(function(article, index) {
-      var articleUrl = article.slug ? '/articles/' + article.slug : '/article-detail.html?id=' + article.id;
-      var coverSrc = article.cover_image || '/images/default/article.png';
+      var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
+      var coverSrc = Utils.safeUrl(article.cover_image, '/images/default/article.png');
 
       if (index === 0) {
         return '<div class="featured-card featured-card--large">' +
-          '<img class="featured-card__image" src="' + coverSrc + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+          '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
           '<div class="featured-card__overlay">' +
             (article.category_name ? '<span class="featured-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
             '<h3 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -312,7 +312,7 @@
       }
 
       return '<div class="featured-card">' +
-        '<img class="featured-card__image" src="' + coverSrc + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+        '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
         '<div class="featured-card__body">' +
           '<h4 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h4>' +
           '<p class="featured-card__meta">' + Utils.timeAgo(article.created_at) + '</p>' +
@@ -323,16 +323,16 @@
 
   function renderArticleCards(container, articles) {
     container.innerHTML = articles.map(function(article) {
-      var articleUrl = article.slug ? '/articles/' + article.slug : '/article-detail.html?id=' + article.id;
+      var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       return '<div class="article-card">' +
-        '<img class="article-card__image" src="' + (article.cover_image || '/images/default/article.png') + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
         '<div class="article-card__body">' +
           (article.category_name ? '<span class="article-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="article-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
           '<p class="article-card__excerpt">' + Utils.escapeHtml(Utils.truncate(article.excerpt || article.content, 100)) + '</p>' +
           '<div class="article-card__meta">' +
             '<span class="article-card__author">' +
-              '<img class="article-card__avatar" src="' + (article.author_avatar || '/images/default/avatar.svg') + '" alt="">' +
+              Utils.avatarHtml(article.author_avatar, 'article-card__avatar') +
               '<span>' + Utils.escapeHtml(article.author_name || '佚名') + '</span>' +
             '</span>' +
             '<span>' + Utils.timeAgo(article.created_at) + '</span>' +
@@ -355,7 +355,7 @@
     if (images.length > 0) {
       imagesHtml = images.map(function(img) {
         return '<div class="gallery-item">' +
-          '<img src="' + Utils.escapeHtml(img.url) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy">' +
         '</div>';
       }).join('');
     }

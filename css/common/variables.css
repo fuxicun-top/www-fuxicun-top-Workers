@@ -108,20 +108,102 @@
 
   /* 纪念日模式（默认无效果） */
   --memorial-filter: none;
+  /* 公告头条高度：无头条时为 0 且元素不渲染，不占位 */
+  --memorial-banner-height: 0px;
 }
 
-/* 纪念日黑白模式 - 全站灰度效果，覆盖所有元素和背景 */
+/* 纪念日黑白模式 - 只在根元素加一层灰度覆盖全站。
+   不要对通配符 * 加 filter：body 等非根元素带 filter 会成为 fixed 后代的包含块，
+   顶部导航会被推下露出约 64px 空白条且随滚动滚走；根元素 filter 无此问题。 */
 html.memorial-mode {
   filter: grayscale(100%) !important;
   -webkit-filter: grayscale(100%) !important;
+  transition: filter 0.6s ease, -webkit-filter 0.6s ease;
 }
 
-html.memorial-mode *,
-html.memorial-mode *::before,
-html.memorial-mode *::after {
-  filter: grayscale(100%) !important;
-  -webkit-filter: grayscale(100%) !important;
-  transition: filter 0.6s ease, -webkit-filter 0.6s ease;
+/* 公告头条：当天命中已启用纪念日条目时由 theme-loader 插入导航上方，
+   内容为条目「名称 · 说明」。单行高度；文字过长横向轮播（JS 测宽加
+   --marquee 类，双份文案无缝循环），悬停暂停，减少动态偏好时静态显示。
+   头条与导航整体吸顶（均 fixed）：导航按头条实际高度下移，body 加等高
+   padding-top 推开正文；无头条时元素被移除、class 与变量清除，零占位。 */
+.memorial-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-sticky) + 1);
+  height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  background: #2b2b2b;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.memorial-banner__track {
+  display: inline-flex;
+  max-width: 100%;
+}
+.memorial-banner__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.memorial-banner__text--copy {
+  display: none;
+}
+.memorial-banner--marquee {
+  justify-content: flex-start;
+}
+.memorial-banner--marquee .memorial-banner__track {
+  max-width: none;
+  animation: memorial-marquee var(--memorial-marquee-duration, 12s) linear infinite;
+  will-change: transform;
+}
+.memorial-banner--marquee .memorial-banner__text {
+  overflow: visible;
+  text-overflow: clip;
+  padding-right: 48px;
+}
+.memorial-banner--marquee .memorial-banner__text--copy {
+  display: inline;
+}
+.memorial-banner:hover .memorial-banner__track {
+  animation-play-state: paused;
+}
+@keyframes memorial-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memorial-banner--marquee .memorial-banner__track {
+    animation: none;
+    max-width: 100%;
+  }
+  .memorial-banner--marquee .memorial-banner__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 0;
+  }
+  .memorial-banner--marquee .memorial-banner__text--copy {
+    display: none;
+  }
+}
+html.memorial-banner-on {
+  --memorial-banner-height: 36px;
+}
+html.memorial-banner-on .site-header {
+  top: var(--memorial-banner-height);
+}
+html.memorial-banner-on .mobile-nav {
+  top: calc(var(--header-height) + var(--memorial-banner-height));
+}
+html.memorial-banner-on body {
+  padding-top: var(--memorial-banner-height);
 }
 
 /* 保留按钮等交互元素的 hover 效果可识别 */

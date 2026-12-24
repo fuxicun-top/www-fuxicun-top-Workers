@@ -75,7 +75,10 @@ var Auth = (function() {
       var avatarEls = document.querySelectorAll('[data-avatar]');
       avatarEls.forEach(function(el) {
         if (user.avatar) {
+          el.onload = function() { el.classList.add('is-loaded'); };
+          el.onerror = function() { el.remove(); };
           el.src = user.avatar;
+          if (el.complete && el.naturalWidth > 0) el.classList.add('is-loaded');
         }
       });
     }

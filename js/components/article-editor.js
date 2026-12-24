@@ -66,6 +66,15 @@
       return '\u0000' + (stash.length - 1) + '\u0000';
     }
     var s = escaped
+      .replace(/(!?)\[([^\]]*)\]\(<([^>]+)>\)/g, function(m, bang, text, url) {
+        var safe = sanitizeUrl(url.replace(/\s/g, '%20'));
+        if (!safe) return text;
+        if (bang) return keep('<img src="' + escapeHtml(safe) + '" alt="' + text + '" loading="lazy">');
+        var ext2 = /^https?:\/\//i.test(safe);
+        return keep('<a href="' + escapeHtml(safe) + '"' +
+          (ext2 ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
+          renderEmphasis(text) + '</a>');
+      })
       .replace(/`([^`\n]+)`/g, function(m, code) {
         return keep('<code>' + code + '</code>');
       })
@@ -93,10 +102,49 @@
   }
 
   function splitTableRow(line) {
-    return line.trim().replace(/^\||\|$/g, '').split('|').map(function(c) { return c.trim(); });
+    // 转义竖线 \| 不拆列，还原为字面 |
+    return line.trim().replace(/^\||\|$/g, '')
+      .replace(/\\\|/g, '\u0001')
+      .split('|')
+      .map(function(c) { return c.trim().replace(/\u0001/g, '|'); });
+  }
+
+  // HTML 转 MD 时的 URL：拒绝危险协议，空格/括号编码，避免断链
+  function mdUrl(url) {
+    var safe = sanitizeUrl(String(url || '').trim().replace(/\s/g, '%20'));
+    if (!safe) return null;
+    return safe.replace(/\(/g, '%28').replace(/\)/g, '%29');
   }
   function isTableSep(line) {
     return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.indexOf('-') !== -1;
+  }
+
+  function renderListItems(items, start, inline) {
+    var baseIndent = items[start].indent;
+    var ordered = items[start].ordered;
+    var startNum = items[start].num;
+    var html = ordered
+      ? '<ol' + (startNum !== 1 ? ' start="' + startNum + '"' : '') + '>'
+      : '<ul>';
+    var idx = start;
+    while (idx < items.length && items[idx].indent >= baseIndent) {
+      if (items[idx].indent > baseIndent) break;
+      var text = items[idx].text;
+      var task = text.match(/^\[([ xX])\]\s+(.*)$/);
+      var inner = task
+        ? '<input type="checkbox" disabled' + (/x/i.test(task[1]) ? ' checked' : '') + '> ' + inline(task[2])
+        : inline(text);
+      idx++;
+      var nested = '';
+      while (idx < items.length && items[idx].indent > baseIndent) {
+        var sub = renderListItems(items, idx, inline);
+        nested += sub.html;
+        idx = sub.next;
+      }
+      html += '<li>' + inner + nested + '</li>';
+    }
+    html += ordered ? '</ol>' : '</ul>';
+    return { html: html, next: idx };
   }
 
   function renderMarkdown(md) {
@@ -174,27 +222,37 @@
         continue;
       }
 
-      // 无序列表
-      if (/^\s*[-*+]\s+/.test(line)) {
-        var ul = [];
-        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-          ul.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
-          i++;
+      // 列表（支持缩进嵌套、任务列表、条目间空行）
+      if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+        var items = [];
+        while (i < lines.length) {
+          var lm = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (lm) {
+            items.push({
+              indent: lm[1].replace(/\t/g, '  ').length,
+              ordered: /\d/.test(lm[2]),
+              num: parseInt(lm[2], 10) || 1,
+              text: lm[3]
+            });
+            i++;
+          } else if (!lines[i].trim() && i + 1 < lines.length &&
+                     /^\s*([-*+]|\d+[.)])\s+/.test(lines[i + 1])) {
+            i++; // 条目间空行不拆列表
+          } else break;
         }
-        out.push('<ul>' + ul.map(function(it) { return '<li>' + inline(it) + '</li>'; }).join('') + '</ul>');
+        out.push(renderListItems(items, 0, inline).html);
         continue;
       }
 
-      // 有序列表
-      if (/^\s*\d+[.)]\s+/.test(line)) {
-        var ol = [];
-        var startNum = parseInt(line.match(/^\s*(\d+)/)[1], 10);
-        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-          ol.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
-          i++;
-        }
-        out.push('<ol' + (startNum !== 1 ? ' start="' + startNum + '"' : '') + '>' +
-          ol.map(function(it) { return '<li>' + inline(it) + '</li>'; }).join('') + '</ol>');
+      // Setext 标题（=== / --- 下划线式；--- 已在上方作分割线处理需前置判断）
+      if (i + 1 < lines.length && /^\s*=+\s*$/.test(lines[i + 1])) {
+        out.push('<h1>' + inline(line.trim()) + '</h1>');
+        i += 2;
+        continue;
+      }
+      if (i + 1 < lines.length && /^\s*-{2,}\s*$/.test(lines[i + 1]) && line.trim()) {
+        out.push('<h2>' + inline(line.trim()) + '</h2>');
+        i += 2;
         continue;
       }
 
@@ -205,7 +263,8 @@
              !/^(#{1,6})\s+/.test(lines[i]) &&
              !/^\s*(```|>\s?|[-*+]\s+|\d+[.)]\s+)/.test(lines[i]) &&
              !/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i]) &&
-             !(lines[i].indexOf('|') !== -1 && i + 1 < lines.length && isTableSep(lines[i + 1]))) {
+             !(lines[i].indexOf('|') !== -1 && i + 1 < lines.length && isTableSep(lines[i + 1])) &&
+             !(i + 1 < lines.length && /^\s*(=+|-{2,})\s*$/.test(lines[i + 1]))) {
         p.push(lines[i].trim());
         i++;
       }
@@ -281,12 +340,14 @@
       case 'a': {
         var href = node.getAttribute('href') || '';
         var text = inner().trim() || href;
-        return href ? '[' + text + '](' + href + ')' : text;
+        var safeHref = mdUrl(href);
+        return safeHref ? '[' + text + '](' + safeHref + ')' : text;
       }
       case 'img': {
         var src = node.getAttribute('src') || '';
         var alt = (node.getAttribute('alt') || '').replace(/[\[\]]/g, '');
-        return src ? '\n\n![' + alt + '](' + src + ')\n\n' : '';
+        var safeSrc = mdUrl(src);
+        return safeSrc ? '\n\n![' + alt + '](' + safeSrc + ')\n\n' : '';
       }
       case 'video': {
         var vsrc = node.getAttribute('src') || '';
@@ -294,7 +355,8 @@
           var source = node.querySelector('source');
           if (source) vsrc = source.getAttribute('src') || '';
         }
-        return vsrc ? '\n\n[视频](' + vsrc + ')\n\n' : '';
+        var safeVsrc = mdUrl(vsrc);
+        return safeVsrc ? '\n\n[视频](' + safeVsrc + ')\n\n' : '';
       }
       case 'blockquote': {
         var q = tidyMarkdown(inner());
@@ -358,6 +420,76 @@
   }
 
   // 无 DOMParser 时的正则兜底（改进自 admin 原 htmlToMarkdown）
+  // 正则兜底的嵌套列表转换（按 ul/ol/li 标签栈生成缩进）
+  function listHtmlToMarkdown(fragment) {
+    var lines = [];
+    var stack = [];
+    var tokenRe = /<(\/?)(ul|ol|li)\b[^>]*>|([^<]+)/gi;
+    var m;
+    var current = null;
+    function flush() {
+      if (current) {
+        lines.push(current.prefix + current.text.replace(/\s+/g, ' ').trim());
+        current = null;
+      }
+    }
+    while ((m = tokenRe.exec(fragment)) !== null) {
+      if (m[3] !== undefined) {
+        if (current) current.text += m[3];
+        continue;
+      }
+      var closing = m[1] === '/';
+      var tag = m[2].toLowerCase();
+      if (!closing && (tag === 'ul' || tag === 'ol')) {
+        flush();
+        stack.push({ ordered: tag === 'ol', count: 0 });
+      } else if (closing && (tag === 'ul' || tag === 'ol')) {
+        flush();
+        stack.pop();
+      } else if (!closing && tag === 'li') {
+        flush();
+        var ctx = stack[stack.length - 1] || { ordered: false, count: 0 };
+        ctx.count++;
+        var indent = new Array(Math.max(0, stack.length - 1) + 1).join('  ');
+        current = {
+          prefix: indent + (ctx.ordered ? ctx.count + '. ' : '- '),
+          text: ''
+        };
+      } else if (closing && tag === 'li') {
+        flush();
+      }
+    }
+    flush();
+    return lines.join('\n');
+  }
+
+  function convertListsRegex(md) {
+    var out = '';
+    var rest = md;
+    var openRe = /<(ul|ol)\b[^>]*>/i;
+    var m;
+    while ((m = openRe.exec(rest)) !== null) {
+      out += rest.slice(0, m.index);
+      var depth = 0;
+      var scanRe = /<(\/?)(ul|ol)\b[^>]*>/gi;
+      scanRe.lastIndex = m.index;
+      var sm;
+      var end = rest.length;
+      while ((sm = scanRe.exec(rest)) !== null) {
+        if (sm[1] === '/') {
+          depth--;
+          if (depth === 0) { end = scanRe.lastIndex; break; }
+        } else depth++;
+      }
+      var fragment = rest.slice(m.index, end)
+        .replace(/<\/(p|div)>/gi, ' ')
+        .replace(/<(p|div|span)[^>]*>/gi, '');
+      out += '\n\n' + listHtmlToMarkdown(fragment) + '\n\n';
+      rest = rest.slice(end);
+    }
+    return out + rest;
+  }
+
   function htmlToMarkdownRegex(html) {
     var md = html
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
@@ -367,9 +499,14 @@
       })
       .replace(/<img[^>]+src="([^"]*)"[^>]*>/gi, function(m, src) {
         var alt = (m.match(/alt="([^"]*)"/i) || [])[1] || '';
-        return '\n\n![' + alt + '](' + src + ')\n\n';
+        var safe = mdUrl(src);
+        return safe ? '\n\n![' + alt.replace(/[\[\]]/g, '') + '](' + safe + ')\n\n' : '';
       })
-      .replace(/<a[^>]+href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)')
+      .replace(/<a[^>]+href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, function(m, href, text) {
+        var safe = mdUrl(href);
+        var clean = text.replace(/<[^>]+>/g, '');
+        return safe ? '[' + clean + '](' + safe + ')' : clean;
+      })
       .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
       .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*')
       .replace(/<(del|s)[^>]*>([\s\S]*?)<\/\1>/gi, '~~$2~~')
@@ -378,16 +515,30 @@
         var t = c.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '$1\n').replace(/<[^>]+>/g, '').trim();
         return '\n\n' + t.split('\n').map(function(l) { return '> ' + l; }).join('\n') + '\n\n';
       })
-      .replace(/<hr[^>]*\/?>/gi, '\n\n---\n\n')
-      .replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, function(m, items) {
-        return '\n\n' + items.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n') + '\n';
-      })
-      .replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, function(m, items) {
-        var n = 0;
-        return '\n\n' + items.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, function(mm, t) {
-          return (++n) + '. ' + t + '\n';
-        }) + '\n';
-      })
+      .replace(/<hr[^>]*\/?>/gi, '\n\n---\n\n');
+    md = md.replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, function(m, inner) {
+      var rows = [];
+      inner.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, function(rm, rowHtml) {
+        var cells = [];
+        rowHtml.replace(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi, function(cm, cell) {
+          cells.push(cell.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim());
+          return '';
+        });
+        if (cells.length) rows.push(cells);
+        return '';
+      });
+      if (!rows.length) return '';
+      var width = Math.max.apply(null, rows.map(function(r) { return r.length; }));
+      function line(r) {
+        var c = r.slice();
+        while (c.length < width) c.push('');
+        return '| ' + c.join(' | ') + ' |';
+      }
+      var out = [line(rows[0]), '| ' + new Array(width + 1).join('--- | ').trim()];
+      for (var k = 1; k < rows.length; k++) out.push(line(rows[k]));
+      return '\n\n' + out.join('\n') + '\n\n';
+    });
+    md = convertListsRegex(md)
       .replace(/<\/(p|div|section|article|figure)>/gi, '\n\n')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, '')
@@ -485,7 +636,7 @@
         '<span class="ae-status__spacer"></span>' +
         '<span class="ae-status__save"></span>' +
       '</div>' +
-      '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>';
+      '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>';
 
     this.el = container;
     this.textarea = container.querySelector('.ae-input');
@@ -501,7 +652,6 @@
     this._bind();
     this.setMode(this._defaultMode(), false);
     this.setValue(options.value || '', { silent: true });
-    this._recordHistory(true);
   }
 
   Editor.prototype._defaultMode = function() {
@@ -522,7 +672,17 @@
       var btn = e.target.closest('[data-ae]');
       if (!btn) return;
       if (btn.getAttribute('data-ae') === 'restore') self._applyDraft();
-      else { self._pendingDraft = null; self.restoreBar.classList.remove('ae-restore--show'); }
+      else {
+        // 忽略 = 删除本地草稿，并抑制 beforeunload 把当前内容再落盘为草稿
+        self._pendingDraft = null;
+        self.restoreBar.classList.remove('ae-restore--show');
+        self._suppressAutosave = true;
+        clearTimeout(self._autosaveTimer);
+        if (self.storageKey) {
+          try { localStorage.removeItem(self.storageKey); } catch (e) {}
+        }
+        self.saveEl.textContent = '';
+      }
     });
 
     this.textarea.addEventListener('input', function() {
@@ -580,6 +740,10 @@
       }
       if (files.length) {
         e.preventDefault();
+        // 图文混合粘贴保留文本
+        var text = e.clipboardData && e.clipboardData.getData
+          ? e.clipboardData.getData('text/plain') : '';
+        if (text) self._insertText(text);
         self._uploadFiles(files);
       }
     });
@@ -642,8 +806,13 @@
   Editor.prototype.setValue = function(value, opts) {
     opts = opts || {};
     this.textarea.value = value || '';
+    // 加载原文/恢复草稿重置历史栈，撤销不会退回加载前空白
+    clearTimeout(this._historyTimer);
+    this._history = [this._snapshot()];
+    this._historyIndex = 0;
     this._renderPreview();
     this._updateCount();
+    this._updateUndoButtons();
     if (!opts.silent && this.options.onChange) this.options.onChange(this.textarea.value);
   };
 
@@ -769,11 +938,13 @@
     var lines = block.split('\n');
     var allPrefixed = lines.every(function(l) { return !l.trim() || stripPattern.test(l); });
     var isOrdered = prefix === '1. ';
-    var newBlock = lines.map(function(l, idx) {
+    var orderNum = 0;
+    var newBlock = lines.map(function(l) {
       if (!l.trim() && lines.length > 1) return l;
       var stripped = l.replace(stripPattern, '');
       if (allPrefixed) return stripped;
-      return (isOrdered ? (idx + 1) + '. ' : prefix) + stripped;
+      orderNum++;
+      return (isOrdered ? orderNum + '. ' : prefix) + stripped;
     }).join('\n');
     ta.value = ta.value.slice(0, lineStart) + newBlock + ta.value.slice(lineEnd);
     ta.focus();
@@ -785,14 +956,18 @@
     var ta = this.textarea;
     var selected = ta.value.slice(ta.selectionStart, ta.selectionEnd);
     if (/^https?:\/\//i.test(selected.trim())) {
+      var linkStart = ta.selectionStart;
       this._wrap('[链接文字](', ')', selected.trim());
-      ta.setSelectionRange(ta.selectionStart, ta.selectionStart + 4);
+      ta.setSelectionRange(linkStart + 1, linkStart + 5);
     } else {
       this._wrap('[', '](https://)', selected || '链接文字');
     }
   };
 
   Editor.prototype._runTool = function(id) {
+    if (this.mode === 'preview' && id !== 'undo' && id !== 'redo') {
+      this.setMode('edit', true);
+    }
     switch (id) {
       case 'bold': this._wrap('**', '**', '加粗文字'); break;
       case 'italic': this._wrap('*', '*', '斜体文字'); break;
@@ -848,14 +1023,31 @@
     this.uploadEl.textContent = '正在上传图片：' + (file.name || '') + '…';
     this.uploadEl.classList.add('ae-status__upload--show');
 
+    function purgePlaceholder(replacement) {
+      self._history.forEach(function(snap) {
+        if (snap.value.indexOf(placeholder) !== -1) {
+          snap.value = snap.value.split(placeholder).join(replacement);
+        }
+      });
+    }
     return Promise.resolve()
       .then(function() { return self.uploadImage(file); })
       .then(function(url) {
-        self.textarea.value = self.textarea.value.replace(placeholder, '![' + alt + '](' + url + ')');
-        if (root.Toast && root.Toast.success) root.Toast.success('图片上传成功');
+        var md = '![' + alt + '](' + url + ')';
+        if (self.textarea.value.indexOf(placeholder) !== -1) {
+          self.textarea.value = self.textarea.value.replace(placeholder, md);
+          if (root.Toast && root.Toast.success) root.Toast.success('图片上传成功');
+        } else {
+          // 占位符已被改动/删除：追加到文末，不静默丢失
+          var cur = self.textarea.value;
+          self.textarea.value = cur + (cur && !/\n$/.test(cur) ? '\n\n' : '') + md + '\n';
+          if (root.Toast && root.Toast.success) root.Toast.success('图片上传成功，已追加到文末');
+        }
+        purgePlaceholder(md);
       })
       .catch(function(err) {
         self.textarea.value = self.textarea.value.replace(placeholder, '');
+        purgePlaceholder('');
         notifyError('图片上传失败：' + (err && err.message ? err.message : err));
       })
       .then(function() {
@@ -933,7 +1125,6 @@
     if (!draft) return;
     this.setValue(draft.content);
     if (draft.extra && this.options.restoreDraft) this.options.restoreDraft(draft.extra);
-    this._recordHistory(true);
     this.saveEl.textContent = '已恢复本地草稿';
     this.focus();
   };
@@ -960,7 +1151,9 @@
     },
     renderMarkdown: renderMarkdown,
     htmlToMarkdown: htmlToMarkdown,
-    escapeHtml: escapeHtml
+    escapeHtml: escapeHtml,
+    _splitTableRow: splitTableRow,
+    _mdUrl: mdUrl
   };
 
   if (typeof module !== 'undefined' && module.exports) {

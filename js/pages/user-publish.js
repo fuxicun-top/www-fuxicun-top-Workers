@@ -10,6 +10,7 @@
 
   var editor = null;
   var submitting = false;
+  var saved = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -17,7 +18,7 @@
     if (!UserPanel.init()) return;
 
     editor = ArticleEditor.create('#article-editor', {
-      storageKey: 'fuxicun:article-draft:user-publish',
+      storageKey: 'fuxicun:article-draft:user-publish:' + ((Auth.getUser() || {}).id || 'anon'),
       collectDraft: function() {
         return {
           title: $('article-title').value,
@@ -114,7 +115,7 @@
   }
 
   async function publishArticle(status) {
-    if (submitting) return;
+    if (submitting || saved) return;
     var title = $('article-title').value.trim();
     var content = editor.getValue().trim();
     var excerpt = $('article-excerpt').value.trim();
@@ -143,6 +144,7 @@
       };
       var result = await API.post('/articles', data);
       if (result.success) {
+        saved = true; // 跳转前保持禁用，防重复提交（含 Ctrl+S）
         editor.clearDraft();
         Toast.success(status === 'draft' ? '草稿已保存' : '文章已提交审核');
         setTimeout(function() { window.location.href = '/user/articles.html'; }, 1200);
@@ -153,9 +155,11 @@
       Toast.error(e.message);
     } finally {
       submitting = false;
-      btnDraft.disabled = false;
-      btnSubmit.disabled = false;
-      activeBtn.textContent = originalText;
+      if (!saved) {
+        btnDraft.disabled = false;
+        btnSubmit.disabled = false;
+        activeBtn.textContent = originalText;
+      }
     }
   }
 

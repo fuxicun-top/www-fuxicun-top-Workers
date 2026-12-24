@@ -490,11 +490,13 @@ async function likeArticle(request, env, id) {
       if (existing) {
         await dbRun(env.FUXICUN_DB, 'DELETE FROM likes WHERE user_id = ? AND article_id = ?', [auth.user.id, id]);
         await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = MAX(0, likes - 1) WHERE id = ?', [id]);
-        return successResponse({ liked: false }, '已取消点赞');
+        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
+        return successResponse({ liked: false, likes: row ? row.likes : 0 }, '已取消点赞');
       } else {
         await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (user_id, article_id) VALUES (?, ?)', [auth.user.id, id]);
         await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
-        return successResponse({ liked: true }, '点赞成功');
+        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
+        return successResponse({ liked: true, likes: row ? row.likes : 0 }, '点赞成功');
       }
     } else {
       // 游客：按 IP 去重
@@ -510,7 +512,8 @@ async function likeArticle(request, env, id) {
       } else {
         await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (guest_ip, article_id) VALUES (?, ?)', [clientIp, id]);
         await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
-        return successResponse({ liked: true }, '点赞成功');
+        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
+        return successResponse({ liked: true, likes: row ? row.likes : 0 }, '点赞成功');
       }
     }
   } catch (e) {

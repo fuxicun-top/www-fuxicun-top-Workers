@@ -72,7 +72,13 @@ var Upload = (function() {
 
   async function doUpload(file, options) {
     try {
-      var result = await API.upload(file, options.type);
+      var result = await API.upload(file, options.type, function(percent) {
+        if (options.onProgress) options.onProgress(percent, file);
+        var preview = document.getElementById((options.inputId || 'file-upload') + '-preview');
+        if (preview) {
+          preview.innerHTML = '<div class="upload-progress" role="status">上传中 ' + percent + '%</div>';
+        }
+      });
       if (result.success && options.onSuccess) {
         options.onSuccess(result.data);
       }
@@ -86,7 +92,7 @@ var Upload = (function() {
     var preview = document.getElementById(containerId + '-preview');
     if (preview) {
       preview.innerHTML = '<div class="preview-item">' +
-        '<img src="' + url + '" alt="预览">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(url)) + '" alt="预览">' +
         '<button class="preview-remove" onclick="this.parentNode.remove()">&times;</button>' +
       '</div>';
     }

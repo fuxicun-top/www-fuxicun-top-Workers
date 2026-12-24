@@ -9,57 +9,14 @@
 
   /** @type {number} 当前页码 */
   var currentPage = 1;
+  var loadSeq = 0;
 
   /** @type {string} 当前操作类型筛选 */
   var currentAction = '';
 
-  /**
-   * 操作类型配置
-   */
-  var ACTION_MAP = {
-    'article_create': { text: '创建文章', class: 'create', icon: '📝' },
-    'article_update': { text: '更新文章', class: 'update', icon: '✏️' },
-    'article_delete': { text: '删除文章', class: 'delete', icon: '🗑️' },
-    'article_status_change': { text: '文章状态变更', class: 'status', icon: '🔄' },
-    'comment_status_change': { text: '评论审核', class: 'status', icon: '💬' },
-    'comment_delete': { text: '删除评论', class: 'delete', icon: '🗑️' },
-    'media_delete': { text: '删除媒体', class: 'delete', icon: '🗑️' },
-    'media_upload': { text: '上传媒体', class: 'create', icon: '📤' },
-    'user_delete': { text: '删除用户', class: 'delete', icon: '🗑️' },
-    'user_create': { text: '创建用户', class: 'create', icon: '👤' },
-    'user_update': { text: '更新用户', class: 'update', icon: '✏️' },
-    'config_update': { text: '更新设置', class: 'update', icon: '⚙️' },
-    'banner_create': { text: '创建轮播图', class: 'create', icon: '🖼️' },
-    'banner_update': { text: '更新轮播图', class: 'update', icon: '✏️' },
-    'banner_delete': { text: '删除轮播图', class: 'delete', icon: '🗑️' },
-    'category_create': { text: '创建分类', class: 'create', icon: '📁' },
-    'category_update': { text: '更新分类', class: 'update', icon: '✏️' },
-    'category_delete': { text: '删除分类', class: 'delete', icon: '🗑️' },
-    'nav_create': { text: '创建导航', class: 'create', icon: '🧭' },
-    'nav_update': { text: '更新导航', class: 'update', icon: '✏️' },
-    'nav_delete': { text: '删除导航', class: 'delete', icon: '🗑️' },
-    'page_create': { text: '创建页面', class: 'create', icon: '📄' },
-    'page_update': { text: '更新页面', class: 'update', icon: '✏️' },
-    'page_delete': { text: '删除页面', class: 'delete', icon: '🗑️' },
-    'database_reset': { text: '重置数据库', class: 'delete', icon: '⚠️' },
-    'database_clear': { text: '清空数据库', class: 'delete', icon: '⚠️' }
-  };
-
-  /**
-   * 目标类型中文映射
-   */
-  var TARGET_MAP = {
-    'article': '文章',
-    'comment': '评论',
-    'media': '媒体',
-    'user': '用户',
-    'config': '设置',
-    'banner': '轮播图',
-    'category': '分类',
-    'nav': '导航',
-    'page': '页面',
-    'database': '数据库'
-  };
+  // 操作类型/目标类型中文映射与仪表盘共用 Utils 中的一份，避免两处不一致
+  var ACTION_MAP = Utils.LOG_ACTION_MAP;
+  var TARGET_MAP = Utils.LOG_TARGET_MAP;
 
   /**
    * 页面初始化入口
@@ -75,6 +32,33 @@
    * 绑定筛选事件
    */
   function bindEvents() {
+    var userInput = document.getElementById('filter-username');
+    if (userInput) {
+      userInput.addEventListener('input', Utils.debounce(function() {
+        currentPage = 1;
+        loadLogs();
+      }, 300));
+    }
+    ['filter-date-from', 'filter-date-to'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('change', function() { currentPage = 1; loadLogs(); });
+    });
+    var clearBtn = document.getElementById('filter-clear');
+    if (clearBtn) {
+      clearBtn.onclick = function() {
+        if (userInput) userInput.value = '';
+        ['filter-date-from', 'filter-date-to'].forEach(function(id) {
+          var el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        currentAction = '';
+        document.querySelectorAll('.log-chip').forEach(function(c) {
+          c.classList.toggle('active', !c.dataset.action);
+        });
+        currentPage = 1;
+        loadLogs();
+      };
+    }
     // 筛选标签点击
     document.getElementById('filter-chips').addEventListener('click', function(e) {
       var chip = e.target.closest('.log-chip');
@@ -95,14 +79,22 @@
   /**
    * 加载统计数据
    */
+  function renderStats(stats) {
+    if (!stats) return;
+    document.getElementById('stat-total').textContent = stats.total || 0;
+    document.getElementById('stat-today').textContent = stats.today || 0;
+    document.getElementById('stat-users').textContent = stats.activeUsers || 0;
+    document.getElementById('stat-system').textContent = stats.system || 0;
+  }
+
   async function loadStats() {
     try {
       var result = await API.get('/admin/logs', { pageSize: 1 });
-      if (result.success) {
-        document.getElementById('stat-total').textContent = result.data.total || 0;
-      }
+      if (result.success) renderStats(result.data.stats);
     } catch (e) {
-      // 忽略统计加载失败
+      ['stat-total', 'stat-today', 'stat-users', 'stat-system'].forEach(function(id) {
+        document.getElementById(id).textContent = '加载失败';
+      });
     }
   }
 
@@ -110,23 +102,40 @@
    * 加载操作日志列表
    */
   async function loadLogs() {
+    var seq = ++loadSeq;
     var list = document.getElementById('log-list');
-    list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">⏳</div><div class="log-empty__text">加载中...</div></div>';
+    list.setAttribute('aria-busy', 'true');
+    list.innerHTML = Utils.skeletonList(6);
 
     try {
       var params = { page: currentPage, pageSize: 20 };
       if (currentAction) params.action = currentAction;
+      var usernameEl = document.getElementById('filter-username');
+      if (usernameEl && usernameEl.value.trim()) params.username = usernameEl.value.trim();
+      var fromEl = document.getElementById('filter-date-from');
+      if (fromEl && fromEl.value) params.date_from = fromEl.value;
+      var toEl = document.getElementById('filter-date-to');
+      if (toEl && toEl.value) params.date_to = toEl.value;
 
       var result = await API.get('/admin/logs', params);
+      if (seq !== loadSeq) return;
       if (result.success) {
+        if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  loadLogs();
+                  return;
+                }
+        renderStats(result.data.stats);
         renderLogs(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         document.getElementById('timeline-count').textContent = '共 ' + result.data.total + ' 条';
       } else {
-        list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败</div></div>';
+        list.removeAttribute('aria-busy');
+        list.innerHTML = Utils.emptyStateHtml('⚠️', '操作日志加载失败', result.message || '请稍后重试');
       }
     } catch (e) {
-      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败: ' + e.message + '</div></div>';
+      list.removeAttribute('aria-busy');
+      list.innerHTML = Utils.emptyStateHtml('⚠️', '操作日志加载失败', e.message || '请稍后重试');
     }
   }
 
@@ -135,9 +144,16 @@
    */
   function renderLogs(logs) {
     var list = document.getElementById('log-list');
+    list.removeAttribute('aria-busy');
 
     if (!logs || logs.length === 0) {
-      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">📋</div><div class="log-empty__text">暂无操作日志</div></div>';
+      var hasFilter = !!currentAction ||
+        (document.getElementById('filter-username') || {}).value ||
+        (document.getElementById('filter-date-from') || {}).value ||
+        (document.getElementById('filter-date-to') || {}).value;
+      list.innerHTML = Utils.emptyStateHtml('📋',
+        hasFilter ? '没有符合筛选条件的操作日志' : '暂无操作日志',
+        hasFilter ? '请调整上方筛选条件后重试' : '后台操作记录会显示在这里');
       return;
     }
 
@@ -158,10 +174,10 @@
         '<div class="log-item__content">' +
           '<div class="log-item__header">' +
             '<span class="log-item__action log-item__action--' + actionInfo.class + '">' +
-              actionInfo.icon + ' ' + actionInfo.text +
+              actionInfo.icon + ' ' + Utils.escapeHtml(actionInfo.text) +
             '</span>' +
             '<span class="log-item__user">' + Utils.escapeHtml(log.username || '系统') + '</span>' +
-            (targetType ? '<span class="log-item__target">操作了' + targetType + '</span>' : '') +
+            (targetType ? '<span class="log-item__target">操作了' + Utils.escapeHtml(targetType) + '</span>' : '') +
           '</div>' +
           (log.detail ? '<div class="log-item__detail log-item__detail--' + actionInfo.class + '">' + Utils.escapeHtml(log.detail) + '</div>' : '') +
           '<div class="log-item__meta">' +
@@ -179,9 +195,9 @@
    * 渲染分页
    */
   function renderPagination(total, page, pageSize) {
-    var totalPages = Math.ceil(total / pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '第 ' + page + ' / ' + totalPages + ' 页';
-    Pagination.render('pagination', page, totalPages, 'LogsPage.goToPage');
+    Pagination.render('pagination', page, totalPages, 'LogsPage.goToPage', { total: total, pageSize: pageSize });
   }
 
   /**
