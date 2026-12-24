@@ -507,11 +507,31 @@ async function migrateDatabaseInternal(db, env) {
       ['/images/banners/banner2.svg', '/cdn/images/banners/banner2.webp'],
       ['/images/banners/banner3.svg', '/cdn/images/banners/banner3.webp'],
     ];
-    for (const [old, rep] of updates) {
-      await db.prepare("UPDATE banners SET image_url = ? WHERE image_url = ?").bind(rep, old).run();
-      await db.prepare("UPDATE articles SET cover_image = REPLACE(cover_image, ?, ?) WHERE cover_image LIKE '%' || ? || '%'").bind(old, rep, old).run();
-      await db.prepare("UPDATE pages SET cover_image = REPLACE(cover_image, ?, ?) WHERE cover_image LIKE '%' || ? || '%'").bind(old, rep, old).run();
-      await db.prepare("UPDATE home_modules SET config = REPLACE(config, ?, ?) WHERE config LIKE '%' || ? || '%'").bind(old, rep, old).run();
+    // 修复上一版迁移写入的无 /cdn 前缀 WebP 路径（文件实际在 R2 的 /cdn 下，
+    // /images/*.webp 会 404 导致轮播/福溪印象/封面破图，www 与 yl 共用库同受影响）
+    const webpFixups = [...new Set(updates.map(([, rep]) => rep))]
+      .map((rep) => [rep.replace('/cdn/images/', '/images/'), rep]);
+    // 注意：old 是 rep 的子串（/images/x ⊂ /cdn/images/x），裸 REPLACE 会把
+    // 已正确的 /cdn 路径改成 /cdn/cdn。必须带上下文：等值、引号或括号前缀。
+    const exactCols = [
+      ['banners', 'image_url'], ['articles', 'cover_image'], ['pages', 'cover_image'], ['media', 'url'],
+    ];
+    const textCols = [
+      ['articles', 'content'], ['pages', 'content'], ['home_modules', 'config'],
+      ['page_sections', 'content'], ['site_config', 'value'],
+    ];
+    for (const [old, rep] of [...updates, ...webpFixups]) {
+      for (const [table, col] of exactCols) {
+        await db.prepare(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`).bind(rep, old).run();
+      }
+      for (const [table, col] of textCols) {
+        for (const prefix of ['"', "'", '(', '=']) {
+          await db.prepare(`UPDATE ${table} SET ${col} = REPLACE(${col}, ?, ?) WHERE ${col} LIKE '%' || ? || '%'`)
+            .bind(prefix + old, prefix + rep, prefix + old).run();
+        }
+      }
+      // home_modules 等 JSON 里也可能整值等于旧路径（无引号上下文时由等值列覆盖不到）
+      await db.prepare("UPDATE home_modules SET config = ? WHERE config = ?").bind(rep, old).run();
     }
   } catch (e) { /* 忽略 */ }
 
@@ -633,7 +653,7 @@ async function migrateDatabaseInternal(db, env) {
 // 原实现每个 API 请求都跑全量迁移检查（约30条顺序D1查询含写操作），
 // 是接口 1-4 秒的主因。改为：同 isolate 只跑一次；冷启动先查 KV 版本标记，
 // 已迁移则跳过。以后新增迁移时把 SCHEMA_VERSION 改新值即可自动重跑。
-const SCHEMA_VERSION = '20261225-2';
+const SCHEMA_VERSION = '20261225-3';
 let migratePromise = null;
 export function migrateDatabase(db, env) {
   if (!migratePromise) {
