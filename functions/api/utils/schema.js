@@ -402,7 +402,7 @@ export async function insertArticlesSeed(db, adminId) {
  * 数据库增量迁移（每次 API 请求时调用，幂等执行）
  * 为已有数据库添加新字段，不影响已安装的数据库
  */
-export async function migrateDatabase(db, env) {
+async function migrateDatabaseInternal(db, env) {
   // 添加 display_name 字段（2026-05-26）
   try {
     await db.prepare("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''").run();
@@ -609,4 +609,28 @@ export async function migrateDatabase(db, env) {
       }
     }
   } catch (e) { /* 忽略 */ }
+}
+
+// ===== 迁移版本门（性能）=====
+// 原实现每个 API 请求都跑全量迁移检查（约30条顺序D1查询含写操作），
+// 是接口 1-4 秒的主因。改为：同 isolate 只跑一次；冷启动先查 KV 版本标记，
+// 已迁移则跳过。以后新增迁移时把 SCHEMA_VERSION 改新值即可自动重跑。
+const SCHEMA_VERSION = '20261225-1';
+let migratePromise = null;
+export function migrateDatabase(db, env) {
+  if (!migratePromise) {
+    migratePromise = (async () => {
+      try {
+        if (env && env.FUXICUN_KV) {
+          const done = await env.FUXICUN_KV.get('schema:version');
+          if (done === SCHEMA_VERSION) return;
+        }
+      } catch (e) { /* KV 异常则照常迁移 */ }
+      await migrateDatabaseInternal(db, env);
+      try {
+        if (env && env.FUXICUN_KV) await env.FUXICUN_KV.put('schema:version', SCHEMA_VERSION);
+      } catch (e) { /* 标记失败下次冷启动重跑，不影响功能 */ }
+    })().catch((e) => { migratePromise = null; throw e; });
+  }
+  return migratePromise;
 }

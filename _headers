@@ -1,0 +1,9 @@
+# 静态资源强缓存：CSS/JS 均带 ?v= 版本号，图片走 /cdn 已有 immutable
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+/images/*
+  Cache-Control: public, max-age=2592000
+/videos/*
+  Cache-Control: public, max-age=2592000

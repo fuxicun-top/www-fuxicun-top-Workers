@@ -48,8 +48,40 @@ export async function onRequest(context) {
     return new Response(null, { status: 204 });
   }
 
+  // 公开 GET 接口边缘缓存（60秒）：命中直接返回，不查数据库。
+  // 后台/用户/认证接口不缓存；带登录头不缓存。数据变更最多延迟60秒可见。
+  const isPublicGet = method === 'GET' && !request.headers.get('Authorization') && (
+    ['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections'].includes(path) ||
+    path.startsWith('/pages/') ||
+    path === '/articles' || /^\/articles\/\d+$/.test(path)
+  );
+  let edgeCache = null;
+  if (isPublicGet && typeof caches !== 'undefined' && caches.default) {
+    try {
+      edgeCache = caches.default;
+      const hit = await edgeCache.match(request);
+      if (hit) {
+        const h = new Headers(hit.headers);
+        h.set('X-Edge-Cache', 'HIT');
+        return new Response(hit.body, { status: hit.status, headers: h });
+      }
+    } catch (e) { edgeCache = null; }
+  }
+  const finish = (response) => {
+    if (!edgeCache || !response || response.status !== 200) return response;
+    const h = new Headers(response.headers);
+    h.set('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=120');
+    h.set('X-Edge-Cache', 'MISS');
+    const out = new Response(response.body, { status: response.status, headers: h });
+    try {
+      const put = edgeCache.put(request, out.clone());
+      if (context.waitUntil) context.waitUntil(put); else put.catch(() => {});
+    } catch (e) { /* 缓存失败不影响响应 */ }
+    return out;
+  };
+
   try {
-    // 数据库增量迁移（幂等，每次请求执行）
+    // 数据库增量迁移（版本门：已迁移则跳过，见 schema.js）
     if (env.FUXICUN_DB) {
       await migrateDatabase(env.FUXICUN_DB, env);
     }
@@ -71,7 +103,7 @@ export async function onRequest(context) {
 
     // 公开接口（无需认证）：分类、轮播图、网站配置、导航菜单、首页模块、自定义页面
     if (['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections'].includes(path) || path.startsWith('/pages/')) {
-      return await handlePublic(request, env, path, method);
+      return finish(await handlePublic(request, env, path, method));
     }
 
     // 后台管理路由（需认证，权限按路径区分）
@@ -86,7 +118,7 @@ export async function onRequest(context) {
 
     // 文章路由（列表/详情/创建/更新/删除/点赞）
     if (path.startsWith('/articles')) {
-      return await handleArticles(request, env, path, method);
+      return finish(await handleArticles(request, env, path, method));
     }
 
     // 评论路由（独立删除接口）

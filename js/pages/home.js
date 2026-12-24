@@ -217,15 +217,16 @@
         var list = [];
         if (categories.length > 0) {
           // 按分类过滤：分别获取各分类文章后合并去重
-          for (var c = 0; c < categories.length; c++) {
-            var res = await API.get('/articles', { page: 1, pageSize: count + 5, sort: sortParam, category: categories[c] });
-            var catList = (res.success && res.data.list) ? res.data.list : [];
-            for (var n = 0; n < catList.length; n++) {
-              if (!list.some(function(a) { return a.id === catList[n].id; })) {
-                list.push(catList[n]);
-              }
-            }
-          }
+          var catResults = await Promise.all(categories.map(function(cat) {
+            return API.get('/articles', { page: 1, pageSize: count + 5, sort: sortParam, category: cat })
+              .catch(function() { return null; });
+          }));
+          catResults.forEach(function(res) {
+            var catList = (res && res.success && res.data.list) ? res.data.list : [];
+            catList.forEach(function(a) {
+              if (!list.some(function(x) { return x.id === a.id; })) list.push(a);
+            });
+          });
           // 按排序字段重新排序
           if (sortType === 'likes') {
             list.sort(function(a, b) { return b.likes - a.likes; });
