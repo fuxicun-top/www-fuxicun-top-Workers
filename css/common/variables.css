@@ -108,7 +108,7 @@
 
   /* 纪念日模式（默认无效果） */
   --memorial-filter: none;
-  /* 特殊节日公告栏高度：非黑白日为 0 且元素不渲染，不占位 */
+  /* 公告头条高度：无头条时为 0 且元素不渲染，不占位 */
   --memorial-banner-height: 0px;
 }
 
@@ -121,31 +121,80 @@ html.memorial-mode {
   transition: filter 0.6s ease, -webkit-filter 0.6s ease;
 }
 
-/* 特殊节日公告栏：黑白生效当天由 theme-loader 插入导航上方。
-   公告栏与导航整体吸顶（均 fixed）：导航按公告实际高度下移，
-   body 加等高 padding-top 推开正文，三者互不遮挡；
-   非黑白日元素被移除、class 与变量清除，顶部零占位。 */
+/* 公告头条：当天命中已启用纪念日条目时由 theme-loader 插入导航上方，
+   内容为条目「名称 · 说明」。单行高度；文字过长横向轮播（JS 测宽加
+   --marquee 类，双份文案无缝循环），悬停暂停，减少动态偏好时静态显示。
+   头条与导航整体吸顶（均 fixed）：导航按头条实际高度下移，body 加等高
+   padding-top 推开正文；无头条时元素被移除、class 与变量清除，零占位。 */
 .memorial-banner {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: calc(var(--z-sticky) + 1);
-  min-height: 38px;
+  height: 36px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 16px;
+  padding: 0 16px;
   background: #2b2b2b;
   color: #ffffff;
   font-size: 13px;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.memorial-banner__track {
+  display: inline-flex;
+  max-width: 100%;
+}
+.memorial-banner__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.memorial-banner__text--copy {
+  display: none;
+}
+.memorial-banner--marquee {
+  justify-content: flex-start;
+}
+.memorial-banner--marquee .memorial-banner__track {
+  max-width: none;
+  animation: memorial-marquee var(--memorial-marquee-duration, 12s) linear infinite;
+  will-change: transform;
+}
+.memorial-banner--marquee .memorial-banner__text {
+  overflow: visible;
+  text-overflow: clip;
+  padding-right: 48px;
+}
+.memorial-banner--marquee .memorial-banner__text--copy {
+  display: inline;
+}
+.memorial-banner:hover .memorial-banner__track {
+  animation-play-state: paused;
+}
+@keyframes memorial-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memorial-banner--marquee .memorial-banner__track {
+    animation: none;
+    max-width: 100%;
+  }
+  .memorial-banner--marquee .memorial-banner__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 0;
+  }
+  .memorial-banner--marquee .memorial-banner__text--copy {
+    display: none;
+  }
 }
 html.memorial-banner-on {
-  --memorial-banner-height: 38px;
+  --memorial-banner-height: 36px;
 }
 html.memorial-banner-on .site-header {
   top: var(--memorial-banner-height);

@@ -136,8 +136,6 @@
     config.theme_memorial_mode = memorialMode && memorialMode.checked ? 'true' : 'false';
     var bannerEnabled = document.getElementById('theme_memorial_banner_enabled');
     config.theme_memorial_banner_enabled = bannerEnabled && !bannerEnabled.checked ? 'false' : 'true';
-    var bannerText = document.getElementById('theme_memorial_banner_text');
-    config.theme_memorial_banner_text = bannerText ? bannerText.value : '';
     window.ThemeLoader.applyTheme(config);
   }
 
@@ -299,14 +297,10 @@
         }
         renderMemorialStatus();
 
-        // 填充公告栏开关（默认显示）与文案
+        // 填充公告头条开关（默认显示）
         var bannerEnabled = document.getElementById('theme_memorial_banner_enabled');
         if (bannerEnabled) {
           bannerEnabled.checked = data.theme_memorial_banner_enabled !== 'false';
-        }
-        var bannerText = document.getElementById('theme_memorial_banner_text');
-        if (bannerText) {
-          bannerText.value = data.theme_memorial_banner_text || '';
         }
 
         // 填充评论审核开关
@@ -350,11 +344,9 @@
     var memorialMode = document.getElementById('theme_memorial_mode');
     data.theme_memorial_mode = memorialMode.checked ? 'true' : 'false';
 
-    // 收集公告栏开关与文案
+    // 收集公告头条开关
     var bannerEnabled = document.getElementById('theme_memorial_banner_enabled');
     data.theme_memorial_banner_enabled = bannerEnabled && !bannerEnabled.checked ? 'false' : 'true';
-    var bannerText = document.getElementById('theme_memorial_banner_text');
-    data.theme_memorial_banner_text = bannerText ? bannerText.value.trim() : '';
 
     // 收集评论审核开关
     var commentReview = document.getElementById('comment_review');
@@ -381,7 +373,6 @@
         themeConfig.theme_memorial_dates = data.theme_memorial_dates;
         themeConfig.theme_memorial_mode = data.theme_memorial_mode;
         themeConfig.theme_memorial_banner_enabled = data.theme_memorial_banner_enabled;
-        themeConfig.theme_memorial_banner_text = data.theme_memorial_banner_text;
 
         try {
           localStorage.setItem('theme_config', JSON.stringify(themeConfig));

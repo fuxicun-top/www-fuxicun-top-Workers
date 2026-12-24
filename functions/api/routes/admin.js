@@ -778,7 +778,7 @@ async function updateConfig(request, env, user) {
     'icp_number', 'copyright_text', 'footer_text',
     'theme_primary_color', 'theme_primary_light', 'theme_primary_bg',
     'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode',
-    'theme_memorial_banner_enabled', 'theme_memorial_banner_text',
+    'theme_memorial_banner_enabled',
     'home_featured', 'home_news',
     'rate_limit_exempt_ips',
     'comment_policy', 'comment_review', 'like_policy', 'sensitive_words',
@@ -831,12 +831,9 @@ async function updateConfig(request, env, user) {
       strValue = JSON.stringify(cleaned);
     }
 
-    // 公告栏设置清洗：开关归一化为 true/false，文案去换行并限长（前台 textContent 渲染）
+    // 公告头条开关清洗：归一化为 true/false（内容取纪念日条目名称+说明，无单独文案）
     if (key === 'theme_memorial_banner_enabled') {
       strValue = strValue === 'false' ? 'false' : 'true';
-    }
-    if (key === 'theme_memorial_banner_text') {
-      strValue = strValue.replace(/[\r\n\t]+/g, ' ').trim().substring(0, 200);
     }
 
     // 对比新旧值，只记录真正变化的
@@ -873,7 +870,7 @@ async function updateConfig(request, env, user) {
     'icp_number': 'ICP备案号', 'copyright_text': '版权信息', 'footer_text': '页脚文本',
     'theme_primary_color': '主题色', 'theme_primary_light': '主题浅色', 'theme_primary_bg': '主题背景色',
     'theme_secondary_color': '次要色', 'theme_memorial_dates': '纪念日', 'theme_memorial_mode': '纪念模式',
-    'theme_memorial_banner_enabled': '黑白公告栏开关', 'theme_memorial_banner_text': '黑白公告文案',
+    'theme_memorial_banner_enabled': '黑白公告头条开关',
     'home_featured': '首页推荐', 'home_news': '首页新闻',
     'rate_limit_exempt_ips': '限流豁免IP',
     'comment_policy': '评论策略', 'comment_review': '评论审核', 'like_policy': '点赞策略', 'sensitive_words': '敏感词',

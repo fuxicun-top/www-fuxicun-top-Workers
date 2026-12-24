@@ -249,7 +249,6 @@ export const SEED_DATA_SQL = [
     ('theme_memorial_seeded', '1'),
     ('theme_memorial_mode', 'false'),
     ('theme_memorial_banner_enabled', 'true'),
-    ('theme_memorial_banner_text', ''),
     ('comment_policy', 'open'),
     ('comment_review', 'false'),
     ('like_policy', 'open'),
