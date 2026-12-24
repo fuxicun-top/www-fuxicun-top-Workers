@@ -1848,3 +1848,5 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
   body .media-item:hover { transform: none; }
   .list-item-removing { transition: none !important; }
 }
+
+.import-file-name,#import-file-name{overflow-wrap:anywhere}

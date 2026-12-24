@@ -317,7 +317,7 @@
 
       if (index === 0) {
         return '<div class="featured-card featured-card--large">' +
-          '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
+          '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
           '<div class="featured-card__overlay">' +
             (article.category_name ? '<span class="featured-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
             '<h3 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -327,7 +327,7 @@
       }
 
       return '<div class="featured-card">' +
-        '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
+        '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
         '<div class="featured-card__body">' +
           '<h4 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h4>' +
           '<p class="featured-card__meta">' + Utils.timeAgo(article.created_at) + '</p>' +
@@ -340,7 +340,7 @@
     container.innerHTML = articles.map(function(article) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       return '<div class="article-card">' +
-        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
+        '<a href="' + articleUrl + '"><img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
         '<div class="article-card__body">' +
           (article.category_name ? '<span class="article-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="article-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -369,9 +369,9 @@
     var imagesHtml = '';
     if (images.length > 0) {
       imagesHtml = images.map(function(img) {
-        return '<div class="gallery-item">' +
+        return '<a class="gallery-item" href="/gallery">' +
           '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy" decoding="async">' +
-        '</div>';
+        '</a>';
       }).join('');
     }
 

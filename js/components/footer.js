@@ -87,7 +87,7 @@
         '<div class="footer-links">' +
           (config.contact_email ? '<a href="mailto:' + Utils.escapeHtml(encodeURIComponent(config.contact_email)) + '">' + Utils.escapeHtml(config.contact_email) + '</a>' : '') +
           (config.contact_phone ? '<a href="tel:' + Utils.escapeHtml(String(config.contact_phone).replace(/[^0-9+\-]/g, '')) + '">' + Utils.escapeHtml(config.contact_phone) + '</a>' : '') +
-          (config.contact_address ? '<a href="#">' + Utils.escapeHtml(config.contact_address) + '</a>' : '') +
+          (config.contact_address ? '<span class="footer-address">' + Utils.escapeHtml(config.contact_address) + '</span>' : '') +
         '</div>' +
       '</div>' +
     '</div>' +

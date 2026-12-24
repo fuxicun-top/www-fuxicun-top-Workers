@@ -89,3 +89,6 @@
     padding: var(--spacing-lg);
   }
 }
+
+.form-options{flex-wrap:wrap;gap:8px}
+@media (max-width:400px){.auth-page{padding:12px}.auth-card{padding:20px 16px}}
