@@ -51,7 +51,7 @@ export async function onRequest(context) {
   // 公开 GET 接口边缘缓存（60秒）：命中直接返回，不查数据库。
   // 后台/用户/认证接口不缓存；带登录头不缓存。数据变更最多延迟60秒可见。
   const isPublicGet = method === 'GET' && !request.headers.get('Authorization') && (
-    ['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections'].includes(path) ||
+    ['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections', '/bootstrap'].includes(path) ||
     path.startsWith('/pages/') ||
     path === '/articles' || /^\/articles\/\d+$/.test(path)
   );
@@ -102,7 +102,7 @@ export async function onRequest(context) {
     }
 
     // 公开接口（无需认证）：分类、轮播图、网站配置、导航菜单、首页模块、自定义页面
-    if (['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections'].includes(path) || path.startsWith('/pages/')) {
+    if (['/categories', '/banners', '/config', '/nav', '/media', '/home-modules', '/page-articles', '/page-sections', '/bootstrap'].includes(path) || path.startsWith('/pages/')) {
       return finish(await handlePublic(request, env, path, method));
     }
 

@@ -26,12 +26,15 @@ export function withCacheHeader(response, status) {
  * @param {Object} env - Cloudflare 环境对象
  * @returns {boolean} 是否启用缓存
  */
+let cacheFlagMemo = null; // isolate 内缓存开关60秒，避免每请求读KV
 export async function isCacheEnabled(env) {
   if (!env.FUXICUN_KV) return false;
+  if (cacheFlagMemo && Date.now() - cacheFlagMemo.at < 60000) return cacheFlagMemo.value;
   try {
     const val = await env.FUXICUN_KV.get('setting:cache_enabled');
-    if (val === null) return false; // 默认关闭
-    return val === 'true';
+    const value = val === 'true';
+    cacheFlagMemo = { value, at: Date.now() };
+    return value;
   } catch (e) {
     return false; // KV 异常时默认关闭
   }

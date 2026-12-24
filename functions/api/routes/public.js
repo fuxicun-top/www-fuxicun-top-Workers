@@ -13,6 +13,10 @@ export async function handlePublic(request, env, path, method) {
     return errorResponse('方法不允许', 405);
   }
 
+  if (path === '/bootstrap') {
+    return await getBootstrap(env);
+  }
+
   if (path === '/categories') {
     return await getCategories(env);
   }
@@ -53,6 +57,38 @@ export async function handlePublic(request, env, path, method) {
   }
 
   return errorResponse('接口不存在', 404);
+}
+
+
+// 首页/全站首屏合并接口：配置+导航+轮播+首页模块一次返回，D1 batch 一次往返，
+// 替代前端分别请求 /config /nav /banners /home-modules（且 /config 原被请求3次）
+async function getBootstrap(env) {
+  const db = env.FUXICUN_DB;
+  const stmts = [
+    db.prepare("SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news')"),
+    db.prepare("SELECT id, name, url, is_external FROM nav_items WHERE status = 'active' ORDER BY sort_order"),
+    db.prepare("SELECT id, title, subtitle, image_url, link_url FROM banners WHERE status = 'active' ORDER BY sort_order"),
+    db.prepare("SELECT id, type, title, subtitle, sort_order, config FROM home_modules WHERE status = 'active' ORDER BY sort_order")
+  ];
+  let results;
+  if (typeof db.batch === 'function') {
+    results = await db.batch(stmts);
+  } else {
+    results = await Promise.all(stmts.map(s => s.all()));
+  }
+  const config = {};
+  (results[0].results || []).forEach(c => { config[c.key] = c.value; });
+  const modules = (results[3].results || []).map(m => {
+    if (m.config) { try { m.config = JSON.parse(m.config); } catch (e) { m.config = {}; } }
+    else m.config = {};
+    return m;
+  });
+  return successResponse({
+    config,
+    nav: results[1].results || [],
+    banners: results[2].results || [],
+    homeModules: modules
+  });
 }
 
 async function getCategories(env) {
@@ -211,17 +247,12 @@ async function getPublicMedia(request, env) {
     } catch (e) { /* 降级到数据库 */ }
   }
 
-  const countResult = await dbQueryFirst(
-    env.FUXICUN_DB,
-    'SELECT COUNT(*) as count FROM media WHERE type LIKE ?',
-    [type + '%']
-  );
-
-  const result = await dbQuery(
-    env.FUXICUN_DB,
-    'SELECT id, filename, original_name, url, type, created_at FROM media WHERE type LIKE ? ORDER BY created_at DESC LIMIT ? OFFSET ?',
-    [type + '%', pageSize, offset]
-  );
+  const [countResult, result] = await Promise.all([
+    dbQueryFirst(env.FUXICUN_DB, 'SELECT COUNT(*) as count FROM media WHERE type LIKE ?', [type + '%']),
+    dbQuery(env.FUXICUN_DB,
+      'SELECT id, filename, original_name, url, type, created_at FROM media WHERE type LIKE ? ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      [type + '%', pageSize, offset])
+  ]);
 
   const data = {
     list: result.results || [],

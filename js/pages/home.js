@@ -19,9 +19,9 @@
   // ==============================
   async function loadSiteConfig() {
     try {
-      var result = await API.get('/config');
-      if (result.success && result.data) {
-        siteConfig = result.data;
+      var result = await API.bootstrap();
+      if (result.success && result.data && result.data.config) {
+        siteConfig = result.data.config;
         if (siteConfig.site_name) {
           document.title = siteConfig.site_name + ' - 千年古村 · 理学圣地';
         }
@@ -37,7 +37,8 @@
   async function loadHomeModules() {
     var result;
     try {
-      result = await API.get('/home-modules');
+      var boot = await API.bootstrap();
+      result = (boot.success && boot.data) ? { success: true, data: boot.data.homeModules } : boot;
     } catch (e) {
       // API 请求失败（未安装/无数据库/网络异常），使用静态 fallback
       console.error('加载首页模块失败，使用静态 fallback:', e);
@@ -164,7 +165,20 @@
 
     var containerId = 'articles-module-' + module.id;
     var categories = config.categories || [];
-    loadArticlesForModule(containerId, mode, count, slots, categories);
+    // 非首屏模块滚动接近时再请求文章，避免首屏多接口挤占
+    setTimeout(function() {
+      var el = document.getElementById(containerId);
+      if (!el || !('IntersectionObserver' in window)) {
+        loadArticlesForModule(containerId, mode, count, slots, categories); return;
+      }
+      var io = new IntersectionObserver(function(entries) {
+        if (entries.some(function(e) { return e.isIntersecting; })) {
+          io.disconnect();
+          loadArticlesForModule(containerId, mode, count, slots, categories);
+        }
+      }, { rootMargin: '600px' });
+      io.observe(el);
+    }, 0);
 
     // 精选模式用灰色背景 + featured-grid，其他用 card-grid
     var sectionClass = mode === 'auto_likes' ? 'home-section home-section--gray' : 'home-section';

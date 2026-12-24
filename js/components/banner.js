@@ -28,9 +28,9 @@ var Banner = (function() {
     // 先渲染默认轮播图
     render(defaultBanners);
     // 异步加载动态数据
-    API.get('/banners').then(function(result) {
-      if (result.success && result.data && result.data.length > 0) {
-        render(result.data);
+    API.bootstrap().then(function(result) {
+      if (result.success && result.data && result.data.banners && result.data.banners.length > 0) {
+        render(result.data.banners);
       }
     }).catch(function() {
       // 加载失败，保持默认轮播图

@@ -132,8 +132,40 @@ var API = (function() {
     }
   }
 
+  // GET 去重+短时内存缓存：同页多组件请求同一接口只发一次（如 /config 原被请求3次）
+  var getCache = {}; // url -> {at, promise}
+  var PUBLIC_GET = /^\/(config|nav|banners|categories|home-modules|bootstrap|articles|page-articles|page-sections|pages|media)(\/|\?|$)/;
+  function getDedup(path, params) {
+    var key = path + '?' + (params ? JSON.stringify(params) : '');
+    var now = Date.now();
+    var hit = getCache[key];
+    if (hit && now - hit.at < 30000) return hit.promise;
+    var promise = request('GET', path, params);
+    if (PUBLIC_GET.test(path)) {
+      getCache[key] = { at: now, promise: promise };
+      promise.catch(function() { delete getCache[key]; });
+    }
+    return promise;
+  }
+
+  // 首屏合并数据：优先复用 theme-loader 在 head 已发起的请求
+  var bootstrapPromise = null;
+  function bootstrap() {
+    if (bootstrapPromise) return bootstrapPromise;
+    if (window.__bootstrapPromise) {
+      bootstrapPromise = window.__bootstrapPromise.then(function(data) {
+        return { success: true, data: data };
+      });
+    } else {
+      bootstrapPromise = getDedup('/bootstrap');
+    }
+    bootstrapPromise.catch(function() { bootstrapPromise = null; });
+    return bootstrapPromise;
+  }
+
   return {
-    get: function(path, params) { return request('GET', path, params); },
+    get: getDedup,
+    bootstrap: bootstrap,
     post: function(path, data) { return request('POST', path, data); },
     put: function(path, data) { return request('PUT', path, data); },
     del: function(path) { return request('DELETE', path); },
