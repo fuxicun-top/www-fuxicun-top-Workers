@@ -65,7 +65,7 @@
 
       return '<div class="video-card" data-url="' + Utils.escapeHtml(url) + '" data-title="' + Utils.escapeHtml(name) + '" onclick="VideosPage.playVideo(this.dataset.url, this.dataset.title)">' +
         '<div class="video-card__thumbnail">' +
-          '<img src="/images/default-video-cover.png" alt="' + Utils.escapeHtml(name) + '" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 320 180%22><rect fill=%22%23222%22 width=%22320%22 height=%22180%22/><text x=%22160%22 y=%2296%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2248%22>&#9654;</text></svg>\'">' +
+          '<img src="/images/default-video-cover.webp" alt="' + Utils.escapeHtml(name) + '" onerror="this.src=\'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 320 180%22><rect fill=%22%23222%22 width=%22320%22 height=%22180%22/><text x=%22160%22 y=%2296%22 text-anchor=%22middle%22 fill=%22%23666%22 font-size=%2248%22>&#9654;</text></svg>\'">' +
           '<div class="video-card__play"><div class="video-card__play-icon">&#9654;</div></div>' +
         '</div>' +
         '<div class="video-card__body">' +

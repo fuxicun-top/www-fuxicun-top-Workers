@@ -313,7 +313,7 @@
   function renderFeaturedArticles(container, articles) {
     container.innerHTML = articles.map(function(article, index) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
-      var coverSrc = Utils.safeUrl(article.cover_image, '/images/default/article.png');
+      var coverSrc = Utils.safeUrl(article.cover_image, '/images/default/article.webp');
 
       if (index === 0) {
         return '<div class="featured-card featured-card--large">' +
@@ -340,7 +340,7 @@
     container.innerHTML = articles.map(function(article) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       return '<div class="article-card">' +
-        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
         '<div class="article-card__body">' +
           (article.category_name ? '<span class="article-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="article-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -370,7 +370,7 @@
     if (images.length > 0) {
       imagesHtml = images.map(function(img) {
         return '<div class="gallery-item">' +
-          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy">' +
         '</div>';
       }).join('');
     }

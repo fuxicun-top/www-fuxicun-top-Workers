@@ -64,7 +64,7 @@
         '<td class="drag-handle" title="拖拽排序" style="cursor:grab;white-space:nowrap;">⠿ ' + b.sort_order +
           ' <button type="button" onclick="moveBanner(' + b.id + ',-1)" ' + (index === 0 ? 'disabled' : '') + ' title="上移">↑ 上移</button>' +
           ' <button type="button" onclick="moveBanner(' + b.id + ',1)" ' + (index === banners.length - 1 ? 'disabled' : '') + ' title="下移">↓ 下移</button></td>' +
-        '<td><img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/default/article.png')) + '" style="width:120px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.src=\'/images/default/article.png\'"></td>' +
+        '<td><img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/default/article.webp')) + '" style="width:120px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.src=\'/images/default/article.webp\'"></td>' +
         '<td>' + Utils.escapeHtml(b.title) + '</td>' +
         '<td>' + Utils.escapeHtml(Utils.truncate(b.subtitle || '-', 20)) + '</td>' +
         '<td>' + (b.link_url && Utils.safeUrl(b.link_url) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(b.link_url)) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">查看</a>' : '-') + '</td>' +
