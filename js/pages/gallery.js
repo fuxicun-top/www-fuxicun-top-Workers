@@ -17,12 +17,12 @@
 
   // 默认图片画廊（API 不可用时显示，与首页一致）
   var defaultGalleryImages = [
-    { url: '/images/scenery/ancient-architecture.webp', name: '古建筑群' },
-    { url: '/images/culture/ai-lian-tang.webp', name: '爱莲堂' },
-    { url: '/images/culture/lecture.webp', name: '讲学堂' },
-    { url: '/images/ethnic/dance.webp', name: '民俗活动' },
-    { url: '/images/ethnic/yao-people.webp', name: '瑶族风情' },
-    { url: '/images/about/village-overview.webp', name: '福溪全景' }
+    { url: '/cdn/images/scenery/ancient-architecture.webp', name: '古建筑群' },
+    { url: '/cdn/images/culture/ai-lian-tang.webp', name: '爱莲堂' },
+    { url: '/cdn/images/culture/lecture.webp', name: '讲学堂' },
+    { url: '/cdn/images/ethnic/dance.webp', name: '民俗活动' },
+    { url: '/cdn/images/ethnic/yao-people.webp', name: '瑶族风情' },
+    { url: '/cdn/images/about/village-overview.webp', name: '福溪全景' }
   ];
 
   async function loadGallery() {
@@ -65,7 +65,7 @@
     }
 
     container.innerHTML = items.map(function(item, index) {
-      var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/images/default/gallery.webp');
+      var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/cdn/images/default/gallery.webp');
       var name = item.original_name || item.filename || '';
 
       return '<div class="gallery-masonry__item" onclick="GalleryPage.openLightbox(' + index + ')">' +
@@ -113,7 +113,7 @@
   function updateLightbox() {
     var item = images[currentIndex];
     if (!item) return;
-    var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/images/default/gallery.webp');
+    var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/cdn/images/default/gallery.webp');
     document.getElementById('lightbox-image').src = url;
     document.getElementById('lightbox-image').alt = item.original_name || '';
     document.getElementById('lightbox-info').textContent = (currentIndex + 1) + ' / ' + images.length;

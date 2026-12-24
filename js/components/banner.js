@@ -19,9 +19,9 @@ var Banner = (function() {
 
   // 默认轮播图（API 加载失败或未安装时的降级方案）
   var defaultBanners = [
-    { title: '千年古村 · 山水人和', subtitle: '宋代理学鼻祖周敦颐后裔聚居地', image_url: '/images/banners/banner1.webp' },
-    { title: '120 根木柱 · 24 座古戏台', subtitle: '明清古建筑群与岭南瑶族建筑融合的典范', image_url: '/images/banners/banner2.webp' },
-    { title: '潇贺古道 · 三省通衢', subtitle: '湘桂粤三省交界处的中国传统村落', image_url: '/images/banners/banner3.webp' }
+    { title: '千年古村 · 山水人和', subtitle: '宋代理学鼻祖周敦颐后裔聚居地', image_url: '/cdn/images/banners/banner1.webp' },
+    { title: '120 根木柱 · 24 座古戏台', subtitle: '明清古建筑群与岭南瑶族建筑融合的典范', image_url: '/cdn/images/banners/banner2.webp' },
+    { title: '潇贺古道 · 三省通衢', subtitle: '湘桂粤三省交界处的中国传统村落', image_url: '/cdn/images/banners/banner3.webp' }
   ];
 
   function loadBanners() {
@@ -43,7 +43,7 @@ var Banner = (function() {
     var html = '<div class="banner__slides" id="banner-slides">';
     banners.forEach(function(b) {
       html += '<div class="banner__slide">' +
-        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/banners/banner1.webp')) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/cdn/images/banners/banner1.webp')) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
         '<div class="banner__overlay">' +
           '<h2 class="banner__title">' + Utils.escapeHtml(b.title) + '</h2>' +
           (b.subtitle ? '<p class="banner__subtitle">' + Utils.escapeHtml(b.subtitle) + '</p>' : '') +

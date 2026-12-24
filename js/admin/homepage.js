@@ -657,7 +657,7 @@
       '<span style="font-size:12px;color:var(--color-text-secondary);min-width:20px;">#' + (index + 1) + '</span>' +
       '<input type="text" class="form-input gallery-field" data-field="url" placeholder="图片地址（URL/R2路径/静态路径）" value="' + Utils.escapeHtml(img.url || '') + '" style="flex:1;">' +
       '<input type="text" class="form-input gallery-field" data-field="alt" placeholder="图片描述" value="' + Utils.escapeHtml(img.alt || '') + '" style="width:150px;">' +
-      (img.url ? '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.webp')) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
+      (img.url ? '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/cdn/images/default/article.webp')) + '" style="width:48px;height:48px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" onerror="this.style.display=\'none\'">' : '') +
       '<button class="article-row__remove" onclick="this.parentElement.remove()" title="删除">✕</button>' +
     '</div>';
   }

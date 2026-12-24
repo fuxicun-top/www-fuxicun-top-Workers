@@ -66,7 +66,7 @@
 
     container.innerHTML = stories.map(function(story) {
       var date = Utils.formatDate(story.published_at || story.created_at);
-      var cover = Utils.safeUrl(story.cover_image, '/images/default/article.webp');
+      var cover = Utils.safeUrl(story.cover_image, '/cdn/images/default/article.webp');
       var url = story.slug ? '/articles/' + encodeURIComponent(story.slug) : '/article-detail.html?id=' + encodeURIComponent(story.id);
 
       return '<div class="card article-card">' +
