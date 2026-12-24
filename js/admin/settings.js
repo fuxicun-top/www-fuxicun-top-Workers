@@ -39,12 +39,20 @@
   }
 
   // 中国大陆默认纪念日清单（与后端 schema.js 种子保持一致）
-  // 克制原则：仅国家公祭日默认启用，其余可选默认关
+  // 克制原则：仅国家公祭日默认启用，其余可选默认关，避免过度变灰；
+  // 中元/寒衣为农历节日，公历日期预置 2026-2030（type:'lunar' + dates）
   var DEFAULT_MEMORIALS = [
-    { name: '南京大屠杀死难者国家公祭日', type: 'annual', month: 12, day: 13, enabled: true, builtin: true, note: '2014年全国人大常委会立法设立，全国网站变灰惯例' },
-    { name: '清明节', type: 'qingming', enabled: false, builtin: true, note: '节气当日（4月4日或5日逐年浮动），非法定哀悼日' },
-    { name: '烈士纪念日', type: 'annual', month: 9, day: 30, enabled: false, builtin: true, note: '2014年立法设立、《英雄烈士保护法》明确' },
-    { name: '九一八事变纪念日', type: 'annual', month: 9, day: 18, enabled: false, builtin: true, note: '多地鸣警报纪念，非立法国家纪念日' }
+    {"name": "二七纪念日", "type": "annual", "month": 2, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1923年京汉铁路工人大罢工死难者；纪念可选"},
+    {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），传统祭祖扫墓，非法定哀悼日；民俗可选"},
+    {"name": "汶川地震纪念日（全国防灾减灾日）", "type": "annual", "month": 5, "day": 12, "enabled": false, "builtin": true, "note": "2009年起国务院批准5月12日为全国防灾减灾日，悼念2008年汶川地震遇难者；较适合黑白，可选"},
+    {"name": "五卅纪念日", "type": "annual", "month": 5, "day": 30, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1925年五卅惨案死难者；纪念可选"},
+    {"name": "七七抗战纪念日", "type": "annual", "month": 7, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1937年卢沟桥事变、全民族抗战爆发；纪念可选"},
+    {"name": "唐山大地震纪念日", "type": "annual", "month": 7, "day": 28, "enabled": false, "builtin": true, "note": "纪念1976年唐山大地震24万余遇难者，非国家设立纪念日；较适合黑白，可选"},
+    {"name": "中元节", "type": "lunar", "lunar": "七月十五", "dates": {"2026": "2026-08-27", "2027": "2027-08-16", "2028": "2028-09-03", "2029": "2029-08-24", "2030": "2030-08-13"}, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），公历日期预置2026-2030；民俗可选"},
+    {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日；较适合黑白，可选"},
+    {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确，国家举行纪念烈士活动；较适合黑白，可选"},
+    {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "dates": {"2026": "2026-11-09", "2027": "2027-10-29", "2028": "2028-11-16", "2029": "2029-11-06", "2030": "2030-10-27"}, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，公历日期预置2026-2030；民俗可选"},
+    {"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例；唯一默认启用"}
   ];
 
   function normalizeMemorials(list) {
@@ -64,6 +72,7 @@
         ? window.ThemeLoader.qingmingDay(year) : 5;
       return '清明节气当日（' + year + '年4月' + day + '日）';
     }
+    if (item.type === 'lunar') return '农历' + (item.lunar || '') + '（公历预置2026-2030）';
     if (item.type === 'date') return item.date + '（一次性）';
     return '每年' + item.month + '月' + item.day + '日';
   }

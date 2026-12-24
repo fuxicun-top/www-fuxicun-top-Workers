@@ -245,8 +245,9 @@ export const SEED_DATA_SQL = [
     ('theme_primary_light', '#40916c'),
     ('theme_primary_bg', '#f0f7f4'),
     ('theme_secondary_color', '#d4a373'),
-    ('theme_memorial_dates', '[{"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），非法定哀悼日"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日"}]'),
+    ('theme_memorial_dates', '[{"name": "二七纪念日", "type": "annual", "month": 2, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1923年京汉铁路工人大罢工死难者；纪念可选"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），传统祭祖扫墓，非法定哀悼日；民俗可选"}, {"name": "汶川地震纪念日（全国防灾减灾日）", "type": "annual", "month": 5, "day": 12, "enabled": false, "builtin": true, "note": "2009年起国务院批准5月12日为全国防灾减灾日，悼念2008年汶川地震遇难者；较适合黑白，可选"}, {"name": "五卅纪念日", "type": "annual", "month": 5, "day": 30, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1925年五卅惨案死难者；纪念可选"}, {"name": "七七抗战纪念日", "type": "annual", "month": 7, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1937年卢沟桥事变、全民族抗战爆发；纪念可选"}, {"name": "唐山大地震纪念日", "type": "annual", "month": 7, "day": 28, "enabled": false, "builtin": true, "note": "纪念1976年唐山大地震24万余遇难者，非国家设立纪念日；较适合黑白，可选"}, {"name": "中元节", "type": "lunar", "lunar": "七月十五", "dates": {"2026": "2026-08-27", "2027": "2027-08-16", "2028": "2028-09-03", "2029": "2029-08-24", "2030": "2030-08-13"}, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），公历日期预置2026-2030；民俗可选"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日；较适合黑白，可选"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确，国家举行纪念烈士活动；较适合黑白，可选"}, {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "dates": {"2026": "2026-11-09", "2027": "2027-10-29", "2028": "2028-11-16", "2029": "2029-11-06", "2030": "2030-10-27"}, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，公历日期预置2026-2030；民俗可选"}, {"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例；唯一默认启用"}]'),
     ('theme_memorial_seeded', '1'),
+    ('theme_memorial_seeded_v2', '1'),
     ('theme_memorial_mode', 'false'),
     ('theme_memorial_banner_enabled', 'true'),
     ('comment_policy', 'open'),
@@ -506,9 +507,32 @@ export async function migrateDatabase(db, env) {
       try { curList = JSON.parse((cur && cur.value) || '[]'); } catch (e) { curList = []; }
       if (!Array.isArray(curList) || curList.length === 0) {
         await db.prepare("INSERT INTO site_config (key, value, updated_at) VALUES ('theme_memorial_dates', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
-          .bind('[{"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），非法定哀悼日"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日"}]').run();
+          .bind('[{"name": "二七纪念日", "type": "annual", "month": 2, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1923年京汉铁路工人大罢工死难者；纪念可选"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），传统祭祖扫墓，非法定哀悼日；民俗可选"}, {"name": "汶川地震纪念日（全国防灾减灾日）", "type": "annual", "month": 5, "day": 12, "enabled": false, "builtin": true, "note": "2009年起国务院批准5月12日为全国防灾减灾日，悼念2008年汶川地震遇难者；较适合黑白，可选"}, {"name": "五卅纪念日", "type": "annual", "month": 5, "day": 30, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1925年五卅惨案死难者；纪念可选"}, {"name": "七七抗战纪念日", "type": "annual", "month": 7, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1937年卢沟桥事变、全民族抗战爆发；纪念可选"}, {"name": "唐山大地震纪念日", "type": "annual", "month": 7, "day": 28, "enabled": false, "builtin": true, "note": "纪念1976年唐山大地震24万余遇难者，非国家设立纪念日；较适合黑白，可选"}, {"name": "中元节", "type": "lunar", "lunar": "七月十五", "dates": {"2026": "2026-08-27", "2027": "2027-08-16", "2028": "2028-09-03", "2029": "2029-08-24", "2030": "2030-08-13"}, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），公历日期预置2026-2030；民俗可选"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日；较适合黑白，可选"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确，国家举行纪念烈士活动；较适合黑白，可选"}, {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "dates": {"2026": "2026-11-09", "2027": "2027-10-29", "2028": "2028-11-16", "2029": "2029-11-06", "2030": "2030-10-27"}, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，公历日期预置2026-2030；民俗可选"}, {"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例；唯一默认启用"}]').run();
       }
       await db.prepare("INSERT OR IGNORE INTO site_config (key, value, updated_at) VALUES ('theme_memorial_seeded', '1', datetime('now'))").run();
+    }
+  } catch (e) { /* 忽略 */ }
+
+  // 纪念日清单扩充（幂等，只补本次新增条目）：不覆盖用户已改启用状态、
+  // 已删旧条目与自定义条目；补过一次后打 v2 标记，用户再删新增条目也不会塞回。
+  try {
+    const seededV2 = await db.prepare("SELECT value FROM site_config WHERE key = 'theme_memorial_seeded_v2'").first();
+    if (!seededV2) {
+      const cur = await db.prepare("SELECT value FROM site_config WHERE key = 'theme_memorial_dates'").first();
+      let curList = [];
+      try { curList = JSON.parse((cur && cur.value) || '[]'); } catch (e) { curList = []; }
+      if (!Array.isArray(curList)) curList = [];
+      const additions = JSON.parse('[{"name": "二七纪念日", "type": "annual", "month": 2, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1923年京汉铁路工人大罢工死难者；纪念可选"}, {"name": "汶川地震纪念日（全国防灾减灾日）", "type": "annual", "month": 5, "day": 12, "enabled": false, "builtin": true, "note": "2009年起国务院批准5月12日为全国防灾减灾日，悼念2008年汶川地震遇难者；较适合黑白，可选"}, {"name": "五卅纪念日", "type": "annual", "month": 5, "day": 30, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1925年五卅惨案死难者；纪念可选"}, {"name": "七七抗战纪念日", "type": "annual", "month": 7, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1937年卢沟桥事变、全民族抗战爆发；纪念可选"}, {"name": "唐山大地震纪念日", "type": "annual", "month": 7, "day": 28, "enabled": false, "builtin": true, "note": "纪念1976年唐山大地震24万余遇难者，非国家设立纪念日；较适合黑白，可选"}, {"name": "中元节", "type": "lunar", "lunar": "七月十五", "dates": {"2026": "2026-08-27", "2027": "2027-08-16", "2028": "2028-09-03", "2029": "2029-08-24", "2030": "2030-08-13"}, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），公历日期预置2026-2030；民俗可选"}, {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "dates": {"2026": "2026-11-09", "2027": "2027-10-29", "2028": "2028-11-16", "2029": "2029-11-06", "2030": "2030-10-27"}, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，公历日期预置2026-2030；民俗可选"}]');
+      const names = new Set(curList.map(function(item) { return item && item.name; }));
+      let changed = false;
+      additions.forEach(function(item) {
+        if (!names.has(item.name)) { curList.push(item); changed = true; }
+      });
+      if (changed) {
+        await db.prepare("INSERT INTO site_config (key, value, updated_at) VALUES ('theme_memorial_dates', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+          .bind(JSON.stringify(curList)).run();
+      }
+      await db.prepare("INSERT OR IGNORE INTO site_config (key, value, updated_at) VALUES ('theme_memorial_seeded_v2', '1', datetime('now'))").run();
     }
   } catch (e) { /* 忽略 */ }
 

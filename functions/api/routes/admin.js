@@ -816,7 +816,15 @@ async function updateConfig(request, env, user) {
         if (!item || typeof item !== 'object') continue;
         const name = String(item.name || '纪念日').substring(0, 50);
         const enabled = item.enabled !== false;
-        if (item.type === 'qingming') {
+        if (item.type === 'lunar' && item.dates && typeof item.dates === 'object') {
+          const dates = {};
+          for (const [year, date] of Object.entries(item.dates).slice(0, 10)) {
+            if (/^\d{4}$/.test(year) && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) dates[year] = String(date);
+          }
+          if (Object.keys(dates).length > 0) {
+            cleaned.push({ name, type: 'lunar', lunar: String(item.lunar || '').substring(0, 10), dates, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
+          }
+        } else if (item.type === 'qingming') {
           cleaned.push({ name, type: 'qingming', enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
         } else if (item.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.date || ''))) {
           cleaned.push({ name, type: 'date', date: item.date, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });

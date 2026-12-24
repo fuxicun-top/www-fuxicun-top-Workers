@@ -96,6 +96,9 @@
         var hit = false;
         if (item.type === 'qingming') {
           hit = parts.month === 4 && parts.day === qingmingDay(parts.year);
+        } else if (item.type === 'lunar') {
+          // 农历节日（中元/寒衣）公历日期预置 2026-2030，超出范围不命中
+          hit = !!item.dates && item.dates[parts.year] === todayStr;
         } else if (item.type === 'date') {
           hit = item.date === todayStr;
         } else {
@@ -195,9 +198,9 @@
     if (!entry || !entry.name || !bannerEnabled) {
       pendingBannerText = null;
     } else {
-      pendingBannerText = entry.note
+      pendingBannerText = '\uD83D\uDD6F ' + (entry.note
         ? entry.name + ' \u00B7 ' + entry.note
-        : entry.name;
+        : entry.name);
     }
     renderMemorialBanner();
   }
