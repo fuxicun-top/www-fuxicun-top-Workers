@@ -575,7 +575,6 @@
    */
   function renderCommentItem(comment) {
     var displayName = comment.username || comment.guest_name || '匿名';
-    var initial = Utils.escapeHtml((displayName[0] || '?').toUpperCase());
     var time = Utils.formatDate(comment.created_at);
 
     var repliesHtml = '';
@@ -590,7 +589,7 @@
     var replyBtnText = Auth.isLoggedIn() ? '回复' : '登录后回复';
 
     return '<div class="comment-item">' +
-      '<div class="comment-avatar">' + initial + '</div>' +
+      Utils.avatarHtml(comment.avatar, 'comment-avatar') +
       '<div class="comment-body">' +
         '<div class="comment-header">' +
           '<span class="comment-username">' + Utils.escapeHtml(displayName) + '</span>' +

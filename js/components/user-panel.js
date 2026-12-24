@@ -31,8 +31,7 @@ var UserPanel = (function() {
 
   function renderLayout() {
     var user = Auth.getUser();
-    var initial = Utils.escapeHtml(user ? (user.display_name || user.username || 'U').charAt(0).toUpperCase() : 'U');
-    var avatarSrc = Utils.safeUrl(user && user.avatar, '/images/default/avatar.svg');
+    var avatarSrc = user && user.avatar;
 
     var sidebar = document.getElementById('user-panel-sidebar');
     if (!sidebar) return;
@@ -67,7 +66,7 @@ var UserPanel = (function() {
       '<div class="user-panel-header__right">' +
         '<a href="/" style="font-size:13px;color:var(--color-text-secondary);">访问前台</a>' +
         '<div class="user-panel-user">' +
-          '<img class="user-panel-user__avatar" src="' + Utils.escapeHtml(avatarSrc) + '" alt="" onerror="this.src=\'/images/default/avatar.svg\'">' +
+          Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
           '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
           '<button onclick="Auth.logout()" class="btn btn-outline btn-sm" style="margin-left:8px;">退出</button>' +
         '</div>' +

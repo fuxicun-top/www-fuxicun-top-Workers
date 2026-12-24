@@ -332,7 +332,7 @@
           '<p class="article-card__excerpt">' + Utils.escapeHtml(Utils.truncate(article.excerpt || article.content, 100)) + '</p>' +
           '<div class="article-card__meta">' +
             '<span class="article-card__author">' +
-              '<img class="article-card__avatar" src="' + Utils.escapeHtml(Utils.safeUrl(article.author_avatar, '/images/default/avatar.svg')) + '" alt="">' +
+              Utils.avatarHtml(article.author_avatar, 'article-card__avatar') +
               '<span>' + Utils.escapeHtml(article.author_name || '佚名') + '</span>' +
             '</span>' +
             '<span>' + Utils.timeAgo(article.created_at) + '</span>' +

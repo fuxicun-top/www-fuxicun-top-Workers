@@ -31,8 +31,18 @@
     };
   }
 
+  // 显示自定义头像：图片加载完成前保持「福」字占位，加载后淡入
+  function showAvatar(url) {
+    var img = document.getElementById('avatar-img');
+    img.classList.remove('is-loaded');
+    img.onload = function() { img.classList.add('is-loaded'); };
+    img.onerror = function() { img.style.display = 'none'; };
+    img.style.display = 'block';
+    img.src = url;
+    if (img.complete && img.naturalWidth > 0) img.classList.add('is-loaded');
+  }
+
   async function loadProfile() {
-    Utils.showLoading('#profile-main', '个人资料加载中…');
     try {
       var result = await API.get('/auth/me');
       if (result.success) {
@@ -45,20 +55,15 @@
         form.email.value = user.email || '';
         form.display_name.value = user.display_name || '';
 
-        // 显示头像
+        // 显示头像：有自定义头像则淡入覆盖「福」字，没有则一直显示「福」字
         if (user.avatar) {
-          document.getElementById('avatar-img').src = user.avatar;
-          document.getElementById('avatar-img').style.display = 'block';
-          document.getElementById('avatar-initial').style.display = 'none';
-        } else {
-          document.getElementById('avatar-initial').textContent = (user.display_name || user.username || 'U').charAt(0).toUpperCase();
+          showAvatar(user.avatar);
         }
-        Utils.hideLoading('#profile-main');
       } else {
-        Utils.showLoadError('#profile-main', '个人资料加载失败，表单已锁定，请重试。', loadProfile);
+        Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
       }
     } catch (e) {
-      Utils.showLoadError('#profile-main', '个人资料加载失败：' + e.message + '。表单已锁定，请重试。', loadProfile);
+      Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
     }
   }
 
@@ -117,9 +122,7 @@
       var result = await API.uploadAvatar(file);
       if (result.success && result.data) {
         var avatarUrl = result.data.avatar || result.data.url;
-        document.getElementById('avatar-img').src = avatarUrl;
-        document.getElementById('avatar-img').style.display = 'block';
-        document.getElementById('avatar-initial').style.display = 'none';
+        showAvatar(avatarUrl);
 
         // 更新 localStorage 中的用户信息
         var user = Auth.getUser();

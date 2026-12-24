@@ -199,7 +199,26 @@ var Utils = (function() {
     btn.focus();
   }
 
+
+  // 头像占位 HTML：「福」字打底，自定义头像加载完成后淡入覆盖；
+  // 无头像/加载失败时一直显示「福」字。className 控制尺寸，style 可选。
+  function avatarHtml(url, className, style, dataAvatar) {
+    var safe = safeUrl(url, '');
+    var img = safe
+      ? '<img class="avatar-fu__img" src="' + escapeHtml(safe) + '" alt=""' +
+        (dataAvatar ? ' data-avatar' : '') +
+        ' onload="this.classList.add(\'is-loaded\')" onerror="this.remove()">'
+      : (dataAvatar
+        ? '<img class="avatar-fu__img" alt="" data-avatar' +
+          ' onload="this.classList.add(\'is-loaded\')" onerror="this.remove()">'
+        : '');
+    return '<span class="avatar-fu ' + escapeHtml(className || '') + '"' +
+      (style ? ' style="' + escapeHtml(style) + '"' : '') + ' aria-hidden="true">' +
+      '<span class="avatar-fu__text">福</span>' + img + '</span>';
+  }
+
   return {
+    avatarHtml: avatarHtml,
     showLoading: showLoading,
     hideLoading: hideLoading,
     showLoadError: showLoadError,

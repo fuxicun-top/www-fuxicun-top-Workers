@@ -173,3 +173,52 @@ img, video, iframe, canvas, svg {
 @media (max-width: 480px) {
   .container { padding: 0 var(--spacing-sm); }
 }
+
+/* ---------- 头像占位：「福」字 + 自定义头像淡入 ----------
+ * 用法：<span class="avatar-fu 尺寸类"><span class="avatar-fu__text">福</span>
+ *       <img class="avatar-fu__img" onload="this.classList.add('is-loaded')"></span>
+ * 图片加载完成前显示「福」字（轻微呼吸），加载后淡入覆盖；
+ * 没有自定义头像时一直显示「福」字。JS 生成可用 Utils.avatarHtml()。 */
+.avatar-fu.avatar-fu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar-fu__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.avatar-fu__img.is-loaded {
+  opacity: 1;
+}
+
+@keyframes avatar-fu-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* 仅在有图片正在加载时呼吸，无头像时静态显示 */
+.avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text {
+  animation: avatar-fu-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-fu__img { transition: none; }
+  .avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text { animation: none; }
+}

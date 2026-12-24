@@ -62,7 +62,7 @@
         '<div data-auth="logged-out"><a href="/login.html" class="btn btn-outline btn-sm">登录</a></div>' +
         '<div data-auth="logged-in" style="display:none" class="header-user">' +
           '<button class="header-user__toggle" onclick="toggleUserDropdown(this)" aria-label="用户菜单">' +
-            '<img class="header-user__avatar" data-avatar src="/images/default/avatar.svg" alt="">' +
+            Utils.avatarHtml('', 'header-user__avatar', '', true) +
           '</button>' +
           '<div class="header-user__dropdown" id="user-dropdown">' +
             '<div class="header-user__dropdown-header">' +
@@ -83,7 +83,7 @@
       mobileHtml +
       '<div data-auth="logged-in" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px;">' +
-          '<img class="header-user__avatar" data-avatar src="/images/default/avatar.svg" alt="" style="width:32px;height:32px;">' +
+          Utils.avatarHtml('', 'header-user__avatar', 'width:32px;height:32px;', true) +
           '<span data-username style="font-weight:600;"></span>' +
         '</div>' +
         '<a href="/user/profile.html" class="mobile-nav__link">个人中心</a>' +

@@ -54,7 +54,7 @@ var Admin = (function() {
 
   function renderLayout() {
     var user = Auth.getUser();
-    var initial = Utils.escapeHtml(user ? (user.display_name || user.username || 'A').charAt(0).toUpperCase() : 'A');
+    var avatarSrc = user && user.avatar;
     var isAdmin = user && user.role === 'admin';
 
     var sidebar = document.getElementById('admin-sidebar');
@@ -101,7 +101,7 @@ var Admin = (function() {
       '<div class="admin-header__right">' +
         '<a href="/" target="_blank" class="admin-header__front-link">访问前台</a>' +
         '<div class="admin-user">' +
-          '<div class="admin-user__avatar">' + initial + '</div>' +
+          Utils.avatarHtml(avatarSrc, 'admin-user__avatar') +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
         '</div>' +
         '<button type="button" class="admin-header__logout" onclick="Auth.logout()">退出</button>' +

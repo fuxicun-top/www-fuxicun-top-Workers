@@ -6,31 +6,30 @@
   <meta name="robots" content="noindex, nofollow">
   <title>个人资料 - 福溪村用户中心</title>
   <link rel="icon" href="/images/favicon.ico">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/components/user-panel.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/pages/user-center.css?v=20261224-1">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-1">
-  <script src="/js/common/theme-loader.js?v=20261224-1"></script>
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/components/user-panel.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/pages/user-center.css?v=20261224-2">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-2">
+  <script src="/js/common/theme-loader.js?v=20261224-2"></script>
 </head>
 <body>
   <div class="user-panel-layout">
     <aside class="user-panel-sidebar" id="user-panel-sidebar"></aside>
     <div class="user-panel-main">
       <header class="user-panel-header" id="user-panel-header"></header>
-      <main class="user-panel-content panel-loading-host" id="profile-main">
-        <div class="panel-loading" data-panel-loading role="status" aria-live="polite"><span class="panel-loading__spinner" aria-hidden="true"></span><span class="panel-loading__text">个人资料加载中…</span></div>
+      <main class="user-panel-content">
         <h2 class="panel-page-title">个人资料</h2>
 
-        <div class="panel-card" data-loading-inert>
+        <div class="panel-card">
           <h3 class="panel-card__title">头像</h3>
           <div class="panel-avatar-row">
-            <div id="avatar-preview" style="width:80px;height:80px;border-radius:50%;background:var(--color-primary);color:#fff;font-size:32px;font-weight:600;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
-              <img id="avatar-img" src="/images/default/avatar.svg" alt="" style="width:100%;height:100%;object-fit:cover;display:none;">
-              <span id="avatar-initial">U</span>
+            <div id="avatar-preview" class="avatar-fu" style="width:80px;height:80px;font-size:32px;">
+              <span class="avatar-fu__text" id="avatar-initial">福</span>
+              <img id="avatar-img" class="avatar-fu__img" alt="" style="display:none;">
             </div>
             <div class="panel-avatar-row__info">
               <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;">
@@ -42,7 +41,7 @@
 
         <div class="panel-card">
           <h3 class="panel-card__title">基本信息</h3>
-          <form id="profile-form" class="panel-form" inert>
+          <form id="profile-form" class="panel-form">
             <div class="form-group">
               <label class="form-label">显示名称</label>
               <input type="text" name="display_name" class="form-input" placeholder="设置显示名称（2-20个字符）">
@@ -61,7 +60,7 @@
               <input type="email" name="email" class="form-input" placeholder="请输入邮箱">
             </div>
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-save-profile" disabled>保存修改</button>
+              <button type="submit" class="btn btn-primary" id="btn-save-profile">保存修改</button>
             </div>
           </form>
         </div>
@@ -69,13 +68,13 @@
     </div>
   </div>
 
-  <script src="/js/common/config.js?v=20261224-1"></script>
-  <script src="/js/common/storage.js?v=20261224-1"></script>
-  <script src="/js/common/utils.js?v=20261224-1"></script>
-  <script src="/js/common/api.js?v=20261224-1"></script>
-  <script src="/js/common/auth.js?v=20261224-1"></script>
-  <script src="/js/common/toast.js?v=20261224-1"></script>
-  <script src="/js/components/user-panel.js?v=20261224-1"></script>
-  <script src="/js/pages/user-profile.js?v=20261224-1"></script>
+  <script src="/js/common/config.js?v=20261224-2"></script>
+  <script src="/js/common/storage.js?v=20261224-2"></script>
+  <script src="/js/common/utils.js?v=20261224-2"></script>
+  <script src="/js/common/api.js?v=20261224-2"></script>
+  <script src="/js/common/auth.js?v=20261224-2"></script>
+  <script src="/js/common/toast.js?v=20261224-2"></script>
+  <script src="/js/components/user-panel.js?v=20261224-2"></script>
+  <script src="/js/pages/user-profile.js?v=20261224-2"></script>
 </body>
 </html>
