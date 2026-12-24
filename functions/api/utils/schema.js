@@ -248,6 +248,8 @@ export const SEED_DATA_SQL = [
     ('theme_memorial_dates', '[{"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例"}, {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），非法定哀悼日"}, {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确"}, {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日"}]'),
     ('theme_memorial_seeded', '1'),
     ('theme_memorial_mode', 'false'),
+    ('theme_memorial_banner_enabled', 'true'),
+    ('theme_memorial_banner_text', ''),
     ('comment_policy', 'open'),
     ('comment_review', 'false'),
     ('like_policy', 'open'),

@@ -112,6 +112,17 @@
                 手动开启黑白模式（忽略日期，立即生效）
               </label>
             </div>
+            <div class="form-group">
+              <label class="form-label" style="display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" id="theme_memorial_banner_enabled" style="width:auto;" checked>
+                黑白生效时在导航上方显示公告栏（非黑白日不显示、不占位）
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="form-label">公告栏文案（留空按纪念日名称自动生成）</label>
+              <input type="text" name="theme_memorial_banner_text" id="theme_memorial_banner_text" class="form-input" maxlength="200" placeholder="如：🕯 今天是南京大屠杀死难者国家公祭日，福溪村官网以黑白色调致哀">
+              <p style="font-size:12px;color:var(--color-text-secondary);margin-top:4px;">留空时：纪念日当天自动生成「🕯 今天是××，福溪村官网以黑白色调致哀」；手动开关开启时显示「🕯 特殊日期黑白模式已开启」。填写后黑白生效时一律显示所填文案。</p>
+            </div>
 
             <div class="divider" style="margin:24px 0;border-top:1px solid var(--color-border);"></div>
             <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;">评论与点赞设置</h3>
@@ -207,6 +218,6 @@
   <script src="/js/common/toast.js?v=20261224-5"></script>
   <script src="/js/components/form.js?v=20261224-5"></script>
   <script src="/js/admin/admin.js?v=20261224-5"></script>
-  <script src="/js/admin/settings.js?v=20261224-6"></script>
+  <script src="/js/admin/settings.js?v=20261225-1"></script>
 </body>
 </html>

@@ -72,10 +72,11 @@
   // 条目格式：{name,type:'annual',month,day,enabled} 每年固定月日；
   // {type:'qingming'} 清明节气当日；{type:'date',date:'YYYY-MM-DD'} 一次性；
   // 兼容旧格式字符串数组 ['YYYY-MM-DD']。
-  function isMemorialToday(raw) {
+  // 返回今天命中的已启用纪念日名称（无命中返回 null），公告栏文案与黑白判断共用
+  function memorialTodayName(raw) {
     try {
       var list = JSON.parse(raw || '[]');
-      if (!Array.isArray(list)) return false;
+      if (!Array.isArray(list)) return null;
       var parts = {};
       new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -84,19 +85,83 @@
       });
       var todayStr = parts.year + '-' + String(parts.month).padStart(2, '0') +
         '-' + String(parts.day).padStart(2, '0');
-      return list.some(function(item) {
-        if (typeof item === 'string') return item === todayStr;
-        if (!item || item.enabled === false) return false;
-        if (item.type === 'qingming') {
-          return parts.month === 4 && parts.day === qingmingDay(parts.year);
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        if (typeof item === 'string') {
+          if (item === todayStr) return '纪念日';
+          continue;
         }
-        if (item.type === 'date') return item.date === todayStr;
-        return parseInt(item.month, 10) === parts.month &&
-          parseInt(item.day, 10) === parts.day;
-      });
+        if (!item || item.enabled === false) continue;
+        var hit = false;
+        if (item.type === 'qingming') {
+          hit = parts.month === 4 && parts.day === qingmingDay(parts.year);
+        } else if (item.type === 'date') {
+          hit = item.date === todayStr;
+        } else {
+          hit = parseInt(item.month, 10) === parts.month &&
+            parseInt(item.day, 10) === parts.day;
+        }
+        if (hit) return String(item.name || '纪念日');
+      }
+      return null;
     } catch (e) {
-      return false;
+      return null;
     }
+  }
+
+  function isMemorialToday(raw) {
+    return memorialTodayName(raw) !== null;
+  }
+
+  // 特殊节日公告栏：仅黑白生效且后台未关闭公告时渲染；
+  // 非黑白日元素直接移除、不留占位（防顶部空白复发）。
+  var pendingBannerText = null; // null=不显示；字符串=待渲染文案（body 未就绪时暂存）
+
+  function syncBannerHeight() {
+    var bar = document.getElementById('memorial-banner');
+    if (bar && bar.offsetHeight && document.documentElement.style.setProperty) {
+      document.documentElement.style.setProperty(
+        '--memorial-banner-height', bar.offsetHeight + 'px');
+    }
+  }
+
+  function renderMemorialBanner() {
+    var root = document.documentElement;
+    var existing = document.getElementById('memorial-banner');
+    if (pendingBannerText === null) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      else if (existing && existing.remove) existing.remove();
+      root.classList.remove('memorial-banner-on');
+      if (root.style.removeProperty) root.style.removeProperty('--memorial-banner-height');
+      return;
+    }
+    root.classList.add('memorial-banner-on');
+    if (!document.body) return; // head 阶段先加 class 防跳动，DOMContentLoaded 再插入元素
+    var bar = existing;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'memorial-banner';
+      bar.className = 'memorial-banner';
+      bar.setAttribute('role', 'note');
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    // textContent 赋值，管理员自定义文案不注入 HTML
+    if (bar.textContent !== pendingBannerText) bar.textContent = pendingBannerText;
+    syncBannerHeight();
+  }
+
+  function updateMemorialBanner(config, manualMode, memorialName) {
+    var active = manualMode || !!memorialName;
+    var bannerEnabled = config.theme_memorial_banner_enabled !== 'false';
+    if (!active || !bannerEnabled) {
+      pendingBannerText = null;
+    } else {
+      var custom = String(config.theme_memorial_banner_text || '').trim();
+      pendingBannerText = custom || (memorialName
+        ? '\uD83D\uDD6F 今天是' + memorialName + '，福溪村官网以黑白色调致哀'
+        : '\uD83D\uDD6F 特殊日期黑白模式已开启');
+    }
+    renderMemorialBanner();
   }
 
   // 应用主题颜色到 CSS 变量
@@ -120,21 +185,21 @@
     if (isAdminPage) {
       root.classList.remove('memorial-mode');
       root.style.removeProperty('--memorial-filter');
+      pendingBannerText = null;
+      renderMemorialBanner();
       return;
     }
 
     var memorialMode = config.theme_memorial_mode === 'true';
-    var isMemorialDay = false;
+    // 手动开关与纪念日同日时，公告仍优先显示纪念日名称文案
+    var memorialName = memorialTodayName(config.theme_memorial_dates);
 
-    if (!memorialMode) {
-      isMemorialDay = isMemorialToday(config.theme_memorial_dates);
-    }
-
-    if (memorialMode || isMemorialDay) {
+    if (memorialMode || memorialName) {
       root.classList.add('memorial-mode');
     } else {
       root.classList.remove('memorial-mode');
     }
+    updateMemorialBanner(config, memorialMode, memorialName);
   }
 
   // 立即应用缓存的主题（同步，无闪烁）
@@ -161,18 +226,25 @@
       });
   }
 
-  // 页面加载后获取最新配置
+  // 页面加载后获取最新配置；公告栏元素等 body 就绪后插入
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', fetchAndApplyTheme);
+    document.addEventListener('DOMContentLoaded', function() {
+      renderMemorialBanner();
+      fetchAndApplyTheme();
+    });
   } else {
+    renderMemorialBanner();
     fetchAndApplyTheme();
   }
+  // 手机端文案换行后高度变化，同步导航下移量
+  window.addEventListener('resize', syncBannerHeight);
 
   // 暴露接口供其他脚本调用（如后台设置页面保存后立即应用主题）
   window.ThemeLoader = {
     applyTheme: applyTheme,
     refresh: fetchAndApplyTheme,
     isMemorialToday: isMemorialToday,
+    memorialTodayName: memorialTodayName,
     qingmingDay: qingmingDay
   };
 })();

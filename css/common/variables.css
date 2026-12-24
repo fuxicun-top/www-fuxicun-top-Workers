@@ -108,6 +108,8 @@
 
   /* 纪念日模式（默认无效果） */
   --memorial-filter: none;
+  /* 特殊节日公告栏高度：非黑白日为 0 且元素不渲染，不占位 */
+  --memorial-banner-height: 0px;
 }
 
 /* 纪念日黑白模式 - 只在根元素加一层灰度覆盖全站。
@@ -117,6 +119,42 @@ html.memorial-mode {
   filter: grayscale(100%) !important;
   -webkit-filter: grayscale(100%) !important;
   transition: filter 0.6s ease, -webkit-filter 0.6s ease;
+}
+
+/* 特殊节日公告栏：黑白生效当天由 theme-loader 插入导航上方。
+   公告栏与导航整体吸顶（均 fixed）：导航按公告实际高度下移，
+   body 加等高 padding-top 推开正文，三者互不遮挡；
+   非黑白日元素被移除、class 与变量清除，顶部零占位。 */
+.memorial-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-sticky) + 1);
+  min-height: 38px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  background: #2b2b2b;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+html.memorial-banner-on {
+  --memorial-banner-height: 38px;
+}
+html.memorial-banner-on .site-header {
+  top: var(--memorial-banner-height);
+}
+html.memorial-banner-on .mobile-nav {
+  top: calc(var(--header-height) + var(--memorial-banner-height));
+}
+html.memorial-banner-on body {
+  padding-top: var(--memorial-banner-height);
 }
 
 /* 保留按钮等交互元素的 hover 效果可识别 */
