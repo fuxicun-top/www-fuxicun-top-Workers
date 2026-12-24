@@ -8,7 +8,10 @@
 window.TurnstileBox = (function() {
   'use strict';
 
-  var LOAD_TIMEOUT_MS = 10000;
+  var LOAD_TIMEOUT_MS = 15000;
+  var VERIFY_TIMEOUT_MS = 30000;
+  var autoRetried = false;
+  var pollTimer = null;
   var container = null;
   var widgetEl = null;
   var widgetId = null;
@@ -55,7 +58,28 @@ window.TurnstileBox = (function() {
   function hidePlaceholder() {
     var p = placeholder();
     if (p) p.style.display = 'none';
-    clearTimeout(timer);
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function widgetShown() {
+    return !!(widgetEl && widgetEl.querySelector('iframe'));
+  }
+
+  // 验证框 iframe 一出现就撤占位：render() 可能同步插入 iframe，
+  // 只靠 MutationObserver 会错过已发生的插入（占位与验证框同屏转圈的根因），
+  // 因此先立即检查，再观察 + 轮询兜底。
+  function watchWidget() {
+    if (widgetShown()) { hidePlaceholder(); return; }
+    if (window.MutationObserver && widgetEl) {
+      var obs = new MutationObserver(function() {
+        if (widgetShown()) { hidePlaceholder(); obs.disconnect(); }
+      });
+      obs.observe(widgetEl, { childList: true, subtree: true });
+    }
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(function() {
+      if (widgetShown()) hidePlaceholder();
+    }, 150);
   }
 
   function showError(message) {
@@ -66,14 +90,24 @@ window.TurnstileBox = (function() {
         '<span class="turnstile-error__text">' + message + '</span>' +
         '<button type="button" class="turnstile-retry" id="turnstile-retry-btn">重新加载验证</button>' +
       '</div>';
-    document.getElementById('turnstile-retry-btn').onclick = retry;
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    document.getElementById('turnstile-retry-btn').onclick = function() {
+      autoRetried = false;
+      retry();
+    };
   }
 
   function startTimeout() {
     clearTimeout(timer);
     timer = setTimeout(function() {
-      if (!rendered) {
+      if (token) return;
+      if (!widgetShown()) {
         showError('人机验证加载超时，请检查网络后重试');
+      } else {
+        // 验证框已出现但迟迟不出结果，再给一段时间，仍无 token 才提示重试
+        timer = setTimeout(function() {
+          if (!token) showError('人机验证超时，请重试');
+        }, VERIFY_TIMEOUT_MS - LOAD_TIMEOUT_MS);
       }
     }, LOAD_TIMEOUT_MS);
   }
@@ -85,10 +119,10 @@ window.TurnstileBox = (function() {
     widgetEl.className = 'turnstile-widget';
     container.appendChild(widgetEl);
     try {
+      // 不指定 size/appearance，与改版前隐式渲染的默认参数保持一致
       widgetId = turnstile.render(widgetEl, {
         sitekey: siteKey(),
-        size: 'flexible',
-        callback: function(t) { hidePlaceholder(); setToken(t); },
+        callback: function(t) { hidePlaceholder(); clearTimeout(timer); setToken(t); },
         'before-interactive-callback': hidePlaceholder,
         'expired-callback': function() {
           setToken('');
@@ -96,17 +130,20 @@ window.TurnstileBox = (function() {
         },
         'error-callback': function() {
           rendered = false;
-          showError('人机验证加载失败，请重试');
+          if (!autoRetried) {
+            autoRetried = true;
+            setTimeout(retry, 1000);
+          } else {
+            showError('人机验证加载失败，请重试');
+          }
+        },
+        'unsupported-callback': function() {
+          rendered = false;
+          showError('当前浏览器不支持人机验证，请更换浏览器后重试');
         }
       });
       rendered = true;
-      // iframe 插入即认为验证框已显示，撤掉占位提示
-      if (window.MutationObserver) {
-        var obs = new MutationObserver(function() {
-          if (widgetEl.querySelector('iframe')) { hidePlaceholder(); obs.disconnect(); }
-        });
-        obs.observe(widgetEl, { childList: true, subtree: true });
-      }
+      watchWidget();
     } catch (e) {
       rendered = false;
       showError('人机验证加载失败，请重试');
