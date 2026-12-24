@@ -32,7 +32,7 @@ var Toast = (function() {
     };
 
     var toast = document.createElement('div');
-    toast.style.cssText = 'display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.15);font-size:14px;animation:slideUp 0.25s ease;min-width:min(240px,calc(100vw - 40px));max-width:calc(100vw - 40px);box-sizing:border-box;';
+    toast.style.cssText = 'display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:8px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.15);font-size:14px;animation:slideUp 0.25s ease;min-width:min(240px,calc(100vw - 40px));max-width:calc(100vw - 40px);box-sizing:border-box;overflow-wrap:anywhere;min-width:0;';
 
     var icon = document.createElement('span');
     icon.style.cssText = 'width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:bold;flex-shrink:0;background:' + colors[type];

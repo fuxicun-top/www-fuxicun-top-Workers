@@ -5,7 +5,12 @@
 
 .breadcrumb {
   padding: var(--spacing-base) 0;
-  margin-top: var(--header-height);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  font-size: var(--font-size-sm);
+  min-width: 0;
 }
 
 .breadcrumb__list {
@@ -36,4 +41,14 @@
 .breadcrumb__separator {
   color: var(--color-text-placeholder);
   margin: 0 var(--spacing-xs);
+}
+
+.breadcrumb a { color: var(--color-text-secondary); white-space: nowrap; }
+.breadcrumb__sep { color: var(--color-text-placeholder); }
+.breadcrumb__current {
+  color: var(--color-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
