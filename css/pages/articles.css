@@ -58,7 +58,9 @@
   display: flex;
   align-items: center;
   gap: 0;
-  overflow: hidden;
+  /* 不能 overflow:hidden，否则「更多」下拉会被容器截断只剩空白条 */
+  overflow: visible;
+  z-index: 30;
 }
 
 .filter-btns {
@@ -92,8 +94,16 @@
   border-radius: var(--radius-base);
   box-shadow: var(--shadow-md);
   padding: 8px;
-  min-width: 120px;
+  min-width: 140px;
+  max-width: calc(100vw - 32px);
+  max-height: 60vh;
+  overflow-y: auto;
   z-index: 100;
+}
+
+.filter-dropdown__btn.active {
+  background: var(--color-primary);
+  color: #fff;
 }
 
 .filter-dropdown__btn {

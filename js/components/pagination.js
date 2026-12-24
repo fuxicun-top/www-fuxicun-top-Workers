@@ -76,10 +76,13 @@ var Pagination = (function() {
       ? Math.min(Math.max(1, parseInt(page, 10) || 1), totalPages)
       : 1;
     if (!container) return;
+    container.classList.add('pagination');
     if (totalPages <= 1) {
       container.innerHTML = rangeInfo;
+      container.style.display = rangeInfo ? '' : 'none';
       return;
     }
+    container.style.display = '';
 
     var pages = Utils.generatePagination(page, totalPages);
     var html = rangeInfo;
@@ -108,7 +111,7 @@ var Pagination = (function() {
       newPage = Math.min(Math.max(1, parseInt(newPage, 10) || 1), totalPages);
       if (newPage !== page && onPageChange) {
         onPageChange(newPage);
-        if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' }); // 翻页回顶
+        if (window.scrollTo && !(container.closest && container.closest('.table-pagination,.log-pagination,.panel-content,.admin-content'))) window.scrollTo({ top: 0, behavior: 'smooth' }); // 前台翻页回顶，后台不滚整页
       }
     }
     container.onclick = function(e) {

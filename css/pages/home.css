@@ -158,6 +158,11 @@
   font-weight: 600;
   line-height: 1.4;
   color: var(--color-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .featured-card--large .featured-card__title {
@@ -333,3 +338,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+a.gallery-item{display:block}

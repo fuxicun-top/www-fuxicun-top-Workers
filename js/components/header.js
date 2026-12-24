@@ -96,7 +96,7 @@
     initScrollEffect(header);
     Auth.updateUI();
     setTimeout(checkNavOverflow, 100);
-    window.addEventListener('resize', checkNavOverflow);
+    if (!window.__navResizeBound) { window.__navResizeBound = true; window.addEventListener('resize', checkNavOverflow); }
   }
 
   function checkNavOverflow() {
@@ -117,7 +117,7 @@
     var hiddenLinks = [];
 
     for (var i = 0; i < links.length; i++) {
-      var linkWidth = links[i].offsetWidth + 4; // gap
+      var linkWidth = links[i].offsetWidth + 24; // gap --spacing-xl
       if (usedWidth + linkWidth + (i < links.length - 1 ? moreWidth : 0) > navWidth) {
         hiddenLinks.push(links[i]);
         links[i].style.display = 'none';
@@ -137,7 +137,7 @@
   window.toggleNavMore = function(e) {
     e.stopPropagation();
     var dropdown = e.target.nextElementSibling;
-    dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+    dropdown.style.display = getComputedStyle(dropdown).display === 'none' ? 'block' : 'none';
   };
 
   function setActiveNav() {
@@ -152,6 +152,7 @@
   }
 
   function initScrollEffect(header) {
+    if (window.__headerScrollBound) return; window.__headerScrollBound = true;
     window.addEventListener('scroll', function() {
       if (window.scrollY > 10) {
         header.classList.add('site-header--scrolled');

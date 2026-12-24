@@ -59,6 +59,10 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-xl);
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  justify-content: center;
 }
 
 .header-nav__link {
@@ -208,6 +212,11 @@
 }
 
 .header-user__dropdown-name {
+  display: block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text-primary);

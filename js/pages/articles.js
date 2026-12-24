@@ -133,7 +133,7 @@
       moreBtn.onclick = function(e) {
         e.stopPropagation();
         var dropdown = container.querySelector('.filter-more__dropdown');
-        dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        dropdown.style.display = getComputedStyle(dropdown).display === 'none' ? 'block' : 'none';
       };
     }
 
@@ -172,8 +172,11 @@
     if (hiddenBtns.length > 0) {
       moreWrap.style.display = 'inline-block';
       dropdown.innerHTML = hiddenBtns.map(function(b) {
-        return '<button class="filter-btn filter-dropdown__btn" data-category="' + Utils.escapeHtml(b.dataset.category) + '">' + Utils.escapeHtml(b.textContent) + '</button>';
+        var isActive = b.dataset.category === currentCategory;
+        return '<button class="filter-btn filter-dropdown__btn' + (isActive ? ' active' : '') + '" data-category="' + Utils.escapeHtml(b.dataset.category) + '">' + Utils.escapeHtml(b.textContent) + '</button>';
       }).join('');
+      var moreBtn = moreWrap.querySelector('.filter-more__btn');
+      if (moreBtn) moreBtn.classList.toggle('active', hiddenBtns.some(function(b) { return b.dataset.category === currentCategory; }));
 
       // 绑定下拉按钮事件
       dropdown.querySelectorAll('.filter-dropdown__btn').forEach(function(btn) {

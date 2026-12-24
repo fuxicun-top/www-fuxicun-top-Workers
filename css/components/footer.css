@@ -117,3 +117,6 @@
     grid-column: auto;
   }
 }
+
+.footer-links a,.footer-address{overflow-wrap:anywhere}
+.footer-address{display:block;color:inherit}
