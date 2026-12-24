@@ -1,8 +1,9 @@
 // ========================================
 // 文件说明：Turnstile 人机验证统一组件（登录/注册/找回密码共用）
 // 文件路径：js/components/turnstile.js
-// 页面需在 head 提前引入 api.js（render=explicit + onload 回调），
-// 容器内预置 .turnstile-loading 占位，首屏即有「加载中」提示。
+// 渲染链路与正式站一致：隐式渲染（.cf-turnstile + data-callback），
+// api.js 在 head 提前 async 加载；组件只负责占位提示监听、
+// 提交按钮门控、超时/失败重试，不参与首屏渲染，避免显式渲染竞态。
 // ========================================
 
 window.TurnstileBox = (function() {
@@ -10,15 +11,12 @@ window.TurnstileBox = (function() {
 
   var LOAD_TIMEOUT_MS = 15000;
   var VERIFY_TIMEOUT_MS = 30000;
-  var autoRetried = false;
-  var pollTimer = null;
   var container = null;
-  var widgetEl = null;
-  var widgetId = null;
   var submitBtn = null;
   var token = '';
   var timer = null;
-  var rendered = false;
+  var pollTimer = null;
+  var autoRetried = false;
 
   function isLocalDev() {
     var h = window.location.hostname;
@@ -29,8 +27,10 @@ window.TurnstileBox = (function() {
   }
 
   function siteKey() {
+    var el = container ? container.querySelector('.cf-turnstile') : null;
+    if (el && el.getAttribute('data-sitekey')) return el.getAttribute('data-sitekey');
     if (window.CONFIG && CONFIG.TURNSTILE_SITE_KEY) return CONFIG.TURNSTILE_SITE_KEY;
-    return container ? container.getAttribute('data-sitekey') : '';
+    return '';
   }
 
   // 提交按钮状态：验证未通过前禁用并说明原因，避免点了没反应/被后端拒绝
@@ -62,19 +62,18 @@ window.TurnstileBox = (function() {
   }
 
   function widgetShown() {
-    return !!(widgetEl && widgetEl.querySelector('iframe'));
+    return !!(container && container.querySelector('iframe'));
   }
 
-  // 验证框 iframe 一出现就撤占位：render() 可能同步插入 iframe，
-  // 只靠 MutationObserver 会错过已发生的插入（占位与验证框同屏转圈的根因），
-  // 因此先立即检查，再观察 + 轮询兜底。
+  // 验证框 iframe 一出现就撤占位：先立即检查，再观察 + 轮询兜底，
+  // 避免占位与验证框同屏转圈。
   function watchWidget() {
     if (widgetShown()) { hidePlaceholder(); return; }
-    if (window.MutationObserver && widgetEl) {
+    if (window.MutationObserver && container) {
       var obs = new MutationObserver(function() {
         if (widgetShown()) { hidePlaceholder(); obs.disconnect(); }
       });
-      obs.observe(widgetEl, { childList: true, subtree: true });
+      obs.observe(container, { childList: true, subtree: true });
     }
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function() {
@@ -84,13 +83,13 @@ window.TurnstileBox = (function() {
 
   function showError(message) {
     clearTimeout(timer);
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (!container) return;
     container.innerHTML =
       '<div class="turnstile-error">' +
         '<span class="turnstile-error__text">' + message + '</span>' +
         '<button type="button" class="turnstile-retry" id="turnstile-retry-btn">重新加载验证</button>' +
       '</div>';
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     document.getElementById('turnstile-retry-btn').onclick = function() {
       autoRetried = false;
       retry();
@@ -112,61 +111,70 @@ window.TurnstileBox = (function() {
     }, LOAD_TIMEOUT_MS);
   }
 
-  function render() {
-    if (!container || !window.turnstile || rendered) return;
-    // 保留占位提示，验证框 iframe 出现后再隐藏，避免空白等待
-    widgetEl = document.createElement('div');
-    widgetEl.className = 'turnstile-widget';
-    container.appendChild(widgetEl);
-    try {
-      // 不指定 size/appearance，与改版前隐式渲染的默认参数保持一致
-      widgetId = turnstile.render(widgetEl, {
-        sitekey: siteKey(),
-        callback: function(t) { hidePlaceholder(); clearTimeout(timer); setToken(t); },
-        'before-interactive-callback': hidePlaceholder,
-        'expired-callback': function() {
-          setToken('');
-          if (window.Toast) Toast.warning('验证已过期，请重新验证');
-        },
-        'error-callback': function() {
-          rendered = false;
-          if (!autoRetried) {
-            autoRetried = true;
-            setTimeout(retry, 1000);
-          } else {
-            showError('人机验证加载失败，请重试');
-          }
-        },
-        'unsupported-callback': function() {
-          rendered = false;
-          showError('当前浏览器不支持人机验证，请更换浏览器后重试');
-        }
-      });
-      rendered = true;
-      watchWidget();
-    } catch (e) {
-      rendered = false;
-      showError('人机验证加载失败，请重试');
+  // 重试/重置时重建 widget：api.js 已就绪则显式渲染新元素（动态元素
+  // 不会被隐式扫描），未就绪则重新拉取 api.js，由其隐式扫描渲染。
+  function rebuild() {
+    var key = siteKey();
+    setToken('');
+    container.innerHTML =
+      '<div class="turnstile-loading"><span class="turnstile-spinner"></span>人机验证加载中…</div>' +
+      '<div class="cf-turnstile"></div>';
+    startTimeout();
+    watchWidget();
+    var el = container.querySelector('.cf-turnstile');
+    if (window.turnstile && turnstile.render) {
+      try {
+        turnstile.render(el, {
+          sitekey: key,
+          callback: onCallback,
+          'error-callback': onErrorCallback,
+          'expired-callback': onExpiredCallback
+        });
+        return;
+      } catch (e) { /* 落到重新拉取 api.js */ }
     }
+    el.setAttribute('data-sitekey', key);
+    el.setAttribute('data-callback', 'turnstileCallback');
+    el.setAttribute('data-error-callback', 'turnstileErrorCallback');
+    el.setAttribute('data-expired-callback', 'turnstileExpiredCallback');
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    s.defer = true;
+    s.onerror = function() { showError('人机验证加载失败，请检查网络后重试'); };
+    document.head.appendChild(s);
   }
 
   function retry() {
     if (!container) return;
-    rendered = false;
-    setToken('');
-    container.innerHTML =
-      '<div class="turnstile-loading"><span class="turnstile-spinner"></span>人机验证加载中…</div>';
-    startTimeout();
-    if (window.turnstile) {
-      render();
+    rebuild();
+  }
+
+  function onCallback(t) {
+    hidePlaceholder();
+    clearTimeout(timer);
+    setToken(t);
+  }
+
+  function onErrorCallback(code) {
+    if (window.console) console.warn('[turnstile] error-callback', code);
+    if (!autoRetried) {
+      autoRetried = true;
+      setTimeout(retry, 1000);
     } else {
-      // api.js 没加载成功，重新拉取
-      var s = document.createElement('script');
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileApiLoad&render=explicit';
-      s.async = true;
-      s.onerror = function() { showError('人机验证加载失败，请检查网络后重试'); };
-      document.head.appendChild(s);
+      showError('人机验证加载失败，请重试');
     }
+  }
+
+  function onExpiredCallback() {
+    setToken('');
+    if (window.Toast) Toast.warning('验证已过期，请重新验证');
+  }
+
+  // api.js 脚本本身加载失败（网络/被拦截）：立即提示重试，不干等超时
+  function apiError() {
+    if (!container || token || widgetShown()) return;
+    showError('人机验证加载失败，请检查网络后重试');
   }
 
   function init() {
@@ -181,10 +189,15 @@ window.TurnstileBox = (function() {
       return;
     }
 
+    // 组件加载前验证已完成（head 内联回调暂存的 token）
+    if (window.__turnstilePendingToken) {
+      onCallback(window.__turnstilePendingToken);
+      return;
+    }
     syncButton();
+    if (window.__turnstileApiError) { apiError(); return; }
     startTimeout();
-    if (window.__turnstileApiReady || window.turnstile) render();
-    // 否则等 head 中 api.js 的 onload 回调触发 _apiLoaded
+    watchWidget();
   }
 
   document.addEventListener('DOMContentLoaded', init);
@@ -193,14 +206,13 @@ window.TurnstileBox = (function() {
     getToken: function() { return token || ''; },
     syncButton: syncButton,
     reset: function() {
-      setToken('');
-      if (window.turnstile && widgetId !== null) {
-        try { turnstile.reset(widgetId); } catch (e) { /* 重置失败等用户重试 */ }
-      }
-      syncButton();
+      if (!container || isLocalDev()) { setToken(''); syncButton(); return; }
+      autoRetried = false;
+      rebuild();
     },
-    _apiLoaded: function() {
-      if (container) render();
-    }
+    _callback: onCallback,
+    _errorCallback: onErrorCallback,
+    _expiredCallback: onExpiredCallback,
+    _apiError: apiError
   };
 })();
