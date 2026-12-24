@@ -110,15 +110,10 @@
   --memorial-filter: none;
 }
 
-/* 纪念日黑白模式 - 全站灰度效果，覆盖所有元素和背景 */
+/* 纪念日黑白模式 - 只在根元素加一层灰度覆盖全站。
+   不要对通配符 * 加 filter：body 等非根元素带 filter 会成为 fixed 后代的包含块，
+   顶部导航会被推下露出约 64px 空白条且随滚动滚走；根元素 filter 无此问题。 */
 html.memorial-mode {
-  filter: grayscale(100%) !important;
-  -webkit-filter: grayscale(100%) !important;
-}
-
-html.memorial-mode *,
-html.memorial-mode *::before,
-html.memorial-mode *::after {
   filter: grayscale(100%) !important;
   -webkit-filter: grayscale(100%) !important;
   transition: filter 0.6s ease, -webkit-filter 0.6s ease;
