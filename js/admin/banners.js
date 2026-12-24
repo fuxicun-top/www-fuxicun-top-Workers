@@ -19,14 +19,30 @@
   // 加载轮播图列表
   // ==============================
   async function loadBanners() {
+    var tbody = document.getElementById('banners-tbody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;" role="status">' +
+      '<span class="panel-loading__spinner" style="display:inline-block;vertical-align:middle;margin-right:10px;" aria-hidden="true"></span>' +
+      '轮播图数据加载中…</td></tr>';
     try {
       var result = await API.get('/admin/banners');
       if (result.success) {
         renderBanners(result.data);
+      } else {
+        showBannersError('轮播图数据加载失败，请重试。');
       }
     } catch (e) {
-      Toast.error('加载轮播图失败');
+      showBannersError('轮播图数据加载失败：' + e.message + '，请重试。');
     }
+  }
+
+  function showBannersError(message) {
+    var tbody = document.getElementById('banners-tbody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;">' +
+      '<p style="color:var(--color-danger);margin-bottom:14px;"></p>' +
+      '<button type="button" class="btn btn-primary" id="banners-retry" style="min-height:44px;padding:10px 26px;">重新加载</button>' +
+      '</td></tr>';
+    tbody.querySelector('p').textContent = message;
+    document.getElementById('banners-retry').onclick = loadBanners;
   }
 
   // ==============================

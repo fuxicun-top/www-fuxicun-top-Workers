@@ -32,6 +32,7 @@
   }
 
   async function loadProfile() {
+    Utils.showLoading('#profile-main', '个人资料加载中…');
     try {
       var result = await API.get('/auth/me');
       if (result.success) {
@@ -52,11 +53,12 @@
         } else {
           document.getElementById('avatar-initial').textContent = (user.display_name || user.username || 'U').charAt(0).toUpperCase();
         }
+        Utils.hideLoading('#profile-main');
       } else {
-        Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
+        Utils.showLoadError('#profile-main', '个人资料加载失败，表单已锁定，请重试。', loadProfile);
       }
     } catch (e) {
-      Toast.error('加载个人信息失败，请刷新重试（保存已禁用）');
+      Utils.showLoadError('#profile-main', '个人资料加载失败：' + e.message + '。表单已锁定，请重试。', loadProfile);
     }
   }
 

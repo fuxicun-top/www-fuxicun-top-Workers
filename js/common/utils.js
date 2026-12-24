@@ -122,7 +122,87 @@ var Utils = (function() {
     return pages;
   }
 
+
+  // ---------- 数据加载提示 ----------
+  // 容器内需有 .panel-loading 遮罩（HTML 里预置，首屏即显示）；
+  // 没有则自动创建。host 可传元素或选择器。
+  function loadingHost(host) {
+    return typeof host === 'string' ? document.querySelector(host) : host;
+  }
+
+  function loadingOverlay(hostEl) {
+    if (!hostEl) return null;
+    var overlay = hostEl.querySelector('[data-panel-loading]');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.className = 'panel-loading';
+      overlay.setAttribute('data-panel-loading', '');
+      overlay.setAttribute('role', 'status');
+      overlay.setAttribute('aria-live', 'polite');
+      overlay.innerHTML = '<span class="panel-loading__spinner" aria-hidden="true"></span>' +
+        '<span class="panel-loading__text"></span>';
+      hostEl.appendChild(overlay);
+    }
+    return overlay;
+  }
+
+  function setFormInert(hostEl, inert) {
+    if (!hostEl) return;
+    // 遮罩挡指针，inert 挡键盘 Tab，避免加载中误填表单
+    hostEl.querySelectorAll('form, .editor-form, .panel-form, [data-loading-inert]').forEach(function(el) {
+      if ('inert' in el) el.inert = inert;
+    });
+  }
+
+  function showLoading(host, text) {
+    var hostEl = loadingHost(host);
+    var overlay = loadingOverlay(hostEl);
+    if (!overlay) return;
+    hostEl.classList.add('panel-loading-host');
+    hostEl.setAttribute('aria-busy', 'true');
+    overlay.classList.remove('panel-loading--error');
+    overlay.hidden = false;
+    overlay.innerHTML = '<span class="panel-loading__spinner" aria-hidden="true"></span>' +
+      '<span class="panel-loading__text"></span>';
+    overlay.querySelector('.panel-loading__text').textContent = text || '数据加载中…';
+    setFormInert(hostEl, true);
+  }
+
+  function hideLoading(host) {
+    var hostEl = loadingHost(host);
+    if (!hostEl) return;
+    var overlay = hostEl.querySelector('[data-panel-loading]');
+    if (overlay) overlay.hidden = true;
+    hostEl.removeAttribute('aria-busy');
+    setFormInert(hostEl, false);
+  }
+
+  function showLoadError(host, message, onRetry, retryLabel) {
+    var hostEl = loadingHost(host);
+    var overlay = loadingOverlay(hostEl);
+    if (!overlay) return;
+    hostEl.classList.add('panel-loading-host');
+    hostEl.removeAttribute('aria-busy');
+    overlay.classList.add('panel-loading--error');
+    overlay.hidden = false;
+    overlay.innerHTML = '<span class="panel-loading__icon" aria-hidden="true">⚠️</span>' +
+      '<span class="panel-loading__text"></span>' +
+      '<button type="button" class="btn btn-primary panel-loading__retry"></button>';
+    overlay.querySelector('.panel-loading__text').textContent = message || '数据加载失败，请重试';
+    setFormInert(hostEl, true);
+    var btn = overlay.querySelector('.panel-loading__retry');
+    btn.textContent = retryLabel || '重新加载';
+    btn.onclick = function() {
+      if (typeof onRetry === 'function') onRetry();
+      else window.location.reload();
+    };
+    btn.focus();
+  }
+
   return {
+    showLoading: showLoading,
+    hideLoading: hideLoading,
+    showLoadError: showLoadError,
     formatDate: formatDate,
     formatDateTime: formatDateTime,
     timeAgo: timeAgo,

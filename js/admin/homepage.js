@@ -26,10 +26,16 @@
   }
 
   async function loadModules() {
+    var container = document.getElementById('module-list');
+    if (container) {
+      container.innerHTML = '<p style="text-align:center;color:var(--color-text-secondary);padding:40px;" role="status">' +
+        '<span class="panel-loading__spinner" style="display:inline-block;vertical-align:middle;margin-right:10px;" aria-hidden="true"></span>' +
+        '首页配置加载中…</p>';
+    }
     try {
       var result = await API.get('/admin/home-modules');
       if (!result.success) {
-        Toast.error('加载配置失败');
+        showModulesError('首页配置加载失败，请重试。');
         return;
       }
       modulesList = result.data.modules || [];
@@ -43,8 +49,19 @@
 
       renderModuleList();
     } catch (e) {
-      Toast.error('加载配置失败: ' + e.message);
+      showModulesError('首页配置加载失败：' + e.message + '，请重试。');
     }
+  }
+
+  function showModulesError(message) {
+    var container = document.getElementById('module-list');
+    if (!container) return;
+    container.innerHTML = '<div style="text-align:center;padding:40px;">' +
+      '<p style="color:var(--color-danger);margin-bottom:14px;"></p>' +
+      '<button type="button" class="btn btn-primary" id="modules-retry" style="min-height:44px;padding:10px 26px;">重新加载</button>' +
+      '</div>';
+    container.querySelector('p').textContent = message;
+    document.getElementById('modules-retry').onclick = loadModules;
   }
 
   function renderModuleList() {

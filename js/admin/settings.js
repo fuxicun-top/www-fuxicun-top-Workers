@@ -127,6 +127,7 @@
   }
 
   async function loadConfig() {
+    Utils.showLoading('#settings-card', '网站设置加载中…');
     try {
       var result = await API.get('/admin/config');
       if (result.success) {
@@ -177,11 +178,12 @@
         if (cacheEnabled) {
           cacheEnabled.checked = data.cache_enabled !== 'false'; // 默认启用
         }
+        Utils.hideLoading('#settings-card');
       } else {
-        Toast.error('加载配置失败，请刷新重试（保存已禁用）');
+        Utils.showLoadError('#settings-card', '网站设置加载失败，表单已锁定，不会覆盖现有配置，请重试。', loadConfig);
       }
     } catch (e) {
-      Toast.error('加载配置失败，请刷新重试（保存已禁用）');
+      Utils.showLoadError('#settings-card', '网站设置加载失败：' + e.message + '。表单已锁定，不会覆盖现有配置，请重试。', loadConfig);
     }
   }
 

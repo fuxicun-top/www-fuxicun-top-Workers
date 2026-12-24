@@ -6,15 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <title>编辑文章 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261223-2">
-  <link rel="stylesheet" href="/css/components/article-editor.css?v=20261223-2">
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-1">
+  <link rel="stylesheet" href="/css/components/article-editor.css?v=20261224-1">
   <style>
     /* 文章编辑页：手机自适应、输入全宽、按钮触控 >= 44px */
     .editor-page { max-width: 1200px; }
@@ -45,7 +45,9 @@
       <main class="admin-content editor-page">
         <h1 class="editor-page__title" id="page-title">新建文章</h1>
 
-        <div class="editor-form">
+        <div class="panel-loading-host" id="edit-card">
+          <div class="panel-loading" data-panel-loading role="status" aria-live="polite"><span class="panel-loading__spinner" aria-hidden="true"></span><span class="panel-loading__text">文章数据加载中…</span></div>
+        <div class="editor-form" inert>
           <div class="form-group">
             <label class="form-label" for="article-title">文章标题 <span style="color:#c62828;">*</span></label>
             <input type="text" class="form-input" id="article-title" placeholder="请输入文章标题" maxlength="200">
@@ -95,18 +97,19 @@
             <button type="button" class="btn btn-primary" id="btn-publish">发布文章</button>
           </div>
         </div>
+        </div>
       </main>
     </div>
   </div>
 
-  <script src="/js/common/config.js?v=20261223-2"></script>
-  <script src="/js/common/storage.js?v=20261223-2"></script>
-  <script src="/js/common/utils.js?v=20261223-2"></script>
-  <script src="/js/common/api.js?v=20261223-2"></script>
-  <script src="/js/common/auth.js?v=20261223-2"></script>
-  <script src="/js/common/toast.js?v=20261223-2"></script>
-  <script src="/js/admin/admin.js?v=20261223-2"></script>
-  <script src="/js/components/article-editor.js?v=20261223-2"></script>
-  <script src="/js/admin/article-edit.js?v=20261223-2"></script>
+  <script src="/js/common/config.js?v=20261224-1"></script>
+  <script src="/js/common/storage.js?v=20261224-1"></script>
+  <script src="/js/common/utils.js?v=20261224-1"></script>
+  <script src="/js/common/api.js?v=20261224-1"></script>
+  <script src="/js/common/auth.js?v=20261224-1"></script>
+  <script src="/js/common/toast.js?v=20261224-1"></script>
+  <script src="/js/admin/admin.js?v=20261224-1"></script>
+  <script src="/js/components/article-editor.js?v=20261224-1"></script>
+  <script src="/js/admin/article-edit.js?v=20261224-1"></script>
 </body>
 </html>

@@ -73,9 +73,15 @@
     });
 
     // 先分类、后文章，最后检查本地草稿（避免恢复提示覆盖服务端内容）
+    retryLoad();
+  }
+
+  function retryLoad() {
+    Utils.showLoading('#edit-card', '文章数据加载中…');
+    setSaveDisabled(true);
     loadCategories()
       .then(loadArticle)
-      .then(function() { editor.checkDraft(); });
+      .then(function() { if (articleLoaded) editor.checkDraft(); });
   }
 
   function setSaveDisabled(disabled) {
@@ -88,6 +94,7 @@
       var result = await API.get('/categories');
       if (result.success) {
         var select = $('category-select');
+        select.length = 1; // 重试时先清空，避免分类重复
         result.data.forEach(function(cat) {
           var option = document.createElement('option');
           option.value = cat.id;
@@ -115,12 +122,13 @@
         editor.setValue(ArticleEditor.htmlToMarkdown(article.content || ''), { silent: true });
         if (article.category_id) $('category-select').value = article.category_id;
         setCover(article.cover_image || '');
+        Utils.hideLoading('#edit-card');
       } else {
-        Toast.error('文章不存在（保存已禁用）');
-        setTimeout(function() { window.location.href = '/user/articles.html'; }, 1200);
+        Utils.showLoadError('#edit-card', '文章不存在或已被删除，无法编辑。',
+          function() { window.location.href = '/user/articles.html'; }, '返回我的文章');
       }
     } catch (e) {
-      Toast.error('加载文章失败，保存已禁用，请刷新重试: ' + e.message);
+      Utils.showLoadError('#edit-card', '文章数据加载失败：' + e.message + '。表单已锁定，不会覆盖原文，请重试。', retryLoad);
     }
   }
 
