@@ -78,7 +78,7 @@ window.TurnstileBox = (function() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function() {
       if (widgetShown()) hidePlaceholder();
-    }, 150);
+    }, 50);
   }
 
   function showError(message) {
@@ -200,7 +200,13 @@ window.TurnstileBox = (function() {
     watchWidget();
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  // 脚本在 body 末尾、容器已解析：立即初始化监听占位，不等 DOMContentLoaded
+  // （手机上其他脚本拖慢 DCL 时，占位会与验证框同屏）；CSS :has 为第一道保险
+  if (document.readyState === 'loading' && !document.getElementById('turnstile-container')) {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 
   return {
     getToken: function() { return token || ''; },
