@@ -20,6 +20,10 @@
   // 加载分类列表
   // ==============================
   async function loadCategories() {
+    var tbody = document.getElementById('categories-tbody');
+    if (tbody && !tbody.querySelector('tr[data-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(6, 5);
+    }
     try {
       var result = await API.get('/admin/categories');
       if (result.success) {
@@ -38,9 +42,10 @@
   // ==============================
   function renderCategories(categories) {
     var tbody = document.getElementById('categories-tbody');
+    tbody.removeAttribute('aria-busy');
 
     if (!categories || categories.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;">暂无分类</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(6, '📁', '暂无分类', '点击右上角「添加分类」创建第一个分类');
       return;
     }
 
@@ -259,18 +264,25 @@
       return;
     }
 
-    Modal.confirm('确定要删除分类「' + (name || id) + '」吗？', async function() {
+    Utils.confirmDelete({
+      key: 'category-delete-' + id,
+      title: '删除分类',
+      message: '确定要删除分类「' + (name || id) + '」吗？',
+      detail: '删除后该分类将不再显示，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.del('/admin/categories/' + id);
-        if (result.success) {
-          Toast.success('分类删除成功');
-          loadCategories();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error(e.message);
+        Toast.error('删除失败，分类未删除：' + e.message);
+        return false;
       }
+      Toast.success('分类「' + (name || id) + '」已删除');
+      // 局部移除该行（淡出），再用本地数据重渲染修正上下移按钮状态，不重新拉列表
+      var row = document.querySelector('#categories-tbody tr[data-id="' + id + '"]');
+      currentCategories = currentCategories.filter(function(c) { return c.id !== id; });
+      Utils.fadeRemove(row, function() { renderCategories(currentCategories); });
+      return true;
     });
   };
 

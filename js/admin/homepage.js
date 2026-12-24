@@ -28,9 +28,9 @@
   async function loadModules() {
     var container = document.getElementById('module-list');
     if (container) {
-      container.innerHTML = '<p style="text-align:center;color:var(--color-text-secondary);padding:40px;" role="status">' +
-        '<span class="panel-loading__spinner" style="display:inline-block;vertical-align:middle;margin-right:10px;" aria-hidden="true"></span>' +
-        '首页配置加载中…</p>';
+      if (!container.querySelector('.module-item')) {
+        container.innerHTML = Utils.skeletonList(5);
+      }
     }
     try {
       var result = await API.get('/admin/home-modules');
@@ -70,9 +70,10 @@
   function renderModuleList() {
     var container = document.getElementById('module-list');
     if (!container) return;
+    container.removeAttribute('aria-busy');
 
     if (modulesList.length === 0) {
-      container.innerHTML = '<p style="text-align:center;color:var(--color-text-placeholder);padding:40px;">暂无模块，点击"添加模块"开始配置首页</p>';
+      container.innerHTML = Utils.emptyStateHtml('🏠', '暂无模块', '点击「添加模块」开始配置首页');
       return;
     }
 
@@ -227,21 +228,26 @@
     });
   }
 
-  async function deleteModule(id, title) {
-    if (!confirm('确定删除模块「' + (title || id) + '」吗？删除后首页将不再显示该模块。')) return;
-    await Utils.inFlight('module-delete-' + id, async function() {
+  function deleteModule(id, title) {
+    Utils.confirmDelete({
+      key: 'module-delete-' + id,
+      title: '删除首页模块',
+      message: '确定删除模块「' + (title || id) + '」吗？',
+      detail: '删除后首页将不再显示该模块，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.delete('/admin/home-modules/' + id);
-        if (result.success) {
-          modulesList = modulesList.filter(function(m) { return m.id !== id; });
-          renderModuleList();
-          Toast.success('模块「' + (title || id) + '」已删除');
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error('删除失败：' + e.message);
+        Toast.error('删除失败，模块未删除：' + e.message);
+        return false;
       }
+      Toast.success('模块「' + (title || id) + '」已删除');
+      // 局部移除该模块（淡出），再用本地数据重渲染修正上下移状态，不重新拉列表
+      var item = document.querySelector('.module-item[data-id="' + id + '"]');
+      modulesList = modulesList.filter(function(m) { return m.id !== id; });
+      Utils.fadeRemove(item, function() { renderModuleList(); });
+      return true;
     });
   }
 

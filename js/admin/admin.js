@@ -103,8 +103,17 @@ var Admin = (function() {
         hh + ':' + mm + ':' + ss + '</span>' +
         '<button type="button" class="btn btn-outline btn-sm" id="admin-refresh-btn" title="重新加载本页数据">↻ 刷新</button>';
       right.insertBefore(wrap, right.firstChild);
-      document.getElementById('admin-refresh-btn').onclick = function() {
-        if (window.__unsavedContent && !window.confirm('当前页面有未保存的内容，刷新将丢失，确定刷新吗？')) return;
+      document.getElementById('admin-refresh-btn').onclick = async function() {
+        if (window.__unsavedContent) {
+          var okRefresh = await Utils.confirmActionPromise({
+            title: '刷新页面',
+            message: '当前页面有未保存的内容，刷新将丢失，确定刷新吗？',
+            confirmText: '确定刷新',
+            danger: true,
+            key: 'admin-refresh-confirm'
+          });
+          if (!okRefresh) return;
+        }
         window.location.reload();
       };
     }

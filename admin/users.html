@@ -6,16 +6,16 @@
   <meta name="robots" content="noindex, nofollow">
   <title>用户管理 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-5">
   <style>
     /* 批量操作栏样式 */
     .batch-bar { display: none; align-items: center; gap: 12px; padding: 12px 16px; background: #e3f2fd; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
@@ -70,8 +70,12 @@
                 <th>操作</th>
               </tr>
             </thead>
-            <tbody id="users-tbody">
-              <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--color-text-placeholder);">加载中...</td></tr>
+            <tbody id="users-tbody" aria-busy="true">
+              <tr class="skeleton-row" aria-hidden="true"><td><span class="panel-skeleton skeleton-line skeleton-line--short"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td></tr>
+              <tr class="skeleton-row" aria-hidden="true"><td><span class="panel-skeleton skeleton-line skeleton-line--short"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td></tr>
+              <tr class="skeleton-row" aria-hidden="true"><td><span class="panel-skeleton skeleton-line skeleton-line--short"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td></tr>
+              <tr class="skeleton-row" aria-hidden="true"><td><span class="panel-skeleton skeleton-line skeleton-line--short"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td></tr>
+              <tr class="skeleton-row" aria-hidden="true"><td><span class="panel-skeleton skeleton-line skeleton-line--short"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td><td><span class="panel-skeleton skeleton-line"></span></td></tr>
             </tbody>
           </table>
           <div class="table-pagination">
@@ -83,16 +87,16 @@
     </div>
   </div>
 
-  <script src="/js/common/config.js?v=20261224-4"></script>
-  <script src="/js/common/storage.js?v=20261224-4"></script>
-  <script src="/js/common/utils.js?v=20261224-4"></script>
-  <script src="/js/common/api.js?v=20261224-4"></script>
-  <script src="/js/common/auth.js?v=20261224-4"></script>
-  <script src="/js/common/toast.js?v=20261224-4"></script>
-  <script src="/js/components/form.js?v=20261224-4"></script>
-  <script src="/js/components/modal.js?v=20261224-4"></script>
-  <script src="/js/components/pagination.js?v=20261224-4"></script>
-  <script src="/js/admin/admin.js?v=20261224-4"></script>
-  <script src="/js/admin/users.js?v=20261224-4"></script>
+  <script src="/js/common/config.js?v=20261224-5"></script>
+  <script src="/js/common/storage.js?v=20261224-5"></script>
+  <script src="/js/common/utils.js?v=20261224-5"></script>
+  <script src="/js/common/api.js?v=20261224-5"></script>
+  <script src="/js/common/auth.js?v=20261224-5"></script>
+  <script src="/js/common/toast.js?v=20261224-5"></script>
+  <script src="/js/components/form.js?v=20261224-5"></script>
+  <script src="/js/components/modal.js?v=20261224-5"></script>
+  <script src="/js/components/pagination.js?v=20261224-5"></script>
+  <script src="/js/admin/admin.js?v=20261224-5"></script>
+  <script src="/js/admin/users.js?v=20261224-5"></script>
 </body>
 </html>

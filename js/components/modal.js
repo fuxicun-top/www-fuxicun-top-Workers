@@ -23,7 +23,8 @@ var Modal = (function() {
     if (options.key) backdrop.dataset.modalKey = options.key;
 
     var modal = document.createElement('div');
-    modal.className = 'modal' + (options.className ? ' ' + options.className : '');
+    modal.className = 'modal' + (options.danger ? ' modal--danger' : '') +
+      (options.className ? ' ' + options.className : '');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     if (options.contentWidth) {
@@ -45,7 +46,8 @@ var Modal = (function() {
         html += '<button type="button" class="btn btn-outline" data-modal-close>' + Utils.escapeHtml(options.cancelText || '取消') + '</button>';
       }
       if (showConfirm) {
-        html += '<button type="button" class="btn btn-primary modal-confirm-btn">' + Utils.escapeHtml(options.confirmText || '确定') + '</button>';
+        html += '<button type="button" class="btn ' + (options.danger ? 'btn-danger' : 'btn-primary') +
+          ' modal-confirm-btn">' + Utils.escapeHtml(options.confirmText || '确定') + '</button>';
       }
       html += '</div>';
     }
@@ -142,6 +144,15 @@ var Modal = (function() {
       if (e.target === backdrop) closeThis();
     };
 
+    // 焦点落点：危险操作默认聚焦「取消」防误触回车；
+    // 普通弹窗不抢焦点，避免打断调用方对输入框的聚焦
+    if (options.danger) {
+      setTimeout(function() {
+        var target = backdrop.querySelector('[data-modal-close].btn');
+        if (target && target.focus) target.focus();
+      }, 30);
+    }
+
     return backdrop;
   }
 
@@ -165,10 +176,12 @@ var Modal = (function() {
     return show({
       key: options.key || ('confirm:' + message),
       title: options.title || '确认操作',
-      content: '<div class="modal-confirm"><div class="modal-icon">&#9888;</div><p class="modal-message">' + Utils.escapeHtml(message) + '</p></div>',
+      content: '<div class="modal-confirm"><div class="modal-icon">&#9888;</div><p class="modal-message">' +
+        Utils.escapeHtml(message).replace(/\n/g, '<br>') + '</p></div>',
       onConfirm: onConfirm,
       confirmText: options.confirmText || '确定',
       cancelText: options.cancelText || '取消',
+      danger: !!options.danger,
       className: 'modal-confirm'
     });
   }
@@ -186,11 +199,24 @@ var Modal = (function() {
     else backdrop.remove();
   }
 
+  // 按 key 关闭指定弹窗（如下层详情弹窗上叠了确认弹窗时，只关详情）
+  function closeByKey(key) {
+    for (var i = stack.length - 1; i >= 0; i--) {
+      if (stack[i].dataset.modalKey === key) {
+        if (stack[i]._modalClose) stack[i]._modalClose(true);
+        else stack[i].remove();
+        return true;
+      }
+    }
+    return false;
+  }
+
   return {
     show: show,
     showLoading: showLoading,
     confirm: confirm,
     close: close,
+    closeByKey: closeByKey,
     hasUnsaved: hasUnsaved
   };
 })();

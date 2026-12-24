@@ -1405,3 +1405,446 @@ body .log-pagination {
   .module-item__actions { flex-wrap: wrap; }
   .module-item__btn { min-height: 44px; }
 }
+
+/* ========================================
+ * 2026-12-24 UI/加载打磨层（后台 + 用户中心）
+ * 参考成熟开源后台的通用模式（AdminLTE 卡片层级、Arco Design Pro
+ * 骨架屏与空状态、Element Plus Admin 表格/弹窗反馈、Tabler
+ * 克制的边框阴影与间距），原生 CSS 实现，不引框架与外部 CDN。
+ * 只覆盖视觉与动效，不改布局结构与功能逻辑。
+ * ======================================== */
+
+/* ---------- 设计令牌（面板局部） ---------- */
+.admin-layout,
+.user-panel-layout {
+  --panel-radius: 14px;
+  --panel-border: #e6eae8;
+  --panel-shadow: 0 1px 2px rgba(16, 42, 32, 0.04), 0 4px 16px rgba(16, 42, 32, 0.05);
+  --panel-shadow-hover: 0 2px 4px rgba(16, 42, 32, 0.06), 0 10px 28px rgba(16, 42, 32, 0.09);
+  --panel-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ---------- 页面内容淡入 ---------- */
+@keyframes panel-content-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.admin-content > *,
+.user-panel-content > * {
+  animation: panel-content-in 0.32s var(--panel-ease, ease) both;
+}
+.admin-content > *:nth-child(2),
+.user-panel-content > *:nth-child(2) { animation-delay: 0.04s; }
+.admin-content > *:nth-child(3),
+.user-panel-content > *:nth-child(3) { animation-delay: 0.08s; }
+.admin-content > *:nth-child(n+4),
+.user-panel-content > *:nth-child(n+4) { animation-delay: 0.12s; }
+
+/* ---------- 卡片层级：圆角/边框/阴影/间距统一 ---------- */
+.panel-card,
+.user-card,
+.dashboard-panel,
+.stat-card,
+.log-stat-card,
+.data-table-wrapper,
+.my-article-card,
+.my-articles-empty {
+  border: 1px solid var(--panel-border, var(--color-border-light));
+  border-radius: var(--panel-radius, var(--radius-lg));
+  box-shadow: var(--panel-shadow, var(--shadow-sm));
+}
+a.stat-card,
+.dashboard-panel,
+.panel-card {
+  transition: box-shadow 0.22s var(--panel-ease, ease), transform 0.22s var(--panel-ease, ease),
+    border-color 0.22s ease;
+}
+a.stat-card:hover {
+  box-shadow: var(--panel-shadow-hover, var(--shadow-md));
+  transform: translateY(-2px);
+  border-color: #d3ddd7;
+}
+a.stat-card:active { transform: translateY(0); }
+.dashboard-panel__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-border, var(--color-border-light));
+}
+.dashboard-panel__title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--color-text-primary);
+}
+.dashboard-panel__more {
+  font-size: 13px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+}
+.stat-card__value { font-variant-numeric: tabular-nums; }
+.stat-card__label { margin-top: 2px; }
+
+/* ---------- 按钮反馈：hover / active / disabled / 焦点 ---------- */
+.admin-content .btn,
+.user-panel-content .btn,
+.modal .btn,
+.admin-header .btn,
+.user-panel-header .btn {
+  border-radius: 10px;
+  font-weight: 500;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+    box-shadow 0.18s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+.admin-content .btn:hover:not(:disabled),
+.user-panel-content .btn:hover:not(:disabled),
+.modal .btn:hover:not(:disabled) {
+  box-shadow: 0 4px 12px rgba(16, 42, 32, 0.10);
+}
+.admin-content .btn:active:not(:disabled),
+.user-panel-content .btn:active:not(:disabled),
+.modal .btn:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow: none;
+}
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.modal .btn-danger {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+.modal .btn-danger:hover:not(:disabled) { background: #b71c1c; border-color: #b71c1c; }
+
+/* ---------- 表格：行 hover、表头层级、粘性操作列 ---------- */
+.data-table th,
+.simple-table th {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--color-text-secondary);
+}
+.data-table tbody tr,
+.simple-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.data-table tbody tr:hover,
+.simple-table tbody tr:hover {
+  background: #f4f8f6;
+}
+.data-table td,
+.simple-table td { font-size: 13.5px; line-height: 1.55; }
+@media (min-width: 769px) {
+  /* 桌面端操作列粘性靠右，宽表不用横滑到底 */
+  .data-table th:last-child,
+  .data-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--color-bg-card, #fff);
+    box-shadow: -8px 0 10px -8px rgba(16, 42, 32, 0.16);
+  }
+  .data-table thead th:last-child { z-index: 3; background: var(--color-bg-page, #f7f7f7); }
+  .data-table tbody tr:hover td:last-child { background: #f4f8f6; }
+}
+
+/* ---------- 骨架屏变体 ---------- */
+.skeleton-row td { padding: 14px 12px !important; }
+.skeleton-line {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+}
+.skeleton-line--short { width: 45%; }
+.skeleton-card {
+  aspect-ratio: 1;
+  border-radius: var(--panel-radius, 12px);
+}
+.skeleton-list { padding: 8px 20px; }
+.skeleton-list__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--panel-border, var(--color-border-light));
+}
+.skeleton-list__item:last-child { border-bottom: none; }
+.skeleton-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.skeleton-list__lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dashboard-logs-skeleton { padding: 4px 0; }
+
+/* ---------- 空状态 ---------- */
+.panel-empty--inline { padding: 40px 20px; }
+.panel-empty__desc {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.panel-empty__icon { filter: saturate(0.85); }
+
+/* ---------- 确认弹窗（删除等危险操作） ---------- */
+.confirm-dialog { text-align: center; padding: 6px 2px 2px; }
+.confirm-dialog__icon { font-size: 40px; line-height: 1; margin-bottom: 12px; }
+.confirm-dialog__thumb {
+  width: 148px;
+  height: 148px;
+  margin: 0 auto 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--panel-border, var(--color-border-light));
+  background: var(--color-bg-page);
+}
+.confirm-dialog__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.confirm-dialog__message {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.confirm-dialog__detail {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  background: #fdf3f3;
+  border: 1px solid #f3d9d9;
+  border-radius: 10px;
+  padding: 10px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.modal--danger .modal-title { color: #b71c1c; }
+
+/* ---------- 弹窗 / Toast 动效 ---------- */
+.modal-backdrop { backdrop-filter: blur(2px); }
+.modal-backdrop .modal {
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(10, 30, 22, 0.22);
+}
+.toast-container > div {
+  border: 1px solid var(--panel-border, #e6eae8);
+  border-radius: 12px !important;
+  box-shadow: 0 10px 30px rgba(10, 30, 22, 0.16) !important;
+}
+
+/* ---------- 列表条目局部移除淡出 ---------- */
+.list-item-removing {
+  opacity: 0 !important;
+  transform: scale(0.97);
+  transition: opacity 0.26s ease, transform 0.26s ease !important;
+  pointer-events: none;
+}
+tr.list-item-removing { transform: none; }
+tr.list-item-removing td { opacity: 0; transition: opacity 0.26s ease; }
+
+/* ---------- 侧边栏：选中态/分组层级 ---------- */
+.sidebar-menu { padding: 10px 10px 16px; }
+.menu-group__title {
+  padding: 18px 12px 7px;
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  color: rgba(255, 255, 255, 0.42);
+}
+.menu-item {
+  border-radius: 10px;
+  margin: 2px 0;
+  padding: 0 12px;
+  position: relative;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.menu-item:hover { background: rgba(255, 255, 255, 0.09); }
+.menu-item--active {
+  background: var(--color-primary);
+  box-shadow: 0 6px 16px rgba(45, 106, 79, 0.35);
+  font-weight: 600;
+}
+.menu-item--active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: #95d5b2;
+}
+.admin-sidebar--collapsed .menu-item--active::before { left: -6px; }
+.user-panel-menu__item {
+  border-radius: 10px;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+/* ---------- 顶栏信息层级 ---------- */
+.admin-header,
+.user-panel-header {
+  border-bottom: 1px solid var(--panel-border, var(--color-border-light));
+  box-shadow: 0 1px 10px rgba(16, 42, 32, 0.05);
+}
+.admin-header__breadcrumb,
+.user-panel-header__breadcrumb {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.admin-header__toggle,
+.user-panel-header__toggle {
+  border-radius: 10px;
+  transition: background-color 0.18s ease, transform 0.12s ease;
+}
+.admin-header__toggle:active,
+.user-panel-header__toggle:active { transform: scale(0.94); }
+
+/* ---------- 细滚动条 ---------- */
+.admin-layout ::-webkit-scrollbar,
+.user-panel-layout ::-webkit-scrollbar,
+.modal::-webkit-scrollbar { width: 8px; height: 8px; }
+.admin-layout ::-webkit-scrollbar-thumb,
+.user-panel-layout ::-webkit-scrollbar-thumb,
+.modal::-webkit-scrollbar-thumb {
+  background: #c9d4ce;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.admin-layout ::-webkit-scrollbar-thumb:hover,
+.user-panel-layout ::-webkit-scrollbar-thumb:hover { background-color: #a9bcb1; }
+.admin-layout ::-webkit-scrollbar-track,
+.user-panel-layout ::-webkit-scrollbar-track { background: transparent; }
+.sidebar-menu::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.22); }
+.admin-layout *,
+.user-panel-layout * { scrollbar-width: thin; scrollbar-color: #c9d4ce transparent; }
+
+/* ---------- 媒体库卡片 ---------- */
+body .media-item {
+  border: 1px solid var(--panel-border, #e6eae8);
+  border-radius: var(--panel-radius, 12px);
+  box-shadow: var(--panel-shadow, var(--shadow-sm));
+  transition: transform 0.2s var(--panel-ease, ease), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+body .media-item:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--panel-shadow-hover, var(--shadow-md));
+  border-color: #cfe0d6;
+}
+body .media-item__delete {
+  width: 40px;
+  height: 40px;
+  top: 8px;
+  right: 8px;
+  font-size: 18px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+body .media-item__delete:hover { transform: scale(1.08); background: rgba(183, 28, 28, 0.95); }
+body .media-item__delete:active { transform: scale(0.96); }
+body .media-item__delete:disabled { opacity: 0.55; cursor: not-allowed; }
+body .media-upload-area {
+  border-radius: var(--panel-radius, 12px);
+  border-color: #cfdcd4;
+  background: #fbfdfc;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+body .media-upload-area:hover { background: var(--color-primary-bg); }
+
+/* ---------- 仪表盘：最新操作日志板块 ---------- */
+.dashboard-logs-panel { margin-top: 24px; }
+.dashboard-logs-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 28px;
+  padding: 6px 20px 12px;
+}
+.dashboard-log-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--panel-border, var(--color-border-light));
+  min-width: 0;
+}
+.dashboard-log-item__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+  background: var(--color-primary-bg);
+}
+.dashboard-log-item__icon--delete { background: #fdecec; }
+.dashboard-log-item__icon--create { background: #e8f5e9; }
+.dashboard-log-item__icon--update { background: #e3f2fd; }
+.dashboard-log-item__icon--status { background: #fff3e0; }
+.dashboard-log-item__main { flex: 1; min-width: 0; }
+.dashboard-log-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.dashboard-log-item__action { font-weight: 600; color: var(--color-text-primary); }
+.dashboard-log-item__user { color: var(--color-text-secondary); }
+.dashboard-log-item__time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-text-placeholder);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-log-item__detail {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-logs-state { padding: 12px 20px 20px; }
+@media (max-width: 1100px) {
+  .dashboard-logs-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  .dashboard-logs-panel { margin-top: 16px; }
+  .dashboard-logs-list { padding: 4px 16px 10px; }
+  .dashboard-log-item__time { margin-left: 0; }
+  .dashboard-log-item__detail { white-space: normal; overflow-wrap: anywhere; }
+  /* 手机触控目标 >= 44px（删除钮等小按钮） */
+  body .media-item__delete { width: 44px; height: 44px; }
+  .dashboard-panel__more { min-height: 44px; }
+}
+
+/* ---------- 减少动态效果偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .admin-content > *,
+  .user-panel-content > * { animation: none; }
+  a.stat-card:hover,
+  body .media-item:hover { transform: none; }
+  .list-item-removing { transition: none !important; }
+}

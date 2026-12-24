@@ -36,7 +36,7 @@ var PageArticles = (function() {
     var seq = ++loadSeq;
     var slug = currentSlug;
     var container = document.getElementById('article-list');
-    container.innerHTML = '<p style="color:var(--color-text-secondary);text-align:center;padding:24px;">⏳ 文章数据加载中…</p>';
+    container.innerHTML = Utils.skeletonList(4);
     try {
       var result = await API.get('/admin/page-articles?slug=' + slug);
       if (seq !== loadSeq || slug !== currentSlug) return;
@@ -90,9 +90,10 @@ var PageArticles = (function() {
 
   function renderArticleList(articles) {
     var container = document.getElementById('article-list');
+    container.removeAttribute('aria-busy');
     if (!articles || articles.length === 0) {
       container.innerHTML = renderEffectivePreview() +
-        '<p style="color:var(--color-text-secondary);text-align:center;padding:24px;">暂无配置条目，点击「+ 添加文章」可固定显示指定文章</p>';
+        Utils.emptyStateHtml('📄', '暂无配置条目', '点击「+ 添加文章」可固定显示指定文章');
       return;
     }
 
@@ -309,21 +310,61 @@ var PageArticles = (function() {
     }
   }
 
-  async function removeArticle(id, title) {
-    if (!confirm('确定删除页面文章条目「' + (title || id) + '」吗？')) return;
-    await Utils.inFlight('page-article-delete-' + id, async function() {
+  function removeArticle(id, title) {
+    Utils.confirmDelete({
+      key: 'page-article-delete-' + id,
+      title: '删除页面文章条目',
+      message: '确定删除页面文章条目「' + (title || id) + '」吗？',
+      detail: '删除后前台该位置将按自动补齐规则显示，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.delete('/admin/page-articles/' + id);
-        if (result.success) {
-          Toast.success('已删除条目「' + (title || id) + '」');
-          loadPageArticles();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error('删除失败：' + e.message);
+        Toast.error('删除失败，条目未删除：' + e.message);
+        return false;
       }
+      Toast.success('已删除条目「' + (title || id) + '」');
+      // 局部移除该条目（淡出），本地更新配置与前台预览，不重新拉全量数据
+      var slot = document.querySelector('.article-slot[data-id="' + id + '"]');
+      var deletedSlot = null;
+      if (currentData && currentData.articles) {
+        deletedSlot = currentData.articles.find(function(a) { return a.id === id; }) || null;
+        currentData.articles = currentData.articles.filter(function(a) { return a.id !== id; });
+        recomputeEffectiveLocally(deletedSlot);
+      }
+      Utils.fadeRemove(slot, function() {
+        renderArticleList(currentData ? currentData.articles : []);
+      });
+      return true;
     });
+  }
+
+  // 删除条目后本地重算「前台实际显示」预览：去掉被删条目对应的预览项，
+  // 不足 3 条时用本地已有的分类文章列表按最新顺序补齐（与服务端规则一致）。
+  function recomputeEffectiveLocally(deletedSlot) {
+    if (!currentData || !currentData.effectiveArticles) return;
+    var effective = currentData.effectiveArticles.slice();
+    if (deletedSlot) {
+      var idx = -1;
+      if (deletedSlot.mode === 'manual' && deletedSlot.article_id) {
+        idx = effective.findIndex(function(a) {
+          return a.id === deletedSlot.article_id && a.source === 'manual';
+        });
+      } else {
+        idx = effective.findIndex(function(a) { return a.source === deletedSlot.mode; });
+      }
+      if (idx !== -1) effective.splice(idx, 1);
+    }
+    var used = effective.map(function(a) { return a.id; });
+    var pool = currentData.allArticles || [];
+    for (var i = 0; i < pool.length && effective.length < 3; i++) {
+      if (used.indexOf(pool[i].id) === -1) {
+        effective.push({ id: pool[i].id, title: pool[i].title, source: 'auto-fill' });
+        used.push(pool[i].id);
+      }
+    }
+    currentData.effectiveArticles = effective;
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -6,16 +6,16 @@
   <meta name="robots" content="noindex, nofollow">
   <title>媒体库 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-5">
   <style>
     /* 媒体库网格布局 */
     .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; padding: 16px 0; }
@@ -25,7 +25,7 @@
     .media-item__overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.7)); padding: 8px; color: #fff; font-size: 12px; }
     .media-item__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .media-item__size { opacity: 0.8; }
-    .media-item__delete { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; background: rgba(198,40,40,0.85); color: #fff; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 2; }
+    .media-item__delete { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; background: rgba(198,40,40,0.85); color: #fff; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 2; }
     .media-item:hover .media-item__delete { display: flex; }
     .media-upload-area { border: 2px dashed #ccc; border-radius: 8px; padding: 40px; text-align: center; color: #999; cursor: pointer; transition: all 0.2s; margin-bottom: 16px; }
     .media-upload-area:hover { border-color: var(--color-primary); color: var(--color-primary); }
@@ -65,8 +65,16 @@
         </div>
 
         <!-- 媒体网格 -->
-        <div class="media-grid" id="media-grid">
-          <p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">加载中...</p>
+        <div class="media-grid" id="media-grid" aria-busy="true" aria-label="媒体文件列表">
+          <!-- 首屏骨架屏，数据回来后由 media.js 替换 -->
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
+          <div class="media-item panel-skeleton" aria-hidden="true"></div>
         </div>
 
         <!-- 分页 -->
@@ -78,16 +86,16 @@
     </div>
   </div>
 
-  <script src="/js/common/config.js?v=20261224-4"></script>
-  <script src="/js/common/storage.js?v=20261224-4"></script>
-  <script src="/js/common/utils.js?v=20261224-4"></script>
-  <script src="/js/common/api.js?v=20261224-4"></script>
-  <script src="/js/common/auth.js?v=20261224-4"></script>
-  <script src="/js/common/toast.js?v=20261224-4"></script>
-  <script src="/js/components/form.js?v=20261224-4"></script>
-  <script src="/js/components/modal.js?v=20261224-4"></script>
-  <script src="/js/components/pagination.js?v=20261224-4"></script>
-  <script src="/js/admin/admin.js?v=20261224-4"></script>
-  <script src="/js/admin/media.js?v=20261224-4"></script>
+  <script src="/js/common/config.js?v=20261224-5"></script>
+  <script src="/js/common/storage.js?v=20261224-5"></script>
+  <script src="/js/common/utils.js?v=20261224-5"></script>
+  <script src="/js/common/api.js?v=20261224-5"></script>
+  <script src="/js/common/auth.js?v=20261224-5"></script>
+  <script src="/js/common/toast.js?v=20261224-5"></script>
+  <script src="/js/components/form.js?v=20261224-5"></script>
+  <script src="/js/components/modal.js?v=20261224-5"></script>
+  <script src="/js/components/pagination.js?v=20261224-5"></script>
+  <script src="/js/admin/admin.js?v=20261224-5"></script>
+  <script src="/js/admin/media.js?v=20261224-5"></script>
 </body>
 </html>

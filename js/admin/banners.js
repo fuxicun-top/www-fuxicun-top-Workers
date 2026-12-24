@@ -21,9 +21,9 @@
   // ==============================
   async function loadBanners() {
     var tbody = document.getElementById('banners-tbody');
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;" role="status">' +
-      '<span class="panel-loading__spinner" style="display:inline-block;vertical-align:middle;margin-right:10px;" aria-hidden="true"></span>' +
-      '轮播图数据加载中…</td></tr>';
+    if (!tbody.querySelector('tr[data-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(7, 4);
+    }
     try {
       var result = await API.get('/admin/banners');
       if (result.success) {
@@ -52,9 +52,10 @@
   // ==============================
   function renderBanners(banners) {
     var tbody = document.getElementById('banners-tbody');
+    tbody.removeAttribute('aria-busy');
 
     if (!banners || banners.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;">暂无轮播图</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(7, '🎠', '暂无轮播图', '点击右上角「添加轮播图」创建第一张轮播图');
       return;
     }
 
@@ -274,18 +275,27 @@
   // 删除轮播图
   // ==============================
   window.deleteBanner = function(id, title) {
-    Modal.confirm('确定要删除轮播图「' + (title || id) + '」吗？', async function() {
+    var banner = currentBanners.find(function(b) { return b.id === id; }) || {};
+    Utils.confirmDelete({
+      key: 'banner-delete-' + id,
+      title: '删除轮播图',
+      message: '确定要删除轮播图「' + (title || id) + '」吗？',
+      detail: '删除后首页将不再显示这张轮播图，此操作不可恢复。',
+      thumbnailUrl: banner.image_url || '',
+      thumbnailAlt: title || ''
+    }, async function() {
       try {
         var result = await API.del('/admin/banners/' + id);
-        if (result.success) {
-          Toast.success('轮播图删除成功');
-          loadBanners();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error(e.message);
+        Toast.error('删除失败，轮播图未删除：' + e.message);
+        return false;
       }
+      Toast.success('轮播图「' + (title || id) + '」已删除');
+      var row = document.querySelector('#banners-tbody tr[data-id="' + id + '"]');
+      currentBanners = currentBanners.filter(function(b) { return b.id !== id; });
+      Utils.fadeRemove(row, function() { renderBanners(currentBanners); });
+      return true;
     });
   };
 

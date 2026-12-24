@@ -16,6 +16,8 @@
   var currentStatus = '';
   var currentKeyword = '';
   var lastItemCount = 0;
+  var currentTotal = 0;
+  var currentPageSize = 12;
   var requestSeq = 0;
   var searchTimer = null;
 
@@ -187,6 +189,8 @@
       if (total === 0) currentPage = 1;
       else currentPage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
       lastItemCount = list.length;
+      currentTotal = total;
+      currentPageSize = pageSize;
       renderArticles(list);
       if (typeof Pagination !== 'undefined') {
         Pagination.render(document.getElementById('pagination'), total, page, pageSize, function(p) {
@@ -262,7 +266,7 @@
         ? '/article-detail.html?id=' + id
         : '/user/edit-article.html?id=' + id; // 未发布文章前台不可见，查看=进编辑页预览
       var viewText = article.status === 'published' ? '查看' : '预览';
-      return '<article class="my-article-card">' +
+      return '<article class="my-article-card" data-id="' + id + '">' +
         coverHtml +
         '<div class="my-article-card__body">' +
           '<div class="my-article-card__head">' +
@@ -282,35 +286,50 @@
         '<div class="my-article-card__actions">' +
           '<a href="' + viewHref + '" class="btn btn-outline btn-sm">' + viewText + '</a>' +
           '<a href="/user/edit-article.html?id=' + id + '" class="btn btn-outline btn-sm">编辑</a>' +
-          '<button type="button" class="btn btn-outline btn-sm btn-danger" data-action="delete" data-id="' + id + '">删除</button>' +
+          '<button type="button" class="btn btn-outline btn-sm btn-danger" data-action="delete" data-id="' + id + '" data-title="' + escapeAttr(title) + '">删除</button>' +
         '</div>' +
       '</article>';
     }).join('');
   }
 
-  async function deleteArticle(id, btn) {
+  function deleteArticle(id, btn) {
     if (!id) return;
-    if (!confirm('确定要删除这篇文章吗？删除后不可恢复。')) return;
-
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '删除中…';
-    }
-    try {
-      var result = await API.del('/user/articles/' + id);
-      if (result && result.success) {
-        Toast.success('删除成功');
-        // 本页只剩这一篇且不在第一页时，回退一页避免空页
-        if (lastItemCount <= 1 && currentPage > 1) currentPage -= 1;
-        loadArticles();
-      } else {
-        Toast.error((result && result.message) || '删除失败');
+    var title = (btn && btn.dataset && btn.dataset.title) || '';
+    Utils.confirmDelete({
+      key: 'my-article-delete-' + id,
+      title: '删除文章',
+      message: '确定要删除文章' + (title ? '「' + title + '」' : '') + '吗？',
+      detail: '删除后不可恢复。'
+    }, async function() {
+      if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+      try {
+        var result = await API.del('/user/articles/' + id);
+        if (!result || !result.success) throw new Error((result && result.message) || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，文章未删除：' + (e.message || '请稍后重试'));
         if (btn) { btn.disabled = false; btn.textContent = '删除'; }
+        return false;
       }
-    } catch (e) {
-      Toast.error(e.message || '删除失败');
-      if (btn) { btn.disabled = false; btn.textContent = '删除'; }
-    }
+      Toast.success('文章已删除');
+      // 只局部移除该卡片（淡出）并更新分页计数，不整表刷新
+      var card = document.querySelector('.my-article-card[data-id="' + id + '"]');
+      lastItemCount = Math.max(0, lastItemCount - 1);
+      currentTotal = Math.max(0, currentTotal - 1);
+      Utils.fadeRemove(card, function() {
+        var remaining = document.querySelectorAll('.my-article-card[data-id]:not(.list-item-removing)').length;
+        if (typeof Pagination !== 'undefined') {
+          Pagination.render(document.getElementById('pagination'), currentTotal, currentPage, currentPageSize, function(pg) {
+            currentPage = pg;
+            loadArticles();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+        var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+        if (nextPage !== null) { currentPage = nextPage; loadArticles(); }
+        else if (remaining === 0) renderArticles([]);
+      });
+      return true;
+    });
   }
 
   // 兼容旧内联调用

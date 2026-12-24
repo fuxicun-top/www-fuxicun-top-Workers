@@ -14,6 +14,8 @@
   /** @type {string} 当前类型筛选 */
   var currentType = '';
   var currentMedia = [];
+  var currentTotal = 0;
+  var currentPageSize = 24;
   var uploading = false;
 
   /**
@@ -142,7 +144,9 @@
   async function loadMedia() {
     var seq = ++loadSeq;
     var grid = document.getElementById('media-grid');
-    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">加载中...</p>';
+    grid.setAttribute('aria-busy', 'true');
+    // 先骨架后内容，避免空白与跳动
+    grid.innerHTML = Utils.skeletonCards(12, 'media-item media-item--skeleton');
 
     try {
       var params = { page: currentPage, pageSize: 24 };
@@ -159,9 +163,17 @@
         currentMedia = result.data.list || [];
         renderMedia(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
+      } else {
+        throw new Error(result.message || '加载失败');
       }
     } catch (e) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#c62828;">加载失败: ' + Utils.escapeHtml(e.message) + '</p>';
+      if (seq !== loadSeq) return;
+      grid.innerHTML = '<div style="grid-column:1/-1;">' +
+        Utils.emptyStateHtml('⚠️', '媒体列表加载失败', e.message || '请稍后重试') +
+        '<p style="text-align:center;margin-top:-24px;padding-bottom:32px;">' +
+        '<button type="button" class="btn btn-primary" onclick="MediaPage.reload()">重新加载</button></p></div>';
+    } finally {
+      if (seq === loadSeq) grid.removeAttribute('aria-busy');
     }
   }
 
@@ -173,8 +185,11 @@
     var grid = document.getElementById('media-grid');
 
     if (!mediaList || mediaList.length === 0) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">' +
-        Utils.emptyText(!!currentType, '媒体文件') + '</p>';
+      grid.innerHTML = '<div style="grid-column:1/-1;">' +
+        Utils.emptyStateHtml('🖼️',
+          currentType ? '没有符合筛选条件的媒体文件' : '暂无媒体文件',
+          currentType ? '请调整上方类型筛选后重试' : '点击上方上传区域或「上传文件」添加图片/视频') +
+        '</div>';
       return;
     }
 
@@ -243,20 +258,47 @@
    * @param {number} id - 媒体 ID
    */
   async function deleteMedia(id, name, fromDetail) {
-    if (!confirm('确定要删除媒体文件「' + (name || id) + '」吗？\n\n如果文章、轮播图或页面正在引用它，删除后对应位置会出现破图/失效。此操作不可恢复。')) return;
-    await Utils.inFlight('media-delete-' + id, async function() {
+    var item = currentMedia.find(function(m) { return m.id === id; }) || {};
+    var fileName = name || item.original_name || ('#' + id);
+    var isImage = item.type && item.type.startsWith('image/');
+    // 删除前站内确认弹窗：写明文件名，图片带缩略图预览（不用原生 confirm）
+    Utils.confirmDelete({
+      key: 'media-delete-' + id,
+      title: '删除媒体文件',
+      message: '确定要删除媒体文件「' + fileName + '」吗？',
+      detail: '如果文章、轮播图或页面正在引用它，删除后对应位置会出现破图/失效。此操作不可恢复。',
+      thumbnailUrl: isImage ? item.url : '',
+      thumbnailAlt: fileName
+    }, async function() {
+      var gridItem = document.querySelector('.media-item[data-id="' + id + '"]');
+      var deleteBtn = gridItem ? gridItem.querySelector('.media-item__delete') : null;
+      if (deleteBtn) deleteBtn.disabled = true;
       try {
         var result = await API.delete('/admin/media/' + id);
-        if (result.success) {
-          Toast.success('媒体文件「' + (name || id) + '」已删除');
-          if (fromDetail) Modal.close();
-          loadMedia();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error('删除失败: ' + e.message);
+        // 失败：明确提示，条目保留、按钮恢复，弹窗保留可重试
+        if (deleteBtn) deleteBtn.disabled = false;
+        Toast.error('删除失败，文件「' + fileName + '」未删除：' + e.message);
+        return false;
       }
+      Toast.success('媒体文件「' + fileName + '」已删除');
+      if (fromDetail && Modal.closeByKey) Modal.closeByKey('media-detail-' + id); // 关下层详情弹窗，确认弹窗随后自动关闭
+      // 只从 DOM 局部移除该条目（淡出），更新计数/分页，不整页刷新、不重拉全量列表
+      currentMedia = currentMedia.filter(function(m) { return m.id !== id; });
+      currentTotal = Math.max(0, currentTotal - 1);
+      Utils.fadeRemove(gridItem, function() {
+        var remaining = document.querySelectorAll('.media-item[data-id]').length;
+        renderPagination(currentTotal, currentPage, currentPageSize);
+        var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+        if (nextPage !== null) {
+          currentPage = nextPage;
+          loadMedia(); // 本页已删空但仍有数据，才加载相邻页补齐
+        } else if (remaining === 0) {
+          renderMedia([]);
+        }
+      });
+      return true;
     });
   }
 
@@ -279,6 +321,8 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
+    currentTotal = total || 0;
+    if (pageSize) currentPageSize = pageSize;
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 个文件';
     Pagination.render('pagination', page, totalPages, 'MediaPage.goToPage', { total: total, pageSize: pageSize });
@@ -296,6 +340,7 @@
   // 暴露全局方法
   window.MediaPage = {
     goToPage: goToPage,
+    reload: loadMedia,
     showDetail: showDetail,
     deleteMedia: deleteMedia
   };

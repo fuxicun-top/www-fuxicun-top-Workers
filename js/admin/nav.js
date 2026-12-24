@@ -15,6 +15,9 @@
 
   async function loadNav() {
     var tbody = document.getElementById('nav-tbody');
+    if (tbody && !tbody.querySelector('tr[data-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(6, 5);
+    }
     try {
       var result = await API.get('/admin/nav');
       if (result.success) {
@@ -32,8 +35,9 @@
 
   function renderNav(items) {
     var tbody = document.getElementById('nav-tbody');
+    tbody.removeAttribute('aria-busy');
     if (!items || items.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;">暂无导航项</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(6, '🧭', '暂无导航项', '点击右上角「添加导航」创建第一个导航项');
       return;
     }
 
@@ -144,27 +148,24 @@
   }
 
   function deleteNav(id, name) {
-    Modal.show({
+    Utils.confirmDelete({
       key: 'nav-delete-' + id,
       title: '删除导航',
-      content: '<p>确定要删除导航「' + Utils.escapeHtml(name) + '」吗？</p>',
-      confirmText: '删除',
-      showCancel: true,
-      onConfirm: async function() {
-        try {
-          var result = await API.delete('/admin/nav/' + id);
-          if (result.success) {
-            Toast.success('删除成功');
-            loadNav();
-          } else {
-            Toast.error(result.message || '删除失败');
-            return false;
-          }
-        } catch (e) {
-          Toast.error('删除失败: ' + e.message);
-          return false;
-        }
+      message: '确定要删除导航「' + (name || id) + '」吗？',
+      detail: '删除后前台导航将不再显示此项，此操作不可恢复。'
+    }, async function() {
+      try {
+        var result = await API.delete('/admin/nav/' + id);
+        if (!result.success) throw new Error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，导航未删除：' + e.message);
+        return false;
       }
+      Toast.success('导航「' + (name || id) + '」已删除');
+      var row = document.querySelector('#nav-tbody tr[data-id="' + id + '"]');
+      currentNavItems = currentNavItems.filter(function(x) { return x.id !== id; });
+      Utils.fadeRemove(row, function() { renderNav(currentNavItems); });
+      return true;
     });
   }
 

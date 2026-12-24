@@ -14,62 +14,9 @@
   /** @type {string} 当前操作类型筛选 */
   var currentAction = '';
 
-  /**
-   * 操作类型配置
-   */
-  var ACTION_MAP = {
-    'article_create': { text: '创建文章', class: 'create', icon: '📝' },
-    'article_update': { text: '更新文章', class: 'update', icon: '✏️' },
-    'article_delete': { text: '删除文章', class: 'delete', icon: '🗑️' },
-    'article_status_change': { text: '文章状态变更', class: 'status', icon: '🔄' },
-    'comment_status_change': { text: '评论审核', class: 'status', icon: '💬' },
-    'comment_delete': { text: '删除评论', class: 'delete', icon: '🗑️' },
-    'media_delete': { text: '删除媒体', class: 'delete', icon: '🗑️' },
-    'media_upload': { text: '上传媒体', class: 'create', icon: '📤' },
-    'user_delete': { text: '删除用户', class: 'delete', icon: '🗑️' },
-    'user_create': { text: '创建用户', class: 'create', icon: '👤' },
-    'user_update': { text: '更新用户', class: 'update', icon: '✏️' },
-    'config_update': { text: '更新设置', class: 'update', icon: '⚙️' },
-    'banner_create': { text: '创建轮播图', class: 'create', icon: '🖼️' },
-    'banner_update': { text: '更新轮播图', class: 'update', icon: '✏️' },
-    'banner_delete': { text: '删除轮播图', class: 'delete', icon: '🗑️' },
-    'category_create': { text: '创建分类', class: 'create', icon: '📁' },
-    'category_update': { text: '更新分类', class: 'update', icon: '✏️' },
-    'category_delete': { text: '删除分类', class: 'delete', icon: '🗑️' },
-    'nav_create': { text: '创建导航', class: 'create', icon: '🧭' },
-    'nav_update': { text: '更新导航', class: 'update', icon: '✏️' },
-    'nav_delete': { text: '删除导航', class: 'delete', icon: '🗑️' },
-    'page_create': { text: '创建页面', class: 'create', icon: '📄' },
-    'page_update': { text: '更新页面', class: 'update', icon: '✏️' },
-    'page_delete': { text: '删除页面', class: 'delete', icon: '🗑️' },
-    'database_reset': { text: '重置数据库', class: 'delete', icon: '⚠️' },
-    'user_role_change': { text: '修改用户角色', class: 'status', icon: '🔑' },
-    'user_status_change': { text: '用户状态变更', class: 'status', icon: '🔄' },
-    'banner_sort': { text: '轮播图排序', class: 'update', icon: '↕️' },
-    'category_sort': { text: '分类排序', class: 'update', icon: '↕️' },
-    'page_article_add': { text: '添加页面文章', class: 'create', icon: '📄' },
-    'backup_export': { text: '导出备份', class: 'status', icon: '💾' },
-    'backup_import': { text: '导入备份', class: 'status', icon: '📥' },
-    'database_clear': { text: '清空数据库', class: 'delete', icon: '⚠️' },
-    'user_password_reset': { text: '重置用户密码', class: 'status', icon: '🔑' },
-    'nav_sort': { text: '导航排序', class: 'update', icon: '↕️' }
-  };
-
-  /**
-   * 目标类型中文映射
-   */
-  var TARGET_MAP = {
-    'article': '文章',
-    'comment': '评论',
-    'media': '媒体',
-    'user': '用户',
-    'config': '设置',
-    'banner': '轮播图',
-    'category': '分类',
-    'nav': '导航',
-    'page': '页面',
-    'database': '数据库'
-  };
+  // 操作类型/目标类型中文映射与仪表盘共用 Utils 中的一份，避免两处不一致
+  var ACTION_MAP = Utils.LOG_ACTION_MAP;
+  var TARGET_MAP = Utils.LOG_TARGET_MAP;
 
   /**
    * 页面初始化入口
@@ -157,7 +104,8 @@
   async function loadLogs() {
     var seq = ++loadSeq;
     var list = document.getElementById('log-list');
-    list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">⏳</div><div class="log-empty__text">加载中...</div></div>';
+    list.setAttribute('aria-busy', 'true');
+    list.innerHTML = Utils.skeletonList(6);
 
     try {
       var params = { page: currentPage, pageSize: 20 };
@@ -182,10 +130,12 @@
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         document.getElementById('timeline-count').textContent = '共 ' + result.data.total + ' 条';
       } else {
-        list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败</div></div>';
+        list.removeAttribute('aria-busy');
+        list.innerHTML = Utils.emptyStateHtml('⚠️', '操作日志加载失败', result.message || '请稍后重试');
       }
     } catch (e) {
-      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">❌</div><div class="log-empty__text">加载失败: ' + Utils.escapeHtml(e.message) + '</div></div>';
+      list.removeAttribute('aria-busy');
+      list.innerHTML = Utils.emptyStateHtml('⚠️', '操作日志加载失败', e.message || '请稍后重试');
     }
   }
 
@@ -194,14 +144,16 @@
    */
   function renderLogs(logs) {
     var list = document.getElementById('log-list');
+    list.removeAttribute('aria-busy');
 
     if (!logs || logs.length === 0) {
       var hasFilter = !!currentAction ||
         (document.getElementById('filter-username') || {}).value ||
         (document.getElementById('filter-date-from') || {}).value ||
         (document.getElementById('filter-date-to') || {}).value;
-      list.innerHTML = '<div class="log-empty"><div class="log-empty__icon">📋</div><div class="log-empty__text">' +
-        Utils.emptyText(!!hasFilter, '操作日志') + '</div></div>';
+      list.innerHTML = Utils.emptyStateHtml('📋',
+        hasFilter ? '没有符合筛选条件的操作日志' : '暂无操作日志',
+        hasFilter ? '请调整上方筛选条件后重试' : '后台操作记录会显示在这里');
       return;
     }
 

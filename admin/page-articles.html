@@ -6,15 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <title>页面文章管理 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-4">
-  <script src="/js/common/theme-loader.js?v=20261224-4"></script>
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/modal.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-5">
+  <script src="/js/common/theme-loader.js?v=20261224-5"></script>
 </head>
 <body>
   <div class="admin-layout">
@@ -40,7 +40,14 @@
             <label style="font-weight:600;">文章列表</label>
             <button class="btn btn-primary btn-sm" onclick="PageArticles.showAddModal(this)">+ 添加文章</button>
           </div>
-          <div id="article-list"></div>
+          <div id="article-list" aria-busy="true">
+            <div class="skeleton-list" role="status" aria-label="加载中">
+              <div class="skeleton-list__item" aria-hidden="true"><span class="panel-skeleton skeleton-avatar"></span><span class="skeleton-list__lines"><span class="panel-skeleton skeleton-line"></span><span class="panel-skeleton skeleton-line skeleton-line--short"></span></span></div>
+              <div class="skeleton-list__item" aria-hidden="true"><span class="panel-skeleton skeleton-avatar"></span><span class="skeleton-list__lines"><span class="panel-skeleton skeleton-line"></span><span class="panel-skeleton skeleton-line skeleton-line--short"></span></span></div>
+              <div class="skeleton-list__item" aria-hidden="true"><span class="panel-skeleton skeleton-avatar"></span><span class="skeleton-list__lines"><span class="panel-skeleton skeleton-line"></span><span class="panel-skeleton skeleton-line skeleton-line--short"></span></span></div>
+              <div class="skeleton-list__item" aria-hidden="true"><span class="panel-skeleton skeleton-avatar"></span><span class="skeleton-list__lines"><span class="panel-skeleton skeleton-line"></span><span class="panel-skeleton skeleton-line skeleton-line--short"></span></span></div>
+            </div>
+          </div>
         </div>
       </main>
     </div>
@@ -69,14 +76,14 @@
     .add-modal__item-cat { font-size:12px; color:var(--color-text-secondary); }
   </style>
 
-  <script src="/js/common/config.js?v=20261224-4"></script>
-  <script src="/js/common/storage.js?v=20261224-4"></script>
-  <script src="/js/common/utils.js?v=20261224-4"></script>
-  <script src="/js/common/api.js?v=20261224-4"></script>
-  <script src="/js/common/auth.js?v=20261224-4"></script>
-  <script src="/js/common/toast.js?v=20261224-4"></script>
-  <script src="/js/components/modal.js?v=20261224-4"></script>
-  <script src="/js/admin/admin.js?v=20261224-4"></script>
-  <script src="/js/admin/page-articles.js?v=20261224-4"></script>
+  <script src="/js/common/config.js?v=20261224-5"></script>
+  <script src="/js/common/storage.js?v=20261224-5"></script>
+  <script src="/js/common/utils.js?v=20261224-5"></script>
+  <script src="/js/common/api.js?v=20261224-5"></script>
+  <script src="/js/common/auth.js?v=20261224-5"></script>
+  <script src="/js/common/toast.js?v=20261224-5"></script>
+  <script src="/js/components/modal.js?v=20261224-5"></script>
+  <script src="/js/admin/admin.js?v=20261224-5"></script>
+  <script src="/js/admin/page-articles.js?v=20261224-5"></script>
 </body>
 </html>

@@ -14,6 +14,8 @@
   /** @type {Set} 已选中的用户 ID 集合 */
   var selectedIds = new Set();
   var currentUsers = [];
+  var currentTotal = 0;
+  var currentPageSize = 20;
   var ROLE_LABEL = { user: '普通用户', editor: '编辑者', admin: '管理员' };
   function userLabel(id) {
     var u = currentUsers.find(function(x) { return x.id === id; });
@@ -102,6 +104,10 @@
    */
   async function loadUsers(keepSelection) {
     var seq = ++loadSeq;
+    var tbody = document.getElementById('users-tbody');
+    if (tbody && !tbody.querySelector('tr[data-row-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(9, 6);
+    }
     var keyword = document.getElementById('search-keyword').value;
     var role = document.getElementById('filter-role').value;
 
@@ -139,11 +145,13 @@
    */
   function renderUsers(users) {
     var tbody = document.getElementById('users-tbody');
+    tbody.removeAttribute('aria-busy');
 
     if (!users || users.length === 0) {
       var hasFilter = !!(document.getElementById('search-keyword').value.trim() || document.getElementById('filter-role').value);
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--color-text-placeholder);">' +
-        Utils.emptyText(hasFilter, '用户') + '</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(9, '👥',
+        hasFilter ? '没有符合搜索/筛选条件的用户' : '暂无用户',
+        hasFilter ? '请调整搜索关键词或角色筛选后重试' : '新用户注册后会显示在这里');
       return;
     }
 
@@ -167,7 +175,7 @@
       }
       if (isSelf) actionsHtml += '<span style="font-size:12px;color:var(--color-text-secondary);">（我）</span>';
 
-      return '<tr>' +
+      return '<tr data-row-id="' + u.id + '">' +
         '<td><input type="checkbox" class="row-checkbox" data-id="' + u.id + '" ' + (selectedIds.has(u.id) ? 'checked' : '') + (isSelf ? ' disabled title="不能批量操作自己"' : '') + ' onchange="UsersPage.toggleSelect(' + u.id + ',this.checked)"></td>' +
         '<td>' + u.id + '</td>' +
         '<td>' + Utils.escapeHtml(u.username) + '</td>' +
@@ -192,9 +200,27 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
+    currentTotal = total || 0;
+    if (pageSize) currentPageSize = pageSize;
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条记录';
     Pagination.render('pagination', page, totalPages, 'UsersPage.goToPage', { total: total, pageSize: pageSize });
+  }
+
+  // 删除成功后只局部移除该行（淡出）并更新计数/分页，不整表刷新
+  function removeUserRow(id) {
+    var row = document.querySelector('#users-tbody tr[data-row-id="' + id + '"]');
+    currentUsers = currentUsers.filter(function(u) { return u.id !== id; });
+    selectedIds.delete(id);
+    currentTotal = Math.max(0, currentTotal - 1);
+    Utils.fadeRemove(row, function() {
+      renderPagination(currentTotal, currentPage, currentPageSize);
+      updateBatchBar();
+      var remaining = document.querySelectorAll('#users-tbody tr[data-row-id]:not(.list-item-removing)').length;
+      var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+      if (nextPage !== null) { currentPage = nextPage; loadUsers(); }
+      else if (remaining === 0) renderUsers([]);
+    });
   }
 
   /**
@@ -270,9 +296,10 @@
       confirmMessage: '确定要删除选中的 ' + ids.length + ' 个用户吗？\n\n用户的文章、评论和点赞也会被删除，此操作不可恢复。',
       labelOf: userLabel,
       run: function(id) { return API.delete('/admin/users/' + id); },
+      onItemSuccess: function(id) { removeUserRow(id); },
       onDone: function(failedIds) {
         selectedIds = new Set(failedIds);
-        loadUsers(failedIds.length > 0);
+        updateBatchBar();
       }
     });
   }
@@ -292,25 +319,40 @@
       if (selectEl) selectEl.value = current;
       return;
     }
-    if (!confirm('确定把用户「' + username + '」的角色由「' + (ROLE_LABEL[current] || current) + '」改为「' + ROLE_LABEL[role] + '」吗？\n\n变更立即生效。')) {
-      if (selectEl) selectEl.value = current;
-      return;
-    }
-    if (selectEl) selectEl.disabled = true;
-    try {
-      var result = await API.put('/admin/users/' + id + '/role', { role: role });
-      Toast.success(result.message || ('已将「' + username + '」改为' + ROLE_LABEL[role]));
-      loadUsers();
-    } catch (e) {
-      Toast.error(e.message);
-      if (selectEl) { selectEl.value = current; selectEl.disabled = false; }
-    }
+    Utils.confirmAction({
+      key: 'user-role-' + id,
+      title: '修改用户角色',
+      message: '确定把用户「' + username + '」的角色由「' + (ROLE_LABEL[current] || current) + '」改为「' + ROLE_LABEL[role] + '」吗？',
+      detail: '变更立即生效。',
+      confirmText: '确认修改',
+      onCancel: function() { if (selectEl) selectEl.value = current; }
+    }, async function() {
+      if (selectEl) selectEl.disabled = true;
+      try {
+        var result = await API.put('/admin/users/' + id + '/role', { role: role });
+        Toast.success(result.message || ('已将「' + username + '」改为' + ROLE_LABEL[role]));
+        loadUsers();
+        return true;
+      } catch (e) {
+        Toast.error(e.message);
+        if (selectEl) { selectEl.value = current; selectEl.disabled = false; }
+        return false;
+      }
+    });
   }
 
   async function toggleStatus(id, currentStatus, username) {
     var newStatus = currentStatus === 'active' ? 'disabled' : 'active';
     var action = newStatus === 'disabled' ? '禁用' : '启用';
-    if (!confirm('确定要' + action + '用户「' + (username || id) + '」吗？' + (newStatus === 'disabled' ? '\n\n禁用后该用户将无法登录。' : ''))) return;
+    var okToggle = await Utils.confirmActionPromise({
+      title: action + '用户',
+      message: '确定要' + action + '用户「' + (username || id) + '」吗？',
+      detail: newStatus === 'disabled' ? '禁用后该用户将无法登录。' : '',
+      confirmText: action,
+      danger: newStatus === 'disabled',
+      key: 'user-status-' + id
+    });
+    if (!okToggle) return;
     await Utils.inFlight('user-status-' + id, async function() {
       try {
         var result = await API.put('/admin/users/' + id + '/status', { status: newStatus });
@@ -322,16 +364,23 @@
     });
   }
 
-  async function deleteUser(id, username) {
-    if (!confirm('确定要删除用户「' + (username || id) + '」吗？\n\n该用户的文章、评论和点赞也会被删除，此操作不可恢复。')) return;
-    await Utils.inFlight('user-delete-' + id, async function() {
+  function deleteUser(id, username) {
+    Utils.confirmDelete({
+      key: 'user-delete-' + id,
+      title: '删除用户',
+      message: '确定要删除用户「' + (username || id) + '」吗？',
+      detail: '该用户的文章、评论和点赞也会被删除，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.delete('/admin/users/' + id);
-        Toast.success(result.message || '用户已删除');
-        loadUsers();
+        if (result && result.success === false) throw new Error(result.message || '删除失败');
+        Toast.success((result && result.message) || '用户已删除');
       } catch (e) {
-        Toast.error('删除失败: ' + e.message);
+        Toast.error('删除失败，用户未删除：' + e.message);
+        return false;
       }
+      removeUserRow(id);
+      return true;
     });
   }
 

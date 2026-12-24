@@ -23,6 +23,8 @@
   /** @type {Set} 已选中的评论 ID 集合 */
   var selectedIds = new Set();
   var currentComments = [];
+  var currentTotal = 0;
+  var currentPageSize = 20;
   function commentLabel(id) {
     var c = currentComments.find(function(x) { return x.id === id; });
     return c ? ('评论「' + Utils.truncate(c.content || '', 16) + '」') : ('评论 #' + id);
@@ -95,7 +97,9 @@
   async function loadComments(keepSelection) {
     var seq = ++loadSeq;
     var tbody = document.getElementById('comments-tbody');
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">加载中...</td></tr>';
+    if (!tbody.querySelector('tr[data-row-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(8, 6);
+    }
 
     try {
       var params = { page: currentPage, pageSize: 20 };
@@ -130,10 +134,12 @@
    */
   function renderComments(comments) {
     var tbody = document.getElementById('comments-tbody');
+    tbody.removeAttribute('aria-busy');
 
     if (!comments || comments.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">' +
-        Utils.emptyText(!!(currentStatus || currentKeyword), '评论') + '</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(8, '💬',
+        (currentStatus || currentKeyword) ? '没有符合搜索/筛选条件的评论' : '暂无评论',
+        (currentStatus || currentKeyword) ? '请调整搜索关键词或状态筛选后重试' : '读者评论后会显示在这里');
       return;
     }
 
@@ -144,7 +150,7 @@
       var content = Utils.escapeHtml(comment.content || '');
       if (content.length > 60) content = content.substring(0, 60) + '...';
 
-      return '<tr>' +
+      return '<tr data-row-id="' + comment.id + '">' +
         '<td><input type="checkbox" class="row-checkbox" data-id="' + comment.id + '" ' + (selectedIds.has(comment.id) ? 'checked' : '') + ' onchange="CommentsPage.toggleSelect(' + comment.id + ',this.checked)"></td>' +
         '<td>' + comment.id + '</td>' +
         '<td class="comment-content-cell" title="' + Utils.escapeHtml(comment.content) + '">' + content + '</td>' +
@@ -216,9 +222,10 @@
       confirmMessage: '确定要删除选中的 ' + selectedIds.size + ' 条评论吗？子评论也会一并删除。',
       labelOf: commentLabel,
       run: function(id) { return API.delete('/admin/comments/' + id); },
+      onItemSuccess: function(id) { removeCommentRow(id); },
       onDone: function(failedIds) {
         selectedIds = new Set(failedIds);
-        loadComments(failedIds.length > 0);
+        updateBatchBar();
       }
     });
   }
@@ -226,7 +233,16 @@
   async function updateStatus(id, status) {
     var statusText = { approved: '通过', rejected: '拒绝' }[status];
     // 通过免确认提速；拒绝保留确认并写明评论内容
-    if (status !== 'approved' && !confirm('确定要拒绝' + commentLabel(id) + '吗？')) return;
+    if (status !== 'approved') {
+      var okReject = await Utils.confirmActionPromise({
+        title: '拒绝评论',
+        message: '确定要拒绝' + commentLabel(id) + '吗？',
+        confirmText: '拒绝',
+        danger: true,
+        key: 'comment-reject-' + id
+      });
+      if (!okReject) return;
+    }
     await Utils.inFlight('comment-status-' + id, async function() {
       try {
         var result = await API.put('/admin/comments/' + id + '/status', { status: status });
@@ -242,20 +258,39 @@
     });
   }
 
-  async function deleteComment(id, content) {
-    if (!confirm('确定要删除评论「' + (content || ('#' + id)) + '」吗？子评论也会一并删除。')) return;
-    await Utils.inFlight('comment-delete-' + id, async function() {
+  function deleteComment(id, content) {
+    Utils.confirmDelete({
+      key: 'comment-delete-' + id,
+      title: '删除评论',
+      message: '确定要删除评论「' + (content || ('#' + id)) + '」吗？',
+      detail: '子评论也会一并删除，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.delete('/admin/comments/' + id);
-        if (result.success) {
-          Toast.success('评论已删除');
-          loadComments();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error('删除失败: ' + e.message);
+        Toast.error('删除失败，评论未删除：' + e.message);
+        return false;
       }
+      Toast.success('评论已删除');
+      removeCommentRow(id);
+      return true;
+    });
+  }
+
+  // 删除成功后只局部移除该行（淡出）并更新计数/分页，不整表刷新
+  function removeCommentRow(id) {
+    var row = document.querySelector('#comments-tbody tr[data-row-id="' + id + '"]');
+    currentComments = currentComments.filter(function(c) { return c.id !== id; });
+    selectedIds.delete(id);
+    currentTotal = Math.max(0, currentTotal - 1);
+    Utils.fadeRemove(row, function() {
+      renderPagination(currentTotal, currentPage, currentPageSize);
+      updateBatchBar();
+      var remaining = document.querySelectorAll('#comments-tbody tr[data-row-id]:not(.list-item-removing)').length;
+      var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+      if (nextPage !== null) { currentPage = nextPage; loadComments(); }
+      else if (remaining === 0) renderComments([]);
     });
   }
 
@@ -263,6 +298,8 @@
    * 渲染分页
    */
   function renderPagination(total, page, pageSize) {
+    currentTotal = total || 0;
+    if (pageSize) currentPageSize = pageSize;
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条评论';
     Pagination.render('pagination', page, totalPages, 'CommentsPage.goToPage', { total: total, pageSize: pageSize });

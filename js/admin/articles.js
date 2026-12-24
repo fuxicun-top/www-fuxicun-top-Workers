@@ -14,6 +14,8 @@
   /** @type {Set} 已选中的文章 ID 集合 */
   var selectedIds = new Set();
   var currentArticles = [];
+  var currentTotal = 0;
+  var currentPageSize = 20;
   function articleLabel(id) {
     var a = currentArticles.find(function(x) { return x.id === id; });
     return a ? ('「' + Utils.truncate(a.title, 20) + '」') : ('文章 #' + id);
@@ -96,6 +98,10 @@
    */
   async function loadArticles(keepSelection) {
     var seq = ++loadSeq;
+    var tbody = document.getElementById('articles-tbody');
+    if (tbody && !tbody.querySelector('tr[data-row-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(10, 6);
+    }
     var keyword = document.getElementById('search-keyword').value;
     var status = document.getElementById('filter-status').value;
 
@@ -133,10 +139,13 @@
    */
   function renderArticles(articles) {
     var tbody = document.getElementById('articles-tbody');
+    tbody.removeAttribute('aria-busy');
 
     if (!articles || articles.length === 0) {
       var hasFilter = !!(document.getElementById('search-keyword').value.trim() || document.getElementById('filter-status').value);
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:40px;">' + Utils.emptyText(hasFilter, '文章') + '</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(10, '📝',
+        hasFilter ? '没有符合搜索/筛选条件的文章' : '暂无文章',
+        hasFilter ? '请调整搜索关键词或状态筛选后重试' : '点击右上角「写文章」发布第一篇文章');
       return;
     }
 
@@ -150,7 +159,7 @@
     tbody.innerHTML = articles.map(function(a) {
       var s = statusMap[a.status] || { text: a.status, class: '' };
       var topBadge = a.is_top ? '<span class="status-badge status-badge--published" style="cursor:pointer;" onclick="ArticlesPage.toggleTop(' + a.id + ',0)">精选</span>' : '<span class="status-badge status-badge--draft" style="cursor:pointer;opacity:0.6;" onclick="ArticlesPage.toggleTop(' + a.id + ',1)">-</span>';
-      return '<tr>' +
+      return '<tr data-row-id="' + a.id + '">' +
         '<td><input type="checkbox" class="row-checkbox" data-id="' + a.id + '" ' + (selectedIds.has(a.id) ? 'checked' : '') + ' onchange="ArticlesPage.toggleSelect(' + a.id + ',this.checked)"></td>' +
         '<td>' + a.id + '</td>' +
         '<td>' + Utils.escapeHtml(Utils.truncate(a.title, 40)) + '</td>' +
@@ -205,9 +214,28 @@
    * @param {number} pageSize - 每页数量
    */
   function renderPagination(total, page, pageSize) {
+    currentTotal = total || 0;
+    if (pageSize) currentPageSize = pageSize;
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条记录';
     Pagination.render('pagination', page, totalPages, 'ArticlesPage.goToPage', { total: total, pageSize: pageSize });
+  }
+
+  // 删除成功后只局部移除该行（淡出）并更新计数/分页，不整表刷新；
+  // 本页删空但仍有数据时才加载相邻页补齐。
+  function removeArticleRow(id) {
+    var row = document.querySelector('#articles-tbody tr[data-row-id="' + id + '"]');
+    currentArticles = currentArticles.filter(function(a) { return a.id !== id; });
+    selectedIds.delete(id);
+    currentTotal = Math.max(0, currentTotal - 1);
+    Utils.fadeRemove(row, function() {
+      renderPagination(currentTotal, currentPage, currentPageSize);
+      updateBatchBar();
+      var remaining = document.querySelectorAll('#articles-tbody tr[data-row-id]:not(.list-item-removing)').length;
+      var nextPage = Utils.pageAfterLocalDelete(currentTotal, currentPage, currentPageSize, remaining);
+      if (nextPage !== null) { currentPage = nextPage; loadArticles(); }
+      else if (remaining === 0) renderArticles([]);
+    });
   }
 
   /**
@@ -271,9 +299,10 @@
       confirmMessage: '确定要删除选中的 ' + selectedIds.size + ' 篇文章吗？\n\n文章的评论和点赞也会被删除，此操作不可恢复。',
       labelOf: articleLabel,
       run: function(id) { return API.delete('/admin/articles/' + id); },
+      onItemSuccess: function(id) { removeArticleRow(id); },
       onDone: function(failedIds) {
         selectedIds = new Set(failedIds);
-        loadArticles(failedIds.length > 0);
+        updateBatchBar();
       }
     });
   }
@@ -303,9 +332,17 @@
     var actionMap = { published: '发布', draft: '下架', rejected: '拒绝' };
     var action = actionMap[status] || status;
     // 下架/拒绝先确认并写明文章名；发布/通过免确认提速
-    if ((status === 'draft' || status === 'rejected') &&
-        !confirm('确定要' + action + '文章「' + (title || ('#' + id)) + '」吗？' +
-          (status === 'draft' ? '\n\n下架后前台将不再显示这篇文章。' : ''))) return;
+    if (status === 'draft' || status === 'rejected') {
+      var okAction = await Utils.confirmActionPromise({
+        title: action + '文章',
+        message: '确定要' + action + '文章「' + (title || ('#' + id)) + '」吗？',
+        detail: status === 'draft' ? '下架后前台将不再显示这篇文章。' : '',
+        confirmText: action,
+        danger: status === 'rejected',
+        key: 'article-status-' + id
+      });
+      if (!okAction) return;
+    }
     await Utils.inFlight('article-status-' + id, async function() {
       try {
         var result = await API.put('/admin/articles/' + id + '/status', { status: status });
@@ -325,20 +362,23 @@
     window.location.href = '/admin/article-edit.html?id=' + id;
   }
 
-  async function deleteArticle(id, title) {
-    if (!confirm('确定要删除文章「' + (title || ('#' + id)) + '」吗？\n\n该文章的所有评论和点赞也会被删除，此操作不可恢复。')) return;
-    await Utils.inFlight('article-delete-' + id, async function() {
+  function deleteArticle(id, title) {
+    Utils.confirmDelete({
+      key: 'article-delete-' + id,
+      title: '删除文章',
+      message: '确定要删除文章「' + (title || ('#' + id)) + '」吗？',
+      detail: '该文章的所有评论和点赞也会被删除，此操作不可恢复。'
+    }, async function() {
       try {
         var result = await API.delete('/admin/articles/' + id);
-        if (result.success) {
-          Toast.success('文章已删除');
-          loadArticles();
-        } else {
-          Toast.error(result.message || '删除失败');
-        }
+        if (!result.success) throw new Error(result.message || '删除失败');
       } catch (e) {
-        Toast.error('删除失败: ' + e.message);
+        Toast.error('删除失败，文章未删除：' + e.message);
+        return false;
       }
+      Toast.success('文章「' + Utils.truncate(title || ('#' + id), 20) + '」已删除');
+      removeArticleRow(id);
+      return true;
     });
   }
 

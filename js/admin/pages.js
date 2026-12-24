@@ -6,6 +6,8 @@
 (function() {
   'use strict';
 
+  var currentPages = [];
+
   function init() {
     if (!Admin.init()) return;
     loadPages();
@@ -13,9 +15,13 @@
 
   async function loadPages() {
     var tbody = document.getElementById('pages-tbody');
+    if (tbody && !tbody.querySelector('tr[data-row-id]')) {
+      tbody.innerHTML = Utils.skeletonRows(7, 5);
+    }
     try {
       var result = await API.get('/admin/pages');
       if (result.success) {
+        currentPages = result.data || [];
         renderPages(result.data);
       } else {
         throw new Error(result.message || '加载失败');
@@ -32,8 +38,9 @@
 
   function renderPages(pages) {
     var tbody = document.getElementById('pages-tbody');
+    tbody.removeAttribute('aria-busy');
     if (!pages || pages.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;">暂无页面</td></tr>';
+      tbody.innerHTML = Utils.tableEmptyRow(7, '📄', '暂无页面', '点击右上角「添加页面」创建自定义页面');
       return;
     }
 
@@ -48,7 +55,7 @@
         ? '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ', this)">编辑</button>'
         : '<button class="btn btn-sm btn-outline" onclick="PagesPage.editPage(' + page.id + ', this)">编辑</button> <button class="btn btn-sm btn-danger" data-title="' + Utils.escapeHtml(page.title) + '" onclick="PagesPage.deletePage(' + page.id + ', this.dataset.title)">删除</button>';
 
-      return '<tr>' +
+      return '<tr data-row-id="' + page.id + '">' +
         '<td>' + typeTag + '</td>' +
         '<td><strong>' + Utils.escapeHtml(page.title) + '</strong></td>' +
         '<td><code>' + Utils.escapeHtml(page.slug) + '</code></td>' +
@@ -165,27 +172,26 @@
   }
 
   function deletePage(id, title) {
-    Modal.show({
+    Utils.confirmDelete({
       key: 'page-delete-' + id,
       title: '删除页面',
-      content: '<p>确定要删除页面「' + Utils.escapeHtml(title) + '」吗？此操作不可恢复。</p>',
-      confirmText: '删除',
-      showCancel: true,
-      onConfirm: async function() {
-        try {
-          var result = await API.delete('/admin/pages/' + id);
-          if (result.success) {
-            Toast.success('删除成功');
-            loadPages();
-          } else {
-            Toast.error(result.message || '删除失败');
-            return false;
-          }
-        } catch (e) {
-          Toast.error('删除失败: ' + e.message);
-          return false;
-        }
+      message: '确定要删除页面「' + (title || id) + '」吗？',
+      detail: '此操作不可恢复。'
+    }, async function() {
+      try {
+        var result = await API.delete('/admin/pages/' + id);
+        if (!result.success) throw new Error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败，页面未删除：' + e.message);
+        return false;
       }
+      Toast.success('页面「' + (title || id) + '」已删除');
+      var row = document.querySelector('#pages-tbody tr[data-row-id="' + id + '"]');
+      currentPages = currentPages.filter(function(pg) { return pg.id !== id; });
+      Utils.fadeRemove(row, function() {
+        if (!document.querySelector('#pages-tbody tr[data-row-id]')) renderPages(currentPages);
+      });
+      return true;
     });
   }
 
