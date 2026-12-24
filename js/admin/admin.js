@@ -49,7 +49,65 @@ var Admin = (function() {
     setActiveMenu();
     initSidebar();
     Auth.updateUI();
+    enhanceToolbar();
+
+    // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
+    var user = Auth.getUser();
+    var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html'];
+    if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
+      var main = document.querySelector('.admin-content');
+      if (main) {
+        main.innerHTML = '<div style="max-width:560px;margin:60px auto;text-align:center;padding:40px 24px;' +
+          'background:var(--color-bg-card,#fff);border-radius:12px;box-shadow:var(--shadow-sm);">' +
+          '<div style="font-size:44px;margin-bottom:12px;">🔒</div>' +
+          '<h2 style="font-size:20px;font-weight:600;margin-bottom:10px;">无权限访问此页面</h2>' +
+          '<p style="color:var(--color-text-secondary);font-size:14px;line-height:1.7;">' +
+          '当前账号是「编辑者」，此页面仅管理员可访问。如需处理此页事务，请联系管理员。</p>' +
+          '<p style="margin-top:20px;"><a href="/admin/index.html" class="btn btn-primary">返回仪表盘</a></p></div>';
+      }
+      return false;
+    }
     return true;
+  }
+
+  // 列表页工具栏：刷新按钮 + 本页加载时间；全选注明仅本页；admin-only 元素按角色隐藏
+  function enhanceToolbar() {
+    var user = Auth.getUser();
+    var isAdmin = user && user.role === 'admin';
+    if (!isAdmin) {
+      document.querySelectorAll('[data-admin-only]').forEach(function(el) { el.style.display = 'none'; });
+    }
+    var selectAll = document.getElementById('select-all');
+    if (selectAll) {
+      selectAll.title = '全选本页（仅当前页）';
+      selectAll.setAttribute('aria-label', '全选本页');
+      var th = selectAll.closest ? selectAll.closest('th') : null;
+      if (th && !th.querySelector('.select-all-note')) {
+        var note = document.createElement('span');
+        note.className = 'select-all-note';
+        note.style.cssText = 'font-size:11px;color:var(--color-text-secondary);margin-left:2px;white-space:nowrap;';
+        note.textContent = '本页';
+        th.appendChild(note);
+      }
+    }
+    var right = document.querySelector('.admin-toolbar__right');
+    if (right && !document.getElementById('admin-refresh-btn')) {
+      var now = new Date();
+      var hh = String(now.getHours()).padStart(2, '0');
+      var mm = String(now.getMinutes()).padStart(2, '0');
+      var ss = String(now.getSeconds()).padStart(2, '0');
+      var wrap = document.createElement('span');
+      wrap.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin-right:8px;';
+      wrap.innerHTML = '<span style="font-size:12px;color:var(--color-text-secondary);white-space:nowrap;">更新于 ' +
+        hh + ':' + mm + ':' + ss + '</span>' +
+        '<button type="button" class="btn btn-outline btn-sm" id="admin-refresh-btn" title="重新加载本页数据">↻ 刷新</button>';
+      right.insertBefore(wrap, right.firstChild);
+      document.getElementById('admin-refresh-btn').onclick = function() {
+        if (window.__unsavedContent && !window.confirm('当前页面有未保存的内容，刷新将丢失，确定刷新吗？')) return;
+        window.location.reload();
+      };
+    }
   }
 
   function renderLayout() {
@@ -103,6 +161,9 @@ var Admin = (function() {
         '<div class="admin-user">' +
           Utils.avatarHtml(avatarSrc, 'admin-user__avatar') +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
+          '<span class="admin-role-badge" title="当前账号角色" style="font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
+            (isAdmin ? 'background:#fff3e0;color:#e65100;' : 'background:#e3f2fd;color:#1565c0;') + '">' +
+            (isAdmin ? '管理员' : '编辑者') + '</span>' +
         '</div>' +
         '<button type="button" class="admin-header__logout" onclick="Auth.logout()">退出</button>' +
       '</div>';

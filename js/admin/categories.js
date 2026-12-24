@@ -9,6 +9,7 @@
 
   /** 拖拽状态变量 */
   var dragSrcRow = null;
+  var currentCategories = [];
 
   function init() {
     if (!Admin.init()) return;
@@ -22,10 +23,13 @@
     try {
       var result = await API.get('/admin/categories');
       if (result.success) {
+        currentCategories = result.data || [];
         renderCategories(result.data);
+      } else {
+        Toast.error(result.message || '加载分类失败');
       }
     } catch (e) {
-      Toast.error('加载分类失败');
+      Toast.error('加载分类失败：' + e.message);
     }
   }
 
@@ -40,16 +44,18 @@
       return;
     }
 
-    tbody.innerHTML = categories.map(function(c) {
+    tbody.innerHTML = categories.map(function(c, idx) {
       return '<tr draggable="true" data-id="' + c.id + '" data-sort="' + c.sort_order + '">' +
-        '<td class="drag-handle" title="拖拽排序" style="cursor:grab;">⠿ ' + c.sort_order + '</td>' +
+        '<td class="drag-handle" title="拖拽排序" style="cursor:grab;white-space:nowrap;">⠿ ' + c.sort_order +
+          ' <button type="button" onclick="moveCategory(' + c.id + ',-1)" ' + (idx === 0 ? 'disabled' : '') + ' title="上移">↑ 上移</button>' +
+          ' <button type="button" onclick="moveCategory(' + c.id + ',1)" ' + (idx === categories.length - 1 ? 'disabled' : '') + ' title="下移">↓ 下移</button></td>' +
         '<td>' + Utils.escapeHtml(c.name) + '</td>' +
         '<td><code>' + Utils.escapeHtml(c.slug) + '</code></td>' +
         '<td>' + Utils.escapeHtml(Utils.truncate(c.description || '-', 30)) + '</td>' +
         '<td>' + (c.article_count || 0) + '</td>' +
         '<td class="actions">' +
           '<button onclick="showEditModal(' + JSON.stringify(c).replace(/"/g, '&quot;') + ')">编辑</button>' +
-          '<button class="btn-danger-text" onclick="deleteCategory(' + c.id + ',' + (c.article_count || 0) + ')">删除</button>' +
+          '<button class="btn-danger-text" data-name="' + Utils.escapeHtml(c.name) + '" onclick="deleteCategory(' + c.id + ',' + (c.article_count || 0) + ', this.dataset.name)">删除</button>' +
         '</td>' +
       '</tr>';
     }).join('');
@@ -134,15 +140,29 @@
       var result = await API.put('/admin/categories/sort', { items: items });
       if (result.success) {
         Toast.success('排序已保存');
+        currentCategories = items.map(function(it) {
+          return currentCategories.find(function(c) { return c.id === it.id; });
+        }).filter(Boolean);
       } else {
-        Toast.error('排序保存失败');
+        Toast.error('排序保存失败，已恢复原顺序：' + (result.message || ''));
         loadCategories();
       }
     } catch (e) {
-      Toast.error('排序保存失败');
+      Toast.error('排序保存失败，已恢复原顺序：' + e.message);
       loadCategories();
     }
   }
+
+  // 手机端上移/下移
+  window.moveCategory = function(id, delta) {
+    var tbody = document.getElementById('categories-tbody');
+    var row = tbody.querySelector('tr[data-id="' + id + '"]');
+    if (!row) return;
+    if (delta < 0 && row.previousElementSibling) tbody.insertBefore(row, row.previousElementSibling);
+    else if (delta > 0 && row.nextElementSibling) tbody.insertBefore(row.nextElementSibling, row);
+    else return;
+    saveSortOrder(tbody).then(function() { renderCategories(currentCategories); });
+  };
 
   // ==============================
   // 添加分类弹窗
@@ -154,13 +174,21 @@
         '<div class="form-group"><label class="form-label form-label--required">分类名称</label><input type="text" name="name" class="form-input" placeholder="例: 村内新闻"></div>' +
         '<div class="form-group"><label class="form-label form-label--required">别名 (slug)</label><input type="text" name="slug" class="form-input" placeholder="例: village-news"></div>' +
         '<div class="form-group"><label class="form-label">描述</label><textarea name="description" class="form-input form-textarea" placeholder="分类描述"></textarea></div>' +
-        '<div class="form-group"><label class="form-label">排序</label><input type="number" name="sort_order" class="form-input" value="0" placeholder="数字越小越靠前"></div>' +
+        '<div class="form-group"><label class="form-label">排序</label><input type="number" name="sort_order" class="form-input" value="' +
+          (currentCategories.length ? Math.max.apply(null, currentCategories.map(function(c) { return c.sort_order || 0; })) + 1 : 0) +
+          '" placeholder="数字越小越靠前，默认排最后"></div>' +
       '</form>',
       confirmText: '添加',
       onConfirm: async function() {
         var data = Form.getData(document.getElementById('category-form'));
+        data.name = (data.name || '').trim();
+        data.slug = (data.slug || '').trim();
         if (!data.name || !data.slug) {
           Toast.error('名称和别名为必填项');
+          return false;
+        }
+        if (!Utils.isValidSlug(data.slug)) {
+          Toast.error('别名（slug）只能用小写字母、数字和连字符，如 village-news');
           return false;
         }
         try {
@@ -195,6 +223,16 @@
       confirmText: '保存',
       onConfirm: async function() {
         var data = Form.getData(document.getElementById('category-form'));
+        data.name = (data.name || '').trim();
+        data.slug = (data.slug || '').trim();
+        if (!data.name || !data.slug) {
+          Toast.error('名称和别名为必填项，不能清空');
+          return false;
+        }
+        if (!Utils.isValidSlug(data.slug)) {
+          Toast.error('别名（slug）只能用小写字母、数字和连字符，如 village-news');
+          return false;
+        }
         try {
           var result = await API.put('/admin/categories/' + category.id, data);
           if (result.success) {
@@ -215,13 +253,13 @@
   // ==============================
   // 删除分类（有文章时不允许删除）
   // ==============================
-  window.deleteCategory = function(id, articleCount) {
+  window.deleteCategory = function(id, articleCount, name) {
     if (articleCount > 0) {
-      Toast.error('该分类下有 ' + articleCount + ' 篇文章，无法删除');
+      Toast.error('分类「' + (name || id) + '」下有 ' + articleCount + ' 篇文章，无法删除');
       return;
     }
 
-    Modal.confirm('确定要删除该分类吗？', async function() {
+    Modal.confirm('确定要删除分类「' + (name || id) + '」吗？', async function() {
       try {
         var result = await API.del('/admin/categories/' + id);
         if (result.success) {

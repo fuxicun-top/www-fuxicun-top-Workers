@@ -15,6 +15,24 @@
   var originalStatus = null;
   var articleLoaded = false; // 新建时 init 置 true；编辑时加载成功前禁用保存
   var saved = false;
+  var categoriesLoaded = false; // 分类加载失败时禁止保存，绝不静默清空分类
+  var STATUS_LABEL = { published: '已发布', pending: '待审核', draft: '草稿', rejected: '已拒绝' };
+
+  function renderStatusBadge() {
+    var badge = $('article-status-badge');
+    if (!badge) return;
+    if (!articleId) {
+      badge.textContent = '新建文章（尚未保存）';
+      badge.className = 'status-badge status-badge--draft';
+    } else if (originalStatus) {
+      badge.textContent = '当前状态：' + (STATUS_LABEL[originalStatus] || originalStatus) +
+        (originalStatus === 'published' ? '（点「保存草稿」将下架）' : '');
+      badge.className = 'status-badge status-badge--' + originalStatus;
+    } else {
+      badge.textContent = '状态加载中…';
+    }
+    badge.style.display = 'inline-block';
+  }
 
   function $(id) { return document.getElementById(id); }
 
@@ -31,6 +49,7 @@
     articleId = rawId ? parseInt(rawId, 10) : null;
     articleLoaded = !articleId;
 
+    renderStatusBadge();
     if (articleId) {
       $('page-title').textContent = '编辑文章 #' + articleId;
       document.title = '编辑文章 #' + articleId + ' - 福溪村后台';
@@ -58,8 +77,8 @@
 
     ['article-title', 'article-category', 'article-cover', 'article-excerpt', 'article-featured']
       .forEach(function(id) {
-        $(id).addEventListener('input', function() { editor.scheduleAutosave(); });
-        $(id).addEventListener('change', function() { editor.scheduleAutosave(); });
+        $(id).addEventListener('input', function() { window.__unsavedContent = true; editor.scheduleAutosave(); });
+        $(id).addEventListener('change', function() { window.__unsavedContent = true; editor.scheduleAutosave(); });
       });
 
     $('article-cover').addEventListener('input', function() { previewCover(this.value); });
@@ -103,22 +122,44 @@
   }
 
   async function loadCategories() {
+    categoriesLoaded = false;
     try {
       var result = await API.get('/categories');
-      if (result.success) {
-        var select = $('article-category');
-        select.length = 1; // 重试时先清空，避免分类重复
-        result.data.forEach(function(cat) {
-          var option = document.createElement('option');
-          option.value = cat.id;
-          option.textContent = cat.name;
-          select.appendChild(option);
-        });
-      }
+      if (!result.success) throw new Error(result.message || '分类加载失败');
+      var select = $('article-category');
+      var keepValue = select.value;
+      select.length = 1; // 重试时先清空，避免分类重复
+      result.data.forEach(function(cat) {
+        var option = document.createElement('option');
+        option.value = cat.id;
+        option.textContent = cat.name;
+        select.appendChild(option);
+      });
+      if (keepValue) select.value = keepValue;
+      categoriesLoaded = true;
+      var hint = $('category-load-hint');
+      if (hint) hint.style.display = 'none';
     } catch (e) {
       console.error('加载分类失败:', e);
+      categoriesLoaded = false;
+      var hint2 = $('category-load-hint');
+      if (hint2) {
+        hint2.style.display = 'block';
+        hint2.innerHTML = '分类加载失败，已禁止保存（避免清空原分类）。' +
+          '<button type="button" class="btn btn-outline btn-sm" id="category-retry" style="margin-left:8px;">重试加载分类</button>';
+        var retryBtn = $('category-retry');
+        if (retryBtn) retryBtn.onclick = function() {
+          loadCategories().then(function() {
+            if (categoriesLoaded && articleId && originalCategoryId) {
+              $('article-category').value = originalCategoryId;
+            }
+          });
+        };
+      }
+      Toast.error('分类加载失败，已禁止保存，请重试加载分类');
     }
   }
+  var originalCategoryId = null;
 
   async function loadArticle() {
     if (!articleId) return;
@@ -137,7 +178,9 @@
       $('article-excerpt').value = article.excerpt || article.summary || '';
       // 旧文章内容可能是 HTML，自动转换为 Markdown 加载
       editor.setValue(ArticleEditor.htmlToMarkdown(article.content || ''), { silent: true });
+      originalCategoryId = article.category_id || null;
       if (article.category_id) $('article-category').value = article.category_id;
+      renderStatusBadge();
       $('article-featured').checked = !!(article.is_top || article.is_featured || article.featured);
       setCover(article.cover_image || '');
       Utils.hideLoading('#edit-card');
@@ -189,6 +232,40 @@
   async function save(status) {
     if (submitting || saved) return;
     if (!articleLoaded) { Toast.error('文章尚未加载成功，不能保存'); return; }
+    if (!categoriesLoaded) {
+      Toast.error('分类尚未加载成功，已禁止保存（避免清空原分类），请先重试加载分类');
+      return;
+    }
+    // 已发布文章保存草稿 = 下架，先弹窗确认
+    if (status === 'draft' && originalStatus === 'published') {
+      var titleNow = $('article-title').value.trim();
+      var confirmed = await new Promise(function(resolve) {
+        if (typeof Modal !== 'undefined') {
+          var done = false;
+          Modal.show({
+            key: 'article-unpublish-confirm',
+            title: '确认下架文章',
+            content: '<p style="font-size:14px;line-height:1.7;">文章「' + Utils.escapeHtml(titleNow || ('#' + articleId)) +
+              '」当前是<strong>已发布</strong>状态。保存为草稿后将<strong>下架</strong>，前台不再显示。</p>' +
+              '<p style="font-size:13px;color:var(--color-text-secondary);margin-top:8px;">只想保存修改并保持发布，请取消后点「发布文章」或按 Ctrl+S。</p>',
+            confirmText: '确认下架并保存草稿',
+            cancelText: '取消',
+            guardDirty: false,
+            onConfirm: function() { done = true; resolve(true); }
+          });
+          // 取消/关闭时 Modal 无回调，用轮询检测弹窗消失
+          var timer = setInterval(function() {
+            if (!document.querySelector('[data-modal-key="article-unpublish-confirm"]')) {
+              clearInterval(timer);
+              if (!done) resolve(false);
+            }
+          }, 200);
+        } else {
+          resolve(window.confirm('文章当前已发布，保存草稿将下架，前台不再显示。确定下架并保存草稿吗？'));
+        }
+      });
+      if (!confirmed) return;
+    }
     var title = $('article-title').value.trim();
     var content = editor.getValue().trim();
     var excerpt = $('article-excerpt').value.trim();
@@ -222,6 +299,9 @@
 
       if (result.success) {
         saved = true; // 跳转前保持禁用，防重复提交
+        window.__unsavedContent = false;
+        originalStatus = status;
+        renderStatusBadge();
         editor.clearDraft();
         Toast.success(articleId ? '文章更新成功' : '文章创建成功');
         setTimeout(function() { window.location.href = '/admin/articles.html'; }, 1000);

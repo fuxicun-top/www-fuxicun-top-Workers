@@ -56,8 +56,28 @@ var Modal = (function() {
     stack.push(backdrop);
 
     var submitting = false;
-    function closeThis() {
+    // 未保存守卫：表单字段与打开时快照不一致时，关闭前先确认丢弃
+    var dirtySnapshot = null;
+    function fieldValues() {
+      var vals = [];
+      backdrop.querySelectorAll('input, textarea, select').forEach(function(el) {
+        if (el.type === 'hidden' || el.type === 'file') return;
+        vals.push((el.id || el.name || '') + '=' + (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value));
+      });
+      return vals.join('\n');
+    }
+    // 延迟快照：容忍打开后程序回填（如编辑弹窗异步填充）
+    setTimeout(function() { if (dirtySnapshot === null) dirtySnapshot = fieldValues(); }, 400);
+    backdrop._modalIsDirty = function() {
+      if (options.guardDirty === false) return false;
+      if (typeof options.isDirty === 'function') return !!options.isDirty();
+      return dirtySnapshot !== null && fieldValues() !== dirtySnapshot;
+    };
+    function closeThis(force) {
       if (submitting) return; // 提交中禁止关闭，避免以为取消其实已提交
+      if (!force && backdrop._modalIsDirty()) {
+        if (!window.confirm('弹窗里有未保存的修改，确定要关闭并丢弃吗？')) return;
+      }
       var idx = stack.indexOf(backdrop);
       if (idx !== -1) stack.splice(idx, 1);
       backdrop.remove();
@@ -104,7 +124,7 @@ var Modal = (function() {
             confirmBtn.disabled = false;
             confirmBtn.textContent = originalText;
             backdrop.querySelectorAll('[data-modal-close]').forEach(function(b) { b.disabled = false; });
-            if (v !== false && options.closeOnConfirm !== false) closeThis();
+            if (v !== false && options.closeOnConfirm !== false) closeThis(true); // 保存成功关闭，跳过未保存守卫
           }, function() {
             submitting = false;
             confirmBtn.disabled = false;
@@ -113,7 +133,7 @@ var Modal = (function() {
             // Promise reject 不关闭，保留输入可重试
           });
         } else if (result !== false && options.closeOnConfirm !== false) {
-          closeThis();
+          closeThis(true);
         }
       };
     }
@@ -153,11 +173,16 @@ var Modal = (function() {
     });
   }
 
-  // 关闭最上层弹窗
+  // 是否有弹窗带未保存修改（供 401 跳登录前提示）
+  function hasUnsaved() {
+    return stack.some(function(b) { return b._modalIsDirty && b._modalIsDirty(); });
+  }
+
+  // 关闭最上层弹窗（程序主动关闭，如保存成功后，跳过未保存守卫）
   function close() {
     var backdrop = stack[stack.length - 1] || document.querySelector('.modal-backdrop');
     if (!backdrop) return;
-    if (backdrop._modalClose) backdrop._modalClose();
+    if (backdrop._modalClose) backdrop._modalClose(true);
     else backdrop.remove();
   }
 
@@ -165,6 +190,7 @@ var Modal = (function() {
     show: show,
     showLoading: showLoading,
     confirm: confirm,
-    close: close
+    close: close,
+    hasUnsaved: hasUnsaved
   };
 })();

@@ -15,6 +15,28 @@
 
   var memorialDates = [];
   var configLoaded = false;
+  var settingsDirty = false;
+
+  function markDirty() {
+    if (!configLoaded) return;
+    settingsDirty = true;
+    window.__unsavedContent = true;
+    var btn = document.getElementById('btn-save');
+    if (btn && !btn.dataset.dirtyLabel) {
+      btn.dataset.dirtyLabel = '1';
+      btn.textContent = '保存设置（有未保存修改）';
+    }
+    var hint = document.getElementById('settings-unsaved-hint');
+    if (hint) hint.style.display = 'block';
+  }
+  function clearDirty() {
+    settingsDirty = false;
+    window.__unsavedContent = false;
+    var btn = document.getElementById('btn-save');
+    if (btn) { delete btn.dataset.dirtyLabel; btn.textContent = '保存设置'; }
+    var hint = document.getElementById('settings-unsaved-hint');
+    if (hint) hint.style.display = 'none';
+  }
 
   // 中国大陆默认纪念日清单（与后端 schema.js 种子保持一致）
   // 克制原则：仅国家公祭日默认启用，其余可选默认关
@@ -61,6 +83,18 @@
     document.getElementById('btn-reset-colors').onclick = function() {
       resetColors();
     };
+
+    var form = document.getElementById('config-form');
+    if (form) {
+      form.addEventListener('input', markDirty);
+      form.addEventListener('change', markDirty);
+    }
+    window.addEventListener('beforeunload', function(e) {
+      if (settingsDirty) {
+        e.preventDefault();
+        e.returnValue = '网站设置有未保存的修改，确定离开吗？';
+      }
+    });
   }
 
   function setupColorPickers() {
@@ -164,6 +198,7 @@
   }
 
   function renderMemorialTags() {
+    if (configLoaded && !window.__settingsLoading) markDirty();
     var container = document.getElementById('memorial-dates-list');
     document.getElementById('theme_memorial_dates').value = JSON.stringify(memorialDates);
     renderMemorialStatus();
@@ -218,6 +253,7 @@
     try {
       var result = await API.get('/admin/config');
       if (result.success) {
+        window.__settingsLoading = true;
         configLoaded = true;
         document.getElementById('btn-save').disabled = false;
         var form = document.getElementById('config-form');
@@ -267,6 +303,8 @@
           cacheEnabled.checked = data.cache_enabled !== 'false'; // 默认启用
         }
         Utils.hideLoading('#settings-card');
+        window.__settingsLoading = false;
+        clearDirty();
       } else {
         Utils.showLoadError('#settings-card', '网站设置加载失败，表单已锁定，不会覆盖现有配置，请重试。', loadConfig);
       }
@@ -307,6 +345,7 @@
     try {
       var result = await API.put('/admin/config', data);
       if (result.success) {
+        clearDirty();
         Toast.success('设置保存成功');
 
         // 立即应用主题并更新缓存

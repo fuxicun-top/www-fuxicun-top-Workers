@@ -59,17 +59,30 @@ var Pagination = (function() {
       onPageChange = function(p) { resolveCallback(funcName)(p); };
     }
 
+    // 后台调用可传第 5 参 { total, pageSize } 显示区间
+    var rangeInfo = '';
+    if (maybeCallback && typeof maybeCallback === 'object' && maybeCallback.total !== undefined) {
+      var t = parseInt(maybeCallback.total, 10) || 0;
+      var ps = parseInt(maybeCallback.pageSize, 10) || 20;
+      if (t > 0) {
+        var from = (Math.max(1, parseInt(page, 10) || 1) - 1) * ps + 1;
+        var to = Math.min(t, from + ps - 1);
+        rangeInfo = '<span class="pagination__range">第 ' + from + '-' + to + ' 条 / 共 ' + t + ' 条</span>';
+      }
+    }
+
     totalPages = Math.max(0, parseInt(totalPages, 10) || 0);
     page = totalPages > 0
       ? Math.min(Math.max(1, parseInt(page, 10) || 1), totalPages)
       : 1;
-    if (!container || totalPages <= 1) {
-      if (container) container.innerHTML = '';
+    if (!container) return;
+    if (totalPages <= 1) {
+      container.innerHTML = rangeInfo;
       return;
     }
 
     var pages = Utils.generatePagination(page, totalPages);
-    var html = '';
+    var html = rangeInfo;
 
     html += '<button type="button" class="pagination__item' + (page <= 1 ? ' pagination__item--disabled' : '') + '" aria-label="上一页"' +
       (page > 1 ? ' data-page="' + (page - 1) + '"' : ' disabled') + '>&laquo;</button>';
@@ -86,19 +99,33 @@ var Pagination = (function() {
 
     html += '<button type="button" class="pagination__item' + (page >= totalPages ? ' pagination__item--disabled' : '') + '" aria-label="下一页"' +
       (page < totalPages ? ' data-page="' + (page + 1) + '"' : ' disabled') + '>&raquo;</button>';
+    html += '<span class="pagination__jump">跳至 <input type="number" class="pagination__jump-input" min="1" max="' + totalPages +
+      '" value="' + page + '" aria-label="跳转页码"> 页 <button type="button" class="pagination__item pagination__jump-btn">跳转</button></span>';
 
     container.innerHTML = html;
 
-    // 使用事件委托绑定点击事件
+    function go(newPage) {
+      newPage = Math.min(Math.max(1, parseInt(newPage, 10) || 1), totalPages);
+      if (newPage !== page && onPageChange) {
+        onPageChange(newPage);
+        if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' }); // 翻页回顶
+      }
+    }
     container.onclick = function(e) {
+      if (e.target.classList && e.target.classList.contains('pagination__jump-btn')) {
+        var input = container.querySelector('.pagination__jump-input');
+        if (input) go(input.value);
+        return;
+      }
       var target = e.target.closest('[data-page]');
       if (target && !target.classList.contains('pagination__item--disabled')) {
-        var newPage = parseInt(target.getAttribute('data-page'));
-        if (newPage && onPageChange) {
-          onPageChange(newPage);
-        }
+        go(target.getAttribute('data-page'));
       }
     };
+    var jumpInput = container.querySelector('.pagination__jump-input');
+    if (jumpInput) {
+      jumpInput.onkeydown = function(e) { if (e.key === 'Enter') go(jumpInput.value); };
+    }
   }
 
   return { render: render, resolveCallback: resolveCallback };

@@ -123,7 +123,7 @@ var PageArticles = (function() {
           '<span class="article-slot__num">#' + (index + 1) + '</span>' +
           modeSelect +
           info +
-          '<button class="article-slot__delete" onclick="PageArticles.removeArticle(' + article.id + ')" title="删除">✕</button>' +
+          '<button class="article-slot__delete" data-title="' + Utils.escapeHtml(article.title || ('条目 #' + (index + 1))) + '" onclick="PageArticles.removeArticle(' + article.id + ', this.dataset.title)" title="删除">✕ 删除</button>' +
         '</div>' +
         '<div class="article-slot__detail" id="detail-' + article.id + '">' +
           articleSelect +
@@ -309,19 +309,21 @@ var PageArticles = (function() {
     }
   }
 
-  async function removeArticle(id) {
-    if (!confirm('确定删除此条目？')) return;
-    try {
-      var result = await API.delete('/admin/page-articles/' + id);
-      if (result.success) {
-        Toast.success('删除成功');
-        loadPageArticles();
-      } else {
-        Toast.error(result.message || '删除失败');
+  async function removeArticle(id, title) {
+    if (!confirm('确定删除页面文章条目「' + (title || id) + '」吗？')) return;
+    await Utils.inFlight('page-article-delete-' + id, async function() {
+      try {
+        var result = await API.delete('/admin/page-articles/' + id);
+        if (result.success) {
+          Toast.success('已删除条目「' + (title || id) + '」');
+          loadPageArticles();
+        } else {
+          Toast.error(result.message || '删除失败');
+        }
+      } catch (e) {
+        Toast.error('删除失败：' + e.message);
       }
-    } catch (e) {
-      Toast.error('删除失败');
-    }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

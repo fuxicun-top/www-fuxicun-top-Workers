@@ -1384,3 +1384,24 @@ body .log-pagination {
   border-top-color: transparent;
   animation: panel-loading-spin 0.8s linear infinite;
 }
+
+/* ---------- 本轮优化：分页区间/跳页、批量进度、手机操作列常驻 ---------- */
+.pagination__range { font-size: 13px; color: var(--color-text-secondary); margin-right: 8px; white-space: nowrap; }
+.pagination__jump { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--color-text-secondary); margin-left: 8px; }
+.pagination__jump-input { width: 56px; padding: 6px; border: 1px solid var(--color-border); border-radius: 6px; text-align: center; }
+.batch-progress { font-size: 13px; color: #1565c0; white-space: nowrap; }
+@media (max-width: 768px) {
+  /* 操作列粘性靠右，手机端不用横滑到底 */
+  .data-table th:last-child,
+  .data-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--color-bg-card, #fff);
+    box-shadow: -6px 0 8px -6px rgba(0,0,0,0.18);
+  }
+  .data-table thead th:last-child { z-index: 3; background: var(--color-bg-page, #f7f7f7); }
+  .module-item { flex-wrap: wrap; }
+  .module-item__actions { flex-wrap: wrap; }
+  .module-item__btn { min-height: 44px; }
+}

@@ -240,7 +240,105 @@ var Utils = (function() {
     }
   }
 
+  // ---------- 批量操作助手：防重复、进度、失败明细、失败保留选中 ----------
+  var batchRunning = false;
+  function isBatchRunning() { return batchRunning; }
+  // opts: {ids, actionLabel, unit, confirmMessage(空=免确认), labelOf(id), run(id)->Promise, onDone(failedIds)}
+  async function runBatch(opts) {
+    if (batchRunning) { Toast.warning('批量操作进行中，请等待完成'); return null; }
+    var ids = (opts.ids || []).slice();
+    if (ids.length === 0) { Toast.warning('请先选择要操作的项目'); return null; }
+    if (opts.confirmMessage && !window.confirm(opts.confirmMessage)) return null;
+    batchRunning = true;
+    var bar = document.getElementById('batch-bar');
+    var btns = bar ? bar.querySelectorAll('button') : [];
+    btns.forEach(function(b) { b.disabled = true; });
+    var progress = null;
+    if (bar) {
+      progress = bar.querySelector('.batch-progress');
+      if (!progress) {
+        progress = document.createElement('span');
+        progress.className = 'batch-progress';
+        progress.setAttribute('role', 'status');
+        bar.appendChild(progress);
+      }
+    }
+    var failures = [];
+    var success = 0;
+    try {
+      for (var i = 0; i < ids.length; i++) {
+        if (progress) progress.textContent = '处理中 ' + (i + 1) + '/' + ids.length + '…';
+        try {
+          var result = await opts.run(ids[i]);
+          if (result && result.success === false) throw new Error(result.message || '操作失败');
+          success++;
+        } catch (e) {
+          failures.push({ id: ids[i], label: opts.labelOf ? opts.labelOf(ids[i]) : ('#' + ids[i]), message: e.message || '操作失败' });
+        }
+      }
+    } finally {
+      batchRunning = false;
+      btns.forEach(function(b) { b.disabled = false; });
+      if (progress) progress.textContent = '';
+    }
+    var unit = opts.unit || '项';
+    if (success > 0) Toast.success('成功' + opts.actionLabel + ' ' + success + ' ' + unit);
+    if (failures.length > 0) {
+      var detail = failures.map(function(f) { return f.label + '：' + f.message; }).join('；');
+      Toast.error(failures.length + ' ' + unit + opts.actionLabel + '失败（已保留选中，可重试）— ' + detail, 10000);
+    }
+    if (opts.onDone) opts.onDone(failures.map(function(f) { return f.id; }), success);
+    return { success: success, failures: failures };
+  }
+
+  // 单项操作防重复点击：同一 key 进行中直接忽略
+  var inFlightKeys = {};
+  async function inFlight(key, fn) {
+    if (inFlightKeys[key]) return null;
+    inFlightKeys[key] = true;
+    try { return await fn(); } finally { delete inFlightKeys[key]; }
+  }
+
+  // 空状态文案：区分筛选无结果与真没数据
+  function emptyText(hasFilter, noun) {
+    return hasFilter
+      ? '没有符合当前搜索/筛选条件的' + noun + '，请调整条件后重试'
+      : '暂无' + noun;
+  }
+
+  function isValidSlug(slug) {
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || '').trim());
+  }
+  function isValidLinkUrl(url) {
+    var u = String(url || '').trim();
+    if (!u || /[\s<>"'`\\]/.test(u)) return false;
+    if (/^\/\//.test(u)) return false;
+    if (/^(https?:\/\/|mailto:|tel:|#)/i.test(u)) return true;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return false;
+    return true;
+  }
+
+  // 图片字段预览：input 变化时在指定 img 上预览（非法 URL 隐藏）
+  function bindImagePreview(input, img) {
+    if (!input || !img) return;
+    function update() {
+      var url = safeUrl(input.value.trim(), '');
+      if (url) { img.src = url; img.style.display = 'block'; }
+      else { img.removeAttribute('src'); img.style.display = 'none'; }
+    }
+    input.addEventListener('input', update);
+    img.onerror = function() { img.style.display = 'none'; };
+    update();
+  }
+
   return {
+    runBatch: runBatch,
+    isBatchRunning: isBatchRunning,
+    inFlight: inFlight,
+    emptyText: emptyText,
+    isValidSlug: isValidSlug,
+    isValidLinkUrl: isValidLinkUrl,
+    bindImagePreview: bindImagePreview,
     setBtnLoading: setBtnLoading,
     avatarHtml: avatarHtml,
     showLoading: showLoading,

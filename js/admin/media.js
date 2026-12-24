@@ -13,6 +13,8 @@
 
   /** @type {string} 当前类型筛选 */
   var currentType = '';
+  var currentMedia = [];
+  var uploading = false;
 
   /**
    * 页面初始化入口
@@ -64,20 +66,41 @@
    */
   async function handleFiles(files) {
     if (!files || files.length === 0) return;
-
-    for (var i = 0; i < files.length; i++) {
-      await uploadFile(files[i]);
+    if (uploading) { Toast.warning('文件上传中，请等待完成'); return; }
+    uploading = true;
+    var bar = document.getElementById('upload-progress');
+    try {
+      for (var i = 0; i < files.length; i++) {
+        await uploadFile(files[i], i + 1, files.length);
+      }
+    } finally {
+      uploading = false;
+      if (bar) bar.style.display = 'none';
     }
-
-    // 上传完成后刷新列表
     loadMedia();
+  }
+
+  function showUploadProgress(text, percent) {
+    var bar = document.getElementById('upload-progress');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'upload-progress';
+      bar.style.cssText = 'margin:12px 0;padding:10px 14px;background:#e3f2fd;border-radius:8px;font-size:13px;';
+      bar.setAttribute('role', 'status');
+      var grid = document.getElementById('media-grid');
+      grid.parentNode.insertBefore(bar, grid);
+    }
+    bar.style.display = 'block';
+    bar.innerHTML = '<div></div><div style="height:8px;background:#fff;border-radius:4px;margin-top:6px;overflow:hidden;">' +
+      '<div style="height:100%;background:var(--color-primary);width:' + percent + '%;transition:width .2s;"></div></div>';
+    bar.firstChild.textContent = text + ' ' + percent + '%';
   }
 
   /**
    * 上传单个文件
    * @param {File} file - 文件对象
    */
-  async function uploadFile(file) {
+  async function uploadFile(file, index, total) {
     // 验证文件类型和大小
     var isImage = file.type.startsWith('image/');
     var isVideo = file.type === 'video/mp4';
@@ -98,17 +121,10 @@
     }
 
     try {
-      var formData = new FormData();
-      formData.append('file', file);
-
-      var token = Storage.get('token');
-      var response = await fetch('/api/upload/' + (isImage ? 'image' : 'video'), {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token },
-        body: formData
+      showUploadProgress('上传中（' + index + '/' + total + '）：' + file.name, 0);
+      var result = await API.upload(file, isImage ? 'image' : 'video', function(percent) {
+        showUploadProgress('上传中（' + index + '/' + total + '）：' + file.name, percent);
       });
-
-      var result = await response.json();
       if (result.success) {
         Toast.success('上传成功: ' + file.name);
       } else {
@@ -140,6 +156,7 @@
                   loadMedia();
                   return;
                 }
+        currentMedia = result.data.list || [];
         renderMedia(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
       }
@@ -156,7 +173,8 @@
     var grid = document.getElementById('media-grid');
 
     if (!mediaList || mediaList.length === 0) {
-      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">暂无媒体文件</p>';
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:40px;color:#999;">' +
+        Utils.emptyText(!!currentType, '媒体文件') + '</p>';
       return;
     }
 
@@ -173,7 +191,7 @@
 
       return '<div class="media-item" onclick="MediaPage.showDetail(' + item.id + ')" data-id="' + item.id + '">' +
         preview +
-        '<button class="media-item__delete" onclick="event.stopPropagation();MediaPage.deleteMedia(' + item.id + ')" title="删除">&times;</button>' +
+        '<button class="media-item__delete" data-name="' + Utils.escapeHtml(item.original_name) + '" onclick="event.stopPropagation();MediaPage.deleteMedia(' + item.id + ', this.dataset.name)" title="删除" aria-label="删除 ' + Utils.escapeHtml(item.original_name) + '">&times;</button>' +
         '<div class="media-item__overlay">' +
           '<div class="media-item__name">' + Utils.escapeHtml(item.original_name) + '</div>' +
           '<div class="media-item__size">' + size + '</div>' +
@@ -187,55 +205,59 @@
    * @param {number} id - 媒体 ID
    */
   function showDetail(id) {
-    var item = document.querySelector('.media-item[data-id="' + id + '"]');
+    var item = currentMedia.find(function(m) { return m.id === id; });
     if (!item) return;
-
-    var img = item.querySelector('.media-item__img');
-    var name = item.querySelector('.media-item__name').textContent;
-    var size = item.querySelector('.media-item__size').textContent;
-
+    var isImage = item.type && item.type.startsWith('image/');
+    var isVideo = item.type && item.type.startsWith('video/');
+    var url = item.url || '';
     var previewHtml = '';
-    if (img) {
-      previewHtml = '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.src)) + '" class="media-detail-preview">';
+    if (isImage && url) {
+      previewHtml = '<img src="' + Utils.escapeHtml(Utils.safeUrl(url)) + '" class="media-detail-preview" alt="' + Utils.escapeHtml(item.original_name) + '">';
+    } else if (isVideo && url) {
+      previewHtml = '<video src="' + Utils.escapeHtml(Utils.safeUrl(url)) + '" controls style="width:100%;max-height:320px;border-radius:4px;margin-bottom:16px;"></video>';
     } else {
       previewHtml = '<div style="padding:40px;text-align:center;font-size:48px;background:#f5f5f5;border-radius:4px;margin-bottom:16px;">&#127916;</div>';
     }
-
     var content = previewHtml +
       '<div class="media-detail-info">' +
-        '<p><strong>文件名：</strong>' + Utils.escapeHtml(name) + '</p>' +
-        '<p><strong>大小：</strong>' + Utils.escapeHtml(size) + '</p>' +
-        '<p><strong>URL：</strong><input type="text" value="' + Utils.escapeHtml(img ? img.src : '') + '" readonly style="width:100%;padding:4px;border:1px solid #ddd;border-radius:4px;font-size:12px;" onclick="this.select()"></p>' +
+        '<p><strong>文件名：</strong>' + Utils.escapeHtml(item.original_name) + '</p>' +
+        '<p><strong>大小：</strong>' + Utils.escapeHtml(formatFileSize(item.size)) + '</p>' +
+        '<p><strong>类型：</strong>' + Utils.escapeHtml(item.type || '-') + '</p>' +
+        '<p><strong>上传者：</strong>' + Utils.escapeHtml(item.uploader_name || '-') + '</p>' +
+        '<p><strong>URL：</strong><input type="text" value="' + Utils.escapeHtml(url) + '" readonly style="width:100%;padding:4px;border:1px solid #ddd;border-radius:4px;font-size:12px;" onclick="this.select()"></p>' +
+        '<p style="margin-top:14px;"><button type="button" class="btn btn-danger btn-sm" data-name="' + Utils.escapeHtml(item.original_name) +
+          '" onclick="MediaPage.deleteMedia(' + item.id + ', this.dataset.name, true)">删除此文件</button></p>' +
       '</div>';
-
-    if (typeof Modal !== 'undefined') {
-      Modal.show({
-        title: '媒体详情',
-        content: content,
-        showCancel: false,
-        confirmText: '关闭'
-      });
-    }
+    Modal.show({
+      key: 'media-detail-' + id,
+      title: '媒体详情',
+      content: content,
+      showCancel: false,
+      confirmText: '关闭',
+      guardDirty: false
+    });
   }
 
   /**
    * 删除媒体文件
    * @param {number} id - 媒体 ID
    */
-  async function deleteMedia(id) {
-    if (!confirm('确定要删除该媒体文件吗？此操作不可恢复。')) return;
-
-    try {
-      var result = await API.delete('/admin/media/' + id);
-      if (result.success) {
-        Toast.success('媒体文件已删除');
-        loadMedia();
-      } else {
-        Toast.error(result.message || '删除失败');
+  async function deleteMedia(id, name, fromDetail) {
+    if (!confirm('确定要删除媒体文件「' + (name || id) + '」吗？\n\n如果文章、轮播图或页面正在引用它，删除后对应位置会出现破图/失效。此操作不可恢复。')) return;
+    await Utils.inFlight('media-delete-' + id, async function() {
+      try {
+        var result = await API.delete('/admin/media/' + id);
+        if (result.success) {
+          Toast.success('媒体文件「' + (name || id) + '」已删除');
+          if (fromDetail) Modal.close();
+          loadMedia();
+        } else {
+          Toast.error(result.message || '删除失败');
+        }
+      } catch (e) {
+        Toast.error('删除失败: ' + e.message);
       }
-    } catch (e) {
-      Toast.error('删除失败: ' + e.message);
-    }
+    });
   }
 
   /**
@@ -259,7 +281,7 @@
   function renderPagination(total, page, pageSize) {
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 个文件';
-    Pagination.render('pagination', page, totalPages, 'MediaPage.goToPage');
+    Pagination.render('pagination', page, totalPages, 'MediaPage.goToPage', { total: total, pageSize: pageSize });
   }
 
   /**

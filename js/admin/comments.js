@@ -22,12 +22,23 @@
 
   /** @type {Set} 已选中的评论 ID 集合 */
   var selectedIds = new Set();
+  var currentComments = [];
+  function commentLabel(id) {
+    var c = currentComments.find(function(x) { return x.id === id; });
+    return c ? ('评论「' + Utils.truncate(c.content || '', 16) + '」') : ('评论 #' + id);
+  }
 
   /**
    * 页面初始化入口
    */
   function init() {
     if (!Admin.init()) return;
+    var presetStatus = new URLSearchParams(window.location.search).get('status');
+    if (presetStatus) {
+      currentStatus = presetStatus;
+      var sel = document.getElementById('filter-status');
+      if (sel) sel.value = presetStatus;
+    }
     loadComments();
     bindEvents();
   }
@@ -81,7 +92,7 @@
   /**
    * 加载评论列表
    */
-  async function loadComments() {
+  async function loadComments(keepSelection) {
     var seq = ++loadSeq;
     var tbody = document.getElementById('comments-tbody');
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">加载中...</td></tr>';
@@ -94,7 +105,7 @@
       var result = await API.get('/admin/comments', params);
 
       if (seq !== loadSeq) return;      if (result.success) {
-        selectedIds.clear();
+        if (!keepSelection) selectedIds.clear();
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
@@ -102,6 +113,7 @@
                   loadComments();
                   return;
                 }
+        currentComments = result.data.list || [];
         renderComments(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         updateBatchBar();
@@ -120,7 +132,8 @@
     var tbody = document.getElementById('comments-tbody');
 
     if (!comments || comments.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">暂无评论</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;">' +
+        Utils.emptyText(!!(currentStatus || currentKeyword), '评论') + '</td></tr>';
       return;
     }
 
@@ -155,7 +168,7 @@
     if (comment.status !== 'rejected') {
       buttons += '<button class="btn btn-sm btn-warning" onclick="CommentsPage.updateStatus(' + comment.id + ', \'rejected\')">拒绝</button> ';
     }
-    buttons += '<button class="btn btn-sm btn-danger" onclick="CommentsPage.deleteComment(' + comment.id + ')">删除</button>';
+    buttons += '<button class="btn btn-sm btn-danger" data-content="' + Utils.escapeHtml(Utils.truncate(comment.content || '', 30)) + '" onclick="CommentsPage.deleteComment(' + comment.id + ', this.dataset.content)">删除</button>';
     return buttons;
   }
 
@@ -183,81 +196,67 @@
    * 批量更新评论状态
    */
   async function batchUpdateStatus(status) {
-    if (selectedIds.size === 0) { Toast.warning('请先选择评论'); return; }
-
     var action = status === 'approved' ? '通过' : '拒绝';
-    if (!confirm('确定要批量' + action + '选中的 ' + selectedIds.size + ' 条评论吗？')) return;
-
-    var successCount = 0;
-    for (var id of selectedIds) {
-      try {
-        var result = await API.put('/admin/comments/' + id + '/status', { status: status });
-        if (result.success) successCount++;
-      } catch (e) { /* 忽略 */ }
-    }
-
-    Toast.success('成功' + action + ' ' + successCount + ' 条评论');
-    selectedIds.clear();
-    loadComments();
+    await Utils.runBatch({
+      ids: Array.from(selectedIds), actionLabel: action, unit: '条评论',
+      // 批量通过免确认提速；批量拒绝保留确认
+      confirmMessage: status === 'approved' ? '' : '确定要批量拒绝选中的 ' + selectedIds.size + ' 条评论吗？',
+      labelOf: commentLabel,
+      run: function(id) { return API.put('/admin/comments/' + id + '/status', { status: status }); },
+      onDone: function(failedIds) {
+        selectedIds = new Set(failedIds);
+        loadComments(failedIds.length > 0);
+      }
+    });
   }
 
-  /**
-   * 批量删除评论
-   */
   async function batchDeleteComments() {
-    if (selectedIds.size === 0) { Toast.warning('请先选择评论'); return; }
-    if (!confirm('确定要删除选中的 ' + selectedIds.size + ' 条评论吗？子评论也会一并删除。')) return;
-
-    var successCount = 0;
-    for (var id of selectedIds) {
-      try {
-        var result = await API.delete('/admin/comments/' + id);
-        if (result.success) successCount++;
-      } catch (e) { /* 忽略 */ }
-    }
-
-    Toast.success('成功删除 ' + successCount + ' 条评论');
-    selectedIds.clear();
-    loadComments();
+    await Utils.runBatch({
+      ids: Array.from(selectedIds), actionLabel: '删除', unit: '条评论',
+      confirmMessage: '确定要删除选中的 ' + selectedIds.size + ' 条评论吗？子评论也会一并删除。',
+      labelOf: commentLabel,
+      run: function(id) { return API.delete('/admin/comments/' + id); },
+      onDone: function(failedIds) {
+        selectedIds = new Set(failedIds);
+        loadComments(failedIds.length > 0);
+      }
+    });
   }
 
-  /**
-   * 更新评论状态
-   */
   async function updateStatus(id, status) {
     var statusText = { approved: '通过', rejected: '拒绝' }[status];
-    if (!confirm('确定要' + statusText + '该评论吗？')) return;
-
-    try {
-      var result = await API.put('/admin/comments/' + id + '/status', { status: status });
-      if (result.success) {
-        Toast.success('评论已' + statusText);
-        loadComments();
-      } else {
-        Toast.error(result.message || '操作失败');
+    // 通过免确认提速；拒绝保留确认并写明评论内容
+    if (status !== 'approved' && !confirm('确定要拒绝' + commentLabel(id) + '吗？')) return;
+    await Utils.inFlight('comment-status-' + id, async function() {
+      try {
+        var result = await API.put('/admin/comments/' + id + '/status', { status: status });
+        if (result.success) {
+          Toast.success('评论已' + statusText);
+          loadComments();
+        } else {
+          Toast.error(result.message || '操作失败');
+        }
+      } catch (e) {
+        Toast.error('操作失败: ' + e.message);
       }
-    } catch (e) {
-      Toast.error('操作失败: ' + e.message);
-    }
+    });
   }
 
-  /**
-   * 删除评论
-   */
-  async function deleteComment(id) {
-    if (!confirm('确定要删除该评论吗？子评论也会一并删除。')) return;
-
-    try {
-      var result = await API.delete('/admin/comments/' + id);
-      if (result.success) {
-        Toast.success('评论已删除');
-        loadComments();
-      } else {
-        Toast.error(result.message || '删除失败');
+  async function deleteComment(id, content) {
+    if (!confirm('确定要删除评论「' + (content || ('#' + id)) + '」吗？子评论也会一并删除。')) return;
+    await Utils.inFlight('comment-delete-' + id, async function() {
+      try {
+        var result = await API.delete('/admin/comments/' + id);
+        if (result.success) {
+          Toast.success('评论已删除');
+          loadComments();
+        } else {
+          Toast.error(result.message || '删除失败');
+        }
+      } catch (e) {
+        Toast.error('删除失败: ' + e.message);
       }
-    } catch (e) {
-      Toast.error('删除失败: ' + e.message);
-    }
+    });
   }
 
   /**
@@ -266,7 +265,7 @@
   function renderPagination(total, page, pageSize) {
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条评论';
-    Pagination.render('pagination', page, totalPages, 'CommentsPage.goToPage');
+    Pagination.render('pagination', page, totalPages, 'CommentsPage.goToPage', { total: total, pageSize: pageSize });
   }
 
   function goToPage(page) {

@@ -13,6 +13,12 @@
 
   /** @type {Set} 已选中的用户 ID 集合 */
   var selectedIds = new Set();
+  var currentUsers = [];
+  var ROLE_LABEL = { user: '普通用户', editor: '编辑者', admin: '管理员' };
+  function userLabel(id) {
+    var u = currentUsers.find(function(x) { return x.id === id; });
+    return u ? ('「' + u.username + '」') : ('用户 #' + id);
+  }
 
   /**
    * 页面初始化入口
@@ -94,7 +100,7 @@
    * 加载用户列表
    * 调用 GET /admin/users 接口
    */
-  async function loadUsers() {
+  async function loadUsers(keepSelection) {
     var seq = ++loadSeq;
     var keyword = document.getElementById('search-keyword').value;
     var role = document.getElementById('filter-role').value;
@@ -109,7 +115,7 @@
 
       if (seq !== loadSeq) return;
       if (result.success) {
-        selectedIds.clear();
+        if (!keepSelection) selectedIds.clear();
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
@@ -117,6 +123,7 @@
                   loadUsers();
                   return;
                 }
+        currentUsers = result.data.list || [];
         renderUsers(result.data.list);
         renderPagination(result.data.total, result.data.page, result.data.pageSize);
         updateBatchBar();
@@ -134,7 +141,9 @@
     var tbody = document.getElementById('users-tbody');
 
     if (!users || users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--color-text-placeholder);">暂无用户</td></tr>';
+      var hasFilter = !!(document.getElementById('search-keyword').value.trim() || document.getElementById('filter-role').value);
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--color-text-placeholder);">' +
+        Utils.emptyText(hasFilter, '用户') + '</td></tr>';
       return;
     }
 
@@ -142,22 +151,29 @@
     var user = Auth.getUser();
     var isAdmin = user && user.role === 'admin';
 
+    var me = Auth.getUser();
+    var activeAdmins = users.filter(function(x) { return x.role === 'admin' && x.status === 'active'; }).length;
     tbody.innerHTML = users.map(function(u) {
-      var actionsHtml = '<button data-status="' + Utils.escapeHtml(u.status) + '" onclick="UsersPage.toggleStatus(' + u.id + ', this.dataset.status)">' + (u.status === 'active' ? '禁用' : '启用') + '</button>' +
-        '<button data-username="' + Utils.escapeHtml(u.username) + '" onclick="UsersPage.showResetPassword(' + u.id + ', this.dataset.username)">重置密码</button>';
+      var isSelf = me && u.id === me.id;
+      var isLastAdmin = u.role === 'admin' && u.status === 'active' && activeAdmins <= 1;
+      var disableBlocked = isSelf || isLastAdmin;
+      var actionsHtml = '<button data-status="' + Utils.escapeHtml(u.status) + '" data-username="' + Utils.escapeHtml(u.username) + '"' +
+        (u.status === 'active' && disableBlocked ? ' disabled title="' + (isSelf ? '不能禁用自己' : '不能禁用最后一个管理员') + '"' : '') +
+        ' onclick="UsersPage.toggleStatus(' + u.id + ', this.dataset.status, this.dataset.username)">' + (u.status === 'active' ? '禁用' : '启用') + '</button>' +
+        '<button data-username="' + Utils.escapeHtml(u.username) + '" data-email="' + Utils.escapeHtml(u.email || '') + '" data-role="' + Utils.escapeHtml(u.role) + '" onclick="UsersPage.showResetPassword(' + u.id + ', this.dataset.username, this.dataset.email, this.dataset.role)">重置密码</button>';
 
-      // 只有管理员可以删除用户
-      if (isAdmin) {
-        actionsHtml += '<button class="btn-danger-text" onclick="UsersPage.deleteUser(' + u.id + ')">删除</button>';
+      if (isAdmin && !isSelf && !isLastAdmin) {
+        actionsHtml += '<button class="btn-danger-text" data-username="' + Utils.escapeHtml(u.username) + '" onclick="UsersPage.deleteUser(' + u.id + ', this.dataset.username)">删除</button>';
       }
+      if (isSelf) actionsHtml += '<span style="font-size:12px;color:var(--color-text-secondary);">（我）</span>';
 
       return '<tr>' +
-        '<td><input type="checkbox" class="row-checkbox" data-id="' + u.id + '" ' + (selectedIds.has(u.id) ? 'checked' : '') + ' onchange="UsersPage.toggleSelect(' + u.id + ',this.checked)"></td>' +
+        '<td><input type="checkbox" class="row-checkbox" data-id="' + u.id + '" ' + (selectedIds.has(u.id) ? 'checked' : '') + (isSelf ? ' disabled title="不能批量操作自己"' : '') + ' onchange="UsersPage.toggleSelect(' + u.id + ',this.checked)"></td>' +
         '<td>' + u.id + '</td>' +
         '<td>' + Utils.escapeHtml(u.username) + '</td>' +
         '<td>' + Utils.escapeHtml(u.display_name || u.username) + '</td>' +
         '<td>' + Utils.escapeHtml(u.phone || '-') + '</td>' +
-        '<td><select class="filter-select" onchange="UsersPage.changeRole(' + u.id + ',this.value)" style="padding:4px 8px;font-size:12px;">' +
+        '<td><select class="filter-select" data-current="' + u.role + '" data-username="' + Utils.escapeHtml(u.username) + '" onchange="UsersPage.changeRole(' + u.id + ', this.value, this)" style="padding:4px 8px;font-size:12px;">' +
           '<option value="user"' + (u.role === 'user' ? ' selected' : '') + '>普通用户</option>' +
           '<option value="editor"' + (u.role === 'editor' ? ' selected' : '') + '>编辑者</option>' +
           '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>管理员</option>' +
@@ -178,7 +194,7 @@
   function renderPagination(total, page, pageSize) {
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     document.getElementById('pagination-info').textContent = '共 ' + total + ' 条记录';
-    Pagination.render('pagination', page, totalPages, 'UsersPage.goToPage');
+    Pagination.render('pagination', page, totalPages, 'UsersPage.goToPage', { total: total, pageSize: pageSize });
   }
 
   /**
@@ -220,70 +236,45 @@
    * 批量切换用户状态
    * @param {string} status - 目标状态（active 或 disabled）
    */
-  async function batchToggleStatus(status) {
-    if (selectedIds.size === 0) {
-      Toast.warning('请先选择用户');
-      return;
+  function batchIdsExcludingSelf(actionLabel) {
+    var me = Auth.getUser();
+    var ids = Array.from(selectedIds);
+    if (me && ids.indexOf(me.id) !== -1) {
+      ids = ids.filter(function(id) { return id !== me.id; });
+      Toast.warning('已自动排除你自己的账号，不会' + actionLabel + '自己');
     }
-
-    var action = status === 'active' ? '启用' : '禁用';
-    if (!confirm('确定要批量' + action + '选中的 ' + selectedIds.size + ' 个用户吗？')) return;
-
-    var successCount = 0;
-    var failCount = 0;
-
-    for (var id of selectedIds) {
-      try {
-        var result = await API.put('/admin/users/' + id + '/status', { status: status });
-        if (result.success) {
-          successCount++;
-        } else {
-          failCount++;
-        }
-      } catch (e) {
-        failCount++;
-      }
-    }
-
-    if (successCount > 0) Toast.success('成功' + action + ' ' + successCount + ' 个用户');
-    if (failCount > 0) Toast.error(failCount + ' 个用户操作失败');
-
-    selectedIds.clear();
-    loadUsers();
+    return ids;
   }
 
-  /**
-   * 批量删除用户
-   */
-  async function batchDeleteUsers() {
-    if (selectedIds.size === 0) {
-      Toast.warning('请先选择用户');
-      return;
-    }
-
-    if (!confirm('确定要删除选中的 ' + selectedIds.size + ' 个用户吗？\n\n用户的评论和点赞也会被删除，此操作不可恢复。')) return;
-
-    var successCount = 0;
-    var failCount = 0;
-
-    for (var id of selectedIds) {
-      try {
-        var result = await API.delete('/admin/users/' + id);
-        if (result.success) {
-          successCount++;
-        } else {
-          failCount++;
-        }
-      } catch (e) {
-        failCount++;
+  async function batchToggleStatus(status) {
+    var action = status === 'active' ? '启用' : '禁用';
+    var ids = batchIdsExcludingSelf(action);
+    if (ids.length === 0) { Toast.warning('请先选择用户（自己不能被批量' + action + '）'); return; }
+    await Utils.runBatch({
+      ids: ids, actionLabel: action, unit: '个用户',
+      confirmMessage: '确定要批量' + action + '选中的 ' + ids.length + ' 个用户吗？',
+      labelOf: userLabel,
+      run: function(id) { return API.put('/admin/users/' + id + '/status', { status: status }); },
+      onDone: function(failedIds) {
+        selectedIds = new Set(failedIds);
+        loadUsers(failedIds.length > 0);
       }
-    }
+    });
+  }
 
-    if (successCount > 0) Toast.success('成功删除 ' + successCount + ' 个用户');
-    if (failCount > 0) Toast.error(failCount + ' 个用户删除失败');
-
-    selectedIds.clear();
-    loadUsers();
+  async function batchDeleteUsers() {
+    var ids = batchIdsExcludingSelf('删除');
+    if (ids.length === 0) { Toast.warning('请先选择用户（自己不能被批量删除）'); return; }
+    await Utils.runBatch({
+      ids: ids, actionLabel: '删除', unit: '个用户',
+      confirmMessage: '确定要删除选中的 ' + ids.length + ' 个用户吗？\n\n用户的文章、评论和点赞也会被删除，此操作不可恢复。',
+      labelOf: userLabel,
+      run: function(id) { return API.delete('/admin/users/' + id); },
+      onDone: function(failedIds) {
+        selectedIds = new Set(failedIds);
+        loadUsers(failedIds.length > 0);
+      }
+    });
   }
 
   /**
@@ -291,63 +282,57 @@
    * @param {number} id - 用户 ID
    * @param {string} role - 目标角色
    */
-  async function changeRole(id, role) {
+  async function changeRole(id, role, selectEl) {
+    var current = selectEl ? selectEl.dataset.current : '';
+    var username = selectEl ? selectEl.dataset.username : userLabel(id);
+    if (role === current) return;
+    var me = Auth.getUser();
+    if (me && id === me.id && ROLE_LABEL[role] && role !== 'admin') {
+      Toast.error('不能降级自己的账号，如需变更请由另一位管理员操作');
+      if (selectEl) selectEl.value = current;
+      return;
+    }
+    if (!confirm('确定把用户「' + username + '」的角色由「' + (ROLE_LABEL[current] || current) + '」改为「' + ROLE_LABEL[role] + '」吗？\n\n变更立即生效。')) {
+      if (selectEl) selectEl.value = current;
+      return;
+    }
+    if (selectEl) selectEl.disabled = true;
     try {
       var result = await API.put('/admin/users/' + id + '/role', { role: role });
-      if (result.success) {
-        Toast.success('角色更新成功');
-      } else {
-        Toast.error(result.message || '更新失败');
-        loadUsers();
-      }
+      Toast.success(result.message || ('已将「' + username + '」改为' + ROLE_LABEL[role]));
+      loadUsers();
     } catch (e) {
       Toast.error(e.message);
-      loadUsers();
+      if (selectEl) { selectEl.value = current; selectEl.disabled = false; }
     }
   }
 
-  /**
-   * 切换用户启用/禁用状态
-   * @param {number} id - 用户 ID
-   * @param {string} currentStatus - 当前状态
-   */
-  async function toggleStatus(id, currentStatus) {
+  async function toggleStatus(id, currentStatus, username) {
     var newStatus = currentStatus === 'active' ? 'disabled' : 'active';
     var action = newStatus === 'disabled' ? '禁用' : '启用';
-
-    if (!confirm('确定要' + action + '该用户吗？')) return;
-
-    try {
-      var result = await API.put('/admin/users/' + id + '/status', { status: newStatus });
-      if (result.success) {
-        Toast.success(action + '成功');
+    if (!confirm('确定要' + action + '用户「' + (username || id) + '」吗？' + (newStatus === 'disabled' ? '\n\n禁用后该用户将无法登录。' : ''))) return;
+    await Utils.inFlight('user-status-' + id, async function() {
+      try {
+        var result = await API.put('/admin/users/' + id + '/status', { status: newStatus });
+        Toast.success(result.message || (action + '成功'));
         loadUsers();
-      } else {
-        Toast.error(result.message || '操作失败');
+      } catch (e) {
+        Toast.error(e.message);
       }
-    } catch (e) {
-      Toast.error(e.message);
-    }
+    });
   }
 
-  /**
-   * 删除用户（不能删除自己，不能删除最后一个管理员）
-   * @param {number} id - 用户 ID
-   */
-  async function deleteUser(id) {
-    if (!confirm('确定要删除该用户吗？\n\n该用户的评论和点赞也会被删除，此操作不可恢复。')) return;
-
-    try {
-      var result = await API.delete('/admin/users/' + id);
-      if (result.success) {
-        Toast.success('用户已删除');
+  async function deleteUser(id, username) {
+    if (!confirm('确定要删除用户「' + (username || id) + '」吗？\n\n该用户的文章、评论和点赞也会被删除，此操作不可恢复。')) return;
+    await Utils.inFlight('user-delete-' + id, async function() {
+      try {
+        var result = await API.delete('/admin/users/' + id);
+        Toast.success(result.message || '用户已删除');
         loadUsers();
-      } else {
-        Toast.error(result.message || '删除失败');
+      } catch (e) {
+        Toast.error('删除失败: ' + e.message);
       }
-    } catch (e) {
-      Toast.error('删除失败: ' + e.message);
-    }
+    });
   }
 
   // 暴露全局方法
@@ -366,60 +351,57 @@
    * @param {number} userId - 用户 ID
    * @param {string} username - 用户名
    */
-  function showResetPassword(userId, username) {
+  function showResetPassword(userId, username, boundEmail, targetRole) {
+    var me = Auth.getUser();
+    var isAdmin = me && me.role === 'admin';
+    if (!isAdmin && targetRole && targetRole !== 'user') {
+      Toast.error('无权限：编辑者只能为普通用户重置密码，编辑者/管理员账号请由管理员处理');
+      return;
+    }
+    var emailField = isAdmin
+      ? '<div class="form-group">' +
+          '<label class="form-label">接收重置链接的邮箱</label>' +
+          '<input type="email" id="reset-email" class="form-input" placeholder="输入接收邮箱地址" value="' + Utils.escapeHtml(boundEmail || '') + '">' +
+          '<p style="font-size:12px;color:var(--color-text-secondary);margin-top:4px;">管理员可指定邮箱；已预填该用户绑定邮箱（如有）。</p>' +
+        '</div>'
+      : '<p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;">' +
+          (boundEmail
+            ? '重置链接将发送到该用户绑定邮箱：<strong>' + Utils.escapeHtml(boundEmail.replace(/^(.).*(@.*)$/, '$1***$2')) + '</strong>（编辑者不能改发其他邮箱）'
+            : '该普通用户未绑定邮箱，编辑者不能把重置链接发到手填邮箱，请联系管理员处理。') +
+        '</p><input type="hidden" id="reset-email" value="">';
     Modal.show({
+      key: 'reset-password-' + userId,
       title: '重置密码 - ' + username,
       content:
         '<p style="margin-bottom:16px;color:var(--color-text-secondary);font-size:14px;">' +
           '向指定邮箱发送密码重置链接，邮件中将包含修改手机号的指引。' +
-        '</p>' +
-        '<div class="form-group">' +
-          '<label class="form-label">接收重置链接的邮箱</label>' +
-          '<input type="email" id="reset-email" class="form-input" placeholder="输入接收邮箱地址">' +
-        '</div>' +
+        '</p>' + emailField +
         '<input type="hidden" id="reset-user-id" value="' + userId + '">' +
         '<input type="hidden" id="reset-username" value="' + Utils.escapeHtml(username) + '">',
       confirmText: '发送重置邮件',
-      closeOnConfirm: false,
-      onConfirm: function() { doResetPassword(); }
+      onConfirm: function() { return doResetPassword(); }
     });
   }
 
-  /**
-   * 执行重置密码
-   */
   async function doResetPassword() {
     var userId = document.getElementById('reset-user-id').value;
-    var username = document.getElementById('reset-username').value;
-    var email = (document.getElementById('reset-email').value || '').trim();
-
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    var emailEl = document.getElementById('reset-email');
+    var email = emailEl ? (emailEl.value || '').trim() : '';
+    var me = Auth.getUser();
+    var isAdmin = me && me.role === 'admin';
+    if (isAdmin && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       Toast.error('请输入有效的邮箱地址');
-      return;
+      return false;
     }
-
-    var btn = document.getElementById('modal-confirm-btn');
-    btn.disabled = true;
-    btn.textContent = '发送中...';
-
     try {
       var result = await API.post('/admin/reset-user-password', {
         user_id: parseInt(userId),
-        email: email
+        email: isAdmin ? email : ''
       });
-
-      if (result.success) {
-        Toast.success('重置链接已发送到 ' + email);
-        Modal.close();
-      } else {
-        Toast.error(result.message || '发送失败');
-        btn.disabled = false;
-        btn.textContent = '发送重置邮件';
-      }
+      Toast.success(result.message || '重置链接已发送');
     } catch (e) {
       Toast.error(e.message || '发送失败');
-      btn.disabled = false;
-      btn.textContent = '发送重置邮件';
+      return false;
     }
   }
 

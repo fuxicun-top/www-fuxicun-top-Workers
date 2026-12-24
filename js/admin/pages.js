@@ -112,7 +112,8 @@
       '<div class="form-group"><label class="form-label">页面标题 *</label><input type="text" class="form-input" id="page-title" value="' + (page ? Utils.escapeHtml(page.title) : '') + '" placeholder="如：村规民约"></div>' +
       '<div class="form-group"><label class="form-label">Slug（URL 标识）*</label><input type="text" class="form-input" id="page-slug" value="' + (page ? Utils.escapeHtml(page.slug) : '') + '" placeholder="如：village-rules（仅英文、数字、连字符）"' + (isEdit ? ' readonly' : '') + '></div>' +
       '<div class="form-group"><label class="form-label">页面内容（Markdown）</label><textarea class="form-input form-textarea" id="page-content" rows="10" placeholder="支持 Markdown 格式">' + (page ? Utils.escapeHtml(page.content || '') : '') + '</textarea></div>' +
-      '<div class="form-group"><label class="form-label">封面图 URL</label><input type="text" class="form-input" id="page-cover" value="' + (page ? Utils.escapeHtml(page.cover_image || '') : '') + '"></div>' +
+      '<div class="form-group"><label class="form-label">封面图 URL</label><input type="text" class="form-input" id="page-cover" value="' + (page ? Utils.escapeHtml(page.cover_image || '') : '') + '">' +
+      '<img id="page-cover-preview" alt="封面预览" style="display:none;max-width:320px;width:100%;height:140px;object-fit:cover;border-radius:6px;margin-top:8px;"></div>' +
       '<div class="form-group"><label class="form-label">状态</label><select class="form-input" id="page-status"><option value="published" ' + (!page || page.status === 'published' ? 'selected' : '') + '>已发布</option><option value="draft" ' + (page && page.status === 'draft' ? 'selected' : '') + '>草稿</option></select></div>' +
     '</div>';
 
@@ -160,6 +161,7 @@
         });
       }
     });
+    Utils.bindImagePreview(document.getElementById('page-cover'), document.getElementById('page-cover-preview'));
   }
 
   function deletePage(id, title) {

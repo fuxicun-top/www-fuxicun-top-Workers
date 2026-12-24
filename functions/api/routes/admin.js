@@ -35,6 +35,40 @@ function nextPublishedAt(oldArticle, newStatus) {
   return oldArticle ? (oldArticle.published_at || null) : null;
 }
 
+// 权限层级与自保：user < editor < admin
+const ROLE_RANK = { user: 1, editor: 2, admin: 3 };
+const ROLE_LABEL = { user: '普通用户', editor: '编辑者', admin: '管理员' };
+async function countActiveAdmins(env) {
+  const row = await dbQueryFirst(env.FUXICUN_DB,
+    "SELECT COUNT(*) as count FROM users WHERE role = 'admin' AND status = 'active'");
+  return row?.count || 0;
+}
+// 校验当前管理员本人密码（数据库导入/重置/重装等危险操作，与重装原有口径一致）
+async function verifyCurrentAdminPassword(env, currentUser, password) {
+  if (!password) return '请输入管理员密码确认';
+  const me = await dbQueryFirst(env.FUXICUN_DB, 'SELECT password_hash FROM users WHERE id = ?', [currentUser.id]);
+  if (!me || !me.password_hash) return '管理员账号异常';
+  const { verifyPassword } = await import('../utils/hash.js');
+  let valid = false;
+  try { valid = await verifyPassword(password, me.password_hash); } catch (e) { valid = false; }
+  return valid ? null : '管理员密码错误';
+}
+function isValidSlug(slug) {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ''));
+}
+function isValidLinkUrl(url) {
+  const u = String(url || '').trim();
+  if (!u || /[\s<>"'`\\]/.test(u)) return false;
+  if (/^\/\//.test(u)) return false;
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(u)) return true;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return false;
+  return true; // 站内相对路径
+}
+async function nextSortOrder(env, table) {
+  const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT MAX(sort_order) as max_sort FROM ' + table);
+  return (row && row.max_sort !== null && row.max_sort !== undefined ? row.max_sort : -1) + 1;
+}
+
 /**
  * 后台管理路由分发
  * 权限分层：
@@ -88,9 +122,9 @@ export async function handleAdmin(request, env, path, method) {
   if (path.match(/^\/admin\/users\/\d+$/) && method === 'DELETE') {
     return await deleteUser(env, path, user);
   }
-  // 重置用户密码（编辑者和管理员均可操作）
+  // 重置用户密码（editor 仅普通用户且只发绑定邮箱；admin 可指定邮箱，见 adminResetPassword）
   if (path === '/admin/reset-user-password' && method === 'POST') {
-    return await adminResetPassword(request, env);
+    return await adminResetPassword(request, env, user);
   }
 
   // === 分类管理 ===
@@ -248,7 +282,7 @@ export async function handleAdmin(request, env, path, method) {
     return await importBackup(request, env, user);
   }
   if (path === '/admin/database/clear' && method === 'POST') {
-    return await clearAllData(env, user);
+    return await clearAllData(request, env, user);
   }
   if (path === '/admin/database/reinstall' && method === 'POST') {
     return await reinstallSite(request, env, user);
@@ -260,6 +294,9 @@ export async function handleAdmin(request, env, path, method) {
   }
   if (path === '/admin/nav' && method === 'POST') {
     return await createNavItem(request, env, user);
+  }
+  if (path === '/admin/nav/sort' && method === 'PUT') {
+    return await sortNavItems(request, env, user);
   }
   if (path.match(/^\/admin\/nav\/\d+$/) && method === 'PUT') {
     return await updateNavItem(request, env, path);
@@ -293,12 +330,16 @@ async function getStats(env) {
   const articles = await dbQueryFirst(env.FUXICUN_DB, 'SELECT COUNT(*) as count FROM articles');
   const comments = await dbQueryFirst(env.FUXICUN_DB, 'SELECT COUNT(*) as count FROM comments');
   const views = await dbQueryFirst(env.FUXICUN_DB, 'SELECT COALESCE(SUM(views), 0) as count FROM articles');
+  const pendingArticles = await dbQueryFirst(env.FUXICUN_DB, "SELECT COUNT(*) as count FROM articles WHERE status = 'pending'");
+  const pendingComments = await dbQueryFirst(env.FUXICUN_DB, "SELECT COUNT(*) as count FROM comments WHERE status = 'pending'");
 
   return successResponse({
     users: users?.count || 0,
     articles: articles?.count || 0,
     comments: comments?.count || 0,
-    totalViews: views?.count || 0
+    totalViews: views?.count || 0,
+    pendingArticles: pendingArticles?.count || 0,
+    pendingComments: pendingComments?.count || 0
   });
 }
 
@@ -362,13 +403,23 @@ async function updateUserRole(request, env, path, currentUser) {
     if (!['user', 'editor', 'admin'].includes(role)) {
       return errorResponse('无效的角色');
     }
+    const target = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username, role, status FROM users WHERE id = ?', [id]);
+    if (!target) return errorResponse('用户不存在', 404);
+    if (target.role === role) return successResponse(null, '「' + target.username + '」已是' + ROLE_LABEL[role] + '，无需变更');
+    // 自保：不能降级自己（防止把自己锁在后台外）
+    if (parseInt(id, 10) === currentUser.id && ROLE_RANK[role] < ROLE_RANK[target.role]) {
+      return errorResponse('不能降级自己的账号，如需变更请由另一位管理员操作', 403);
+    }
+    // 最后一个可用管理员不能被降级
+    if (target.role === 'admin' && role !== 'admin' && target.status === 'active' && (await countActiveAdmins(env)) <= 1) {
+      return errorResponse('不能降级最后一个管理员，请先提升另一位管理员', 403);
+    }
 
     await dbRun(env.FUXICUN_DB, "UPDATE users SET role = ?, updated_at = datetime('now') WHERE id = ?", [role, id]);
+    await writeAuditLog(env, currentUser.id, 'user_role_change', 'user', id,
+      '将「' + target.username + '」角色由' + ROLE_LABEL[target.role] + '变更为' + ROLE_LABEL[role]);
 
-    // 写入操作日志（使用当前操作者ID）
-    await writeAuditLog(env, currentUser.id, 'user_role_change', 'user', id, '角色变更为: ' + role);
-
-    return successResponse(null, '角色更新成功');
+    return successResponse(null, '已将「' + target.username + '」改为' + ROLE_LABEL[role]);
   } catch (e) {
     console.error('修改用户角色失败:', e);
     return errorResponse('修改角色失败: ' + e.message);
@@ -386,13 +437,20 @@ async function updateUserStatus(request, env, path, currentUser) {
     if (!['active', 'disabled'].includes(status)) {
       return errorResponse('无效的状态');
     }
+    const target = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username, role, status FROM users WHERE id = ?', [id]);
+    if (!target) return errorResponse('用户不存在', 404);
+    if (status === 'disabled' && parseInt(id, 10) === currentUser.id) {
+      return errorResponse('不能禁用自己的账号', 403);
+    }
+    if (status === 'disabled' && target.role === 'admin' && target.status === 'active' && (await countActiveAdmins(env)) <= 1) {
+      return errorResponse('不能禁用最后一个管理员，请先提升另一位管理员', 403);
+    }
 
     await dbRun(env.FUXICUN_DB, "UPDATE users SET status = ?, updated_at = datetime('now') WHERE id = ?", [status, id]);
+    await writeAuditLog(env, currentUser.id, 'user_status_change', 'user', id,
+      (status === 'disabled' ? '禁用' : '启用') + '用户「' + target.username + '」');
 
-    // 写入操作日志（使用当前操作者ID）
-    await writeAuditLog(env, currentUser.id, 'user_status_change', 'user', id, '状态变更为: ' + status);
-
-    return successResponse(null, '状态更新成功');
+    return successResponse(null, '已' + (status === 'disabled' ? '禁用' : '启用') + '「' + target.username + '」');
   } catch (e) {
     console.error('修改用户状态失败:', e);
     return errorResponse('修改状态失败: ' + e.message);
@@ -416,11 +474,8 @@ async function deleteUser(env, path, currentUser) {
   }
 
   // 不能删除最后一个管理员
-  if (user.role === 'admin') {
-    const adminCount = await dbQueryFirst(env.FUXICUN_DB, "SELECT COUNT(*) as count FROM users WHERE role = 'admin'");
-    if (adminCount?.count <= 1) {
-      return errorResponse('不能删除最后一个管理员');
-    }
+  if (user.role === 'admin' && user.status === 'active' && (await countActiveAdmins(env)) <= 1) {
+    return errorResponse('不能删除最后一个管理员', 403);
   }
 
   // 级联删除用户相关数据（先删文章的评论和点赞，再删文章，最后删用户）
@@ -458,8 +513,11 @@ async function getCategories(env) {
 async function createCategory(request, env, user) {
   const { name, slug, description, sort_order } = await request.json();
 
-  if (!name || !slug) {
+  if (!name || !String(name).trim() || !slug || !String(slug).trim()) {
     return errorResponse('名称和别名为必填项');
+  }
+  if (!isValidSlug(String(slug).trim())) {
+    return errorResponse('别名（slug）只能用小写字母、数字和连字符，如 village-news');
   }
 
   // 检查唯一性
@@ -472,10 +530,13 @@ async function createCategory(request, env, user) {
     return errorResponse('分类名称或别名已存在');
   }
 
+  // 未填排序默认排到末尾，不窜到第一
+  const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+    ? await nextSortOrder(env, 'categories') : parseInt(sort_order, 10) || 0;
   await dbRun(
     env.FUXICUN_DB,
     'INSERT INTO categories (name, slug, description, sort_order) VALUES (?, ?, ?, ?)',
-    [name, slug, description || '', sort_order || 0]
+    [String(name).trim(), String(slug).trim(), description || '', sortOrder]
   );
 
   // 写入操作日志
@@ -492,10 +553,24 @@ async function updateCategory(request, env, path) {
   const id = path.match(/\/admin\/categories\/(\d+)/)[1];
   const { name, slug, description, sort_order } = await request.json();
 
+  if (!name || !String(name).trim() || !slug || !String(slug).trim()) {
+    return errorResponse('名称和别名为必填项，不能清空');
+  }
+  if (!isValidSlug(String(slug).trim())) {
+    return errorResponse('别名（slug）只能用小写字母、数字和连字符，如 village-news');
+  }
+  const dup = await dbQueryFirst(env.FUXICUN_DB,
+    'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND id != ?', [String(name).trim(), String(slug).trim(), id]);
+  if (dup) return errorResponse('分类名称或别名已存在');
+  const existingCat = await dbQueryFirst(env.FUXICUN_DB, 'SELECT sort_order FROM categories WHERE id = ?', [id]);
+  if (!existingCat) return errorResponse('分类不存在', 404);
+  const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+    ? existingCat.sort_order : parseInt(sort_order, 10) || 0;
+
   await dbRun(
     env.FUXICUN_DB,
     'UPDATE categories SET name = ?, slug = ?, description = ?, sort_order = ? WHERE id = ?',
-    [name, slug, description || '', sort_order || 0, id]
+    [String(name).trim(), String(slug).trim(), description || '', sortOrder, id]
   );
 
   // 清除文章列表缓存（分类变更可能影响文章显示）
@@ -578,14 +653,18 @@ async function getBanners(env) {
 async function createBanner(request, env, user) {
   const { title, subtitle, image_url, link_url, sort_order, status } = await request.json();
 
-  if (!title || !image_url) {
+  if (!title || !String(title).trim() || !image_url || !String(image_url).trim()) {
     return errorResponse('标题和图片为必填项');
   }
+  if (link_url && !isValidLinkUrl(link_url)) return errorResponse('跳转链接不合法，请填站内路径或 http(s) 链接');
 
+  // 未填排序默认排末尾；排序基数与首页轮播入口统一为从 0 递增的整表序号
+  const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+    ? await nextSortOrder(env, 'banners') : parseInt(sort_order, 10) || 0;
   const result = await dbRun(
     env.FUXICUN_DB,
     'INSERT INTO banners (title, subtitle, image_url, link_url, sort_order, status) VALUES (?, ?, ?, ?, ?, ?)',
-    [title, subtitle || '', image_url, link_url || '', sort_order || 0, status || 'active']
+    [String(title).trim(), subtitle || '', String(image_url).trim(), link_url || '', sortOrder, status === 'inactive' ? 'inactive' : 'active']
   );
 
   await writeAuditLog(env, user.id, 'banner_create', 'banner', null, '创建轮播图: ' + title);
@@ -632,10 +711,20 @@ async function updateBanner(request, env, path) {
   const id = path.match(/\/admin\/banners\/(\d+)/)[1];
   const { title, subtitle, image_url, link_url, sort_order, status } = await request.json();
 
+  if (!title || !String(title).trim() || !image_url || !String(image_url).trim()) {
+    return errorResponse('标题和图片为必填项，不能清空');
+  }
+  if (link_url && !isValidLinkUrl(link_url)) return errorResponse('跳转链接不合法，请填站内路径或 http(s) 链接');
+  const existingBanner = await dbQueryFirst(env.FUXICUN_DB, 'SELECT sort_order, status FROM banners WHERE id = ?', [id]);
+  if (!existingBanner) return errorResponse('轮播图不存在', 404);
+  const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+    ? existingBanner.sort_order : parseInt(sort_order, 10) || 0;
+
   await dbRun(
     env.FUXICUN_DB,
     'UPDATE banners SET title = ?, subtitle = ?, image_url = ?, link_url = ?, sort_order = ?, status = ? WHERE id = ?',
-    [title, subtitle || '', image_url, link_url || '', sort_order || 0, status || 'active', id]
+    [String(title).trim(), subtitle || '', String(image_url).trim(), link_url || '', sortOrder,
+     status === 'inactive' ? 'inactive' : (status === 'active' ? 'active' : existingBanner.status), id]
   );
 
   await clearBannersCache(env);
@@ -1130,6 +1219,9 @@ async function getLogs(request, env) {
   const page = parseInt(url.searchParams.get('page')) || 1;
   const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 20));
   const action = url.searchParams.get('action') || '';
+  const username = (url.searchParams.get('username') || '').trim();
+  const dateFrom = url.searchParams.get('date_from') || '';
+  const dateTo = url.searchParams.get('date_to') || '';
   const offset = (page - 1) * pageSize;
 
   let where = '1=1';
@@ -1139,10 +1231,23 @@ async function getLogs(request, env) {
     where += ' AND al.action = ?';
     params.push(action);
   }
+  if (username) {
+    where += ' AND u.username LIKE ?';
+    params.push('%' + username + '%');
+  }
+  // 日期按 Asia/Shanghai 自然日筛选（created_at 为 UTC）
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
+    where += " AND date(al.created_at, '+8 hours') >= ?";
+    params.push(dateFrom);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
+    where += " AND date(al.created_at, '+8 hours') <= ?";
+    params.push(dateTo);
+  }
 
   const countResult = await dbQueryFirst(
     env.FUXICUN_DB,
-    'SELECT COUNT(*) as count FROM audit_logs al WHERE ' + where,
+    'SELECT COUNT(*) as count FROM audit_logs al LEFT JOIN users u ON al.user_id = u.id WHERE ' + where,
     params
   );
 
@@ -1156,7 +1261,28 @@ async function getLogs(request, env) {
     [...params, pageSize, offset]
   );
 
-  return listResponse(logs.results || [], countResult?.count || 0, page, pageSize);
+  // 统计卡真实数据（今日/活跃按上海日期；系统操作=user_id 为空）
+  const statsRow = await dbQueryFirst(env.FUXICUN_DB,
+    `SELECT COUNT(*) as total,
+       SUM(CASE WHEN date(created_at, '+8 hours') = date('now', '+8 hours') THEN 1 ELSE 0 END) as today,
+       COUNT(DISTINCT CASE WHEN date(created_at, '+8 hours') = date('now', '+8 hours') THEN user_id END) as active_users,
+       SUM(CASE WHEN user_id IS NULL THEN 1 ELSE 0 END) as system_ops
+     FROM audit_logs`);
+
+  const total = countResult?.count || 0;
+  return successResponse({
+    list: logs.results || [],
+    total: total,
+    page: page,
+    pageSize: pageSize,
+    totalPages: Math.ceil(total / pageSize),
+    stats: {
+      total: statsRow?.total || 0,
+      today: statsRow?.today || 0,
+      activeUsers: statsRow?.active_users || 0,
+      system: statsRow?.system_ops || 0
+    }
+  });
 }
 
 // ==============================
@@ -1176,12 +1302,15 @@ async function getNavItems(env) {
 async function createNavItem(request, env, user) {
   try {
     const { name, url, sort_order, status, is_external } = await request.json();
-    if (!name || !url) return errorResponse('名称和链接为必填项');
+    if (!name || !String(name).trim() || !url || !String(url).trim()) return errorResponse('名称和链接为必填项');
+    if (!isValidLinkUrl(url)) return errorResponse('链接不合法，请填站内路径（如 /about.html）或 http(s) 链接');
+    const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+      ? await nextSortOrder(env, 'nav_items') : parseInt(sort_order, 10) || 0;
 
     await dbRun(
       env.FUXICUN_DB,
       'INSERT INTO nav_items (name, url, sort_order, status, is_external) VALUES (?, ?, ?, ?, ?)',
-      [name, url, sort_order || 0, status || 'active', is_external ? 1 : 0]
+      [String(name).trim(), String(url).trim(), sortOrder, status === 'inactive' ? 'inactive' : 'active', is_external ? 1 : 0]
     );
 
     // 清除导航缓存
@@ -1203,11 +1332,18 @@ async function updateNavItem(request, env, path) {
   const id = path.match(/\/admin\/nav\/(\d+)/)[1];
   try {
     const { name, url, sort_order, status, is_external } = await request.json();
+    if (!name || !String(name).trim() || !url || !String(url).trim()) return errorResponse('名称和链接为必填项，不能清空');
+    if (!isValidLinkUrl(url)) return errorResponse('链接不合法，请填站内路径（如 /about.html）或 http(s) 链接');
+    const existingNav = await dbQueryFirst(env.FUXICUN_DB, 'SELECT sort_order, status FROM nav_items WHERE id = ?', [id]);
+    if (!existingNav) return errorResponse('导航项不存在', 404);
+    const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
+      ? existingNav.sort_order : parseInt(sort_order, 10) || 0;
 
     await dbRun(
       env.FUXICUN_DB,
       'UPDATE nav_items SET name = ?, url = ?, sort_order = ?, status = ?, is_external = ? WHERE id = ?',
-      [name, url, sort_order || 0, status || 'active', is_external ? 1 : 0, id]
+      [String(name).trim(), String(url).trim(), sortOrder,
+       status === 'inactive' ? 'inactive' : (status === 'active' ? 'active' : existingNav.status), is_external ? 1 : 0, id]
     );
 
     await clearNavCache(env);
@@ -1216,6 +1352,22 @@ async function updateNavItem(request, env, path) {
   } catch (e) {
     console.error('更新导航失败:', e);
     return errorResponse('更新失败');
+  }
+}
+
+// 导航管理 - 整表排序（上移/下移按钮用，幂等：按 id 顺序重写 sort_order）
+async function sortNavItems(request, env, user) {
+  try {
+    const { ids } = await request.json();
+    if (!Array.isArray(ids) || ids.length === 0) return errorResponse('排序数据格式无效');
+    for (let i = 0; i < ids.length; i++) {
+      await dbRun(env.FUXICUN_DB, 'UPDATE nav_items SET sort_order = ? WHERE id = ?', [i, ids[i]]);
+    }
+    await clearNavCache(env);
+    await writeAuditLog(env, user.id, 'nav_sort', 'nav', null, '更新导航排序');
+    return successResponse(null, '排序更新成功');
+  } catch (e) {
+    return errorResponse('排序更新失败: ' + e.message);
   }
 }
 
@@ -1251,7 +1403,8 @@ async function getPages(env) {
 async function createPage(request, env) {
   try {
     const { title, slug, content, cover_image, status } = await request.json();
-    if (!title || !slug) return errorResponse('标题和 slug 为必填项');
+    if (!title || !String(title).trim() || !slug || !String(slug).trim()) return errorResponse('标题和 slug 为必填项');
+    if (!isValidSlug(String(slug).trim())) return errorResponse('slug 只能用小写字母、数字和连字符');
 
     // 检查 slug 唯一性
     const existing = await dbQueryFirst(
@@ -1283,6 +1436,8 @@ async function updatePage(request, env, path) {
   const id = path.match(/\/admin\/pages\/(\d+)/)[1];
   try {
     const { title, slug, content, cover_image, status } = await request.json();
+    if (!title || !String(title).trim() || !slug || !String(slug).trim()) return errorResponse('标题和 slug 为必填项，不能清空');
+    if (!isValidSlug(String(slug).trim())) return errorResponse('slug 只能用小写字母、数字和连字符');
 
     // 查询旧 slug，用于清除缓存
     const oldPage = await dbQueryFirst(env.FUXICUN_DB, 'SELECT slug FROM pages WHERE id = ?', [id]);
@@ -1370,7 +1525,8 @@ async function exportBackup(env) {
     const tables = [
       'users', 'password_resets', 'sessions', 'categories',
       'articles', 'comments', 'media', 'likes', 'banners',
-      'site_config', 'audit_logs', 'nav_items', 'pages', 'home_modules'
+      'site_config', 'audit_logs', 'nav_items', 'pages', 'home_modules',
+      'page_articles', 'page_sections'
     ];
 
     const backup = {};
@@ -1405,64 +1561,113 @@ async function exportBackup(env) {
   }
 }
 
-// 导入备份
+// 导入备份：管理员密码确认 + 结构校验 + 列白名单；
+// 备份不含 password_hash/token（导出即如此），导入时保全现有同名用户密码哈希，
+// 会话/重置令牌不恢复（导入后所有人需重新登录），避免导入把管理员锁在门外。
+const BACKUP_TABLE_COLUMNS = {
+  users: ['id','username','display_name','password_hash','phone','email','avatar','role','status','created_at','updated_at'],
+  categories: ['id','name','slug','description','sort_order','created_at'],
+  articles: ['id','title','slug','content','excerpt','cover_image','category_id','author_id','status','views','likes','is_top','comment_policy','published_at','created_at','updated_at'],
+  page_articles: ['id','page_slug','article_id','mode','sort_order','created_at'],
+  page_sections: ['id','page_slug','section_key','title','content','sort_order','created_at'],
+  comments: ['id','content','article_id','user_id','guest_name','guest_ip','parent_id','status','created_at'],
+  likes: ['id','article_id','user_id','guest_ip','created_at'],
+  media: ['id','filename','original_name','url','type','size','uploaded_by','created_at'],
+  banners: ['id','title','subtitle','image_url','link_url','sort_order','status','created_at'],
+  site_config: ['key','value','updated_at'],
+  audit_logs: ['id','user_id','action','target_type','target_id','detail','ip','created_at'],
+  nav_items: ['id','name','url','sort_order','status','is_external','created_at'],
+  pages: ['id','title','slug','content','cover_image','status','created_at','updated_at'],
+  home_modules: ['id','type','title','subtitle','sort_order','status','protected','config','created_at']
+};
+const BACKUP_CORE_TABLES = ['users','categories','articles','site_config'];
+
+function validateBackupData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return '无效的备份数据';
+  for (const table of BACKUP_CORE_TABLES) {
+    if (!Array.isArray(data[table])) return '备份缺少核心数据表「' + table + '」，不是完整的本站备份，已拒绝导入';
+  }
+  if (data.users.length === 0) return '备份中没有用户数据，导入会丢失管理员账号，已拒绝导入';
+  if (!data.users.some(u => u && u.role === 'admin')) return '备份中没有管理员账号，导入后将无法管理网站，已拒绝导入';
+  let known = 0;
+  for (const key of Object.keys(data)) {
+    if (BACKUP_TABLE_COLUMNS[key]) {
+      if (!Array.isArray(data[key])) return '备份表「' + key + '」格式错误，已拒绝导入';
+      known++;
+    }
+  }
+  if (known === 0) return '备份中没有可识别的数据表，已拒绝导入';
+  return null;
+}
+
 async function importBackup(request, env, currentUser) {
   try {
-    const { data } = await request.json();
-
-    if (!data || typeof data !== 'object') {
-      return errorResponse('无效的备份数据');
-    }
+    const body = await request.json();
+    const data = body && body.data;
+    const invalid = validateBackupData(data);
+    if (invalid) return errorResponse(invalid);
+    const pwdError = await verifyCurrentAdminPassword(env, currentUser, body.password);
+    if (pwdError) return errorResponse(pwdError, 403);
 
     const db = env.FUXICUN_DB;
+
+    // 保全现有密码哈希（按 username 与 id 双索引），备份无哈希时回填
+    const existingUsers = await dbQuery(db, 'SELECT id, username, password_hash FROM users');
+    const hashByName = {};
+    const hashById = {};
+    (existingUsers.results || []).forEach(u => {
+      if (u.password_hash) { hashByName[u.username] = u.password_hash; hashById[u.id] = u.password_hash; }
+    });
+
     const tables = [
       'audit_logs', 'password_resets', 'sessions',
       'likes', 'comments', 'media',
-      'articles', 'categories', 'users',
-      'banners', 'site_config', 'nav_items', 'pages', 'home_modules', 'page_articles'
+      'articles', 'page_articles', 'page_sections', 'categories', 'users',
+      'banners', 'site_config', 'nav_items', 'pages', 'home_modules'
     ];
 
-    // 临时关闭外键约束
     await db.prepare('PRAGMA foreign_keys = OFF').run();
-
-    // 按依赖关系倒序清空
     for (const table of tables) {
-      try {
-        await dbRun(db, `DELETE FROM ${table}`);
-      } catch (e) { /* 表不存在则跳过 */ }
+      try { await dbRun(db, `DELETE FROM ${table}`); } catch (e) { /* 表不存在则跳过 */ }
     }
-
-    // 恢复外键约束
     await db.prepare('PRAGMA foreign_keys = ON').run();
 
-    // 按依赖关系正序插入
     const insertOrder = [
-      'users', 'categories', 'articles', 'page_articles', 'comments', 'likes',
-      'media', 'banners', 'site_config', 'sessions', 'password_resets',
+      'users', 'categories', 'articles', 'page_articles', 'page_sections', 'comments', 'likes',
+      'media', 'banners', 'site_config',
       'audit_logs', 'nav_items', 'pages', 'home_modules'
     ];
 
     let importedCount = 0;
+    let skippedUsers = 0;
+    const tableCounts = {};
     for (const table of insertOrder) {
       const rows = data[table];
+      tableCounts[table] = 0;
       if (!rows || !Array.isArray(rows) || rows.length === 0) continue;
-
+      const allowed = BACKUP_TABLE_COLUMNS[table];
       try {
-        const columns = Object.keys(rows[0]);
-        const placeholders = columns.map(() => '?').join(', ');
-        const sql = `INSERT OR IGNORE INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`;
-
         for (const row of rows) {
-          const values = columns.map(c => row[c] !== undefined ? row[c] : null);
-          await dbRun(db, sql, values);
-          importedCount++;
+          if (!row || typeof row !== 'object') continue;
+          const record = Object.assign({}, row);
+          if (table === 'users' && !record.password_hash) {
+            record.password_hash = hashByName[record.username] || hashById[record.id] || null;
+            if (!record.password_hash) { skippedUsers++; continue; }
+          }
+          const columns = allowed.filter(c => record[c] !== undefined);
+          if (columns.length === 0) continue;
+          const sql = `INSERT OR IGNORE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
+          const res = await dbRun(db, sql, columns.map(c => record[c]));
+          if (!res.meta || res.meta.changes !== 0) { importedCount++; tableCounts[table]++; }
         }
       } catch (e) {
         console.error(`Import table ${table} error:`, e.message);
       }
     }
 
-    // 清除所有 KV 缓存
+    // 导入后必须仍有可用管理员，否则立即提示（数据已导入，需用保全的管理员登录核查）
+    const adminLeft = await countActiveAdmins(env);
+
     if (env.FUXICUN_KV) {
       try {
         await env.FUXICUN_KV.delete('install:completed');
@@ -1478,17 +1683,28 @@ async function importBackup(request, env, currentUser) {
       } catch (e) { /* 忽略 */ }
     }
 
-    await writeAuditLog(env, currentUser.id, 'backup_import', 'system', null, `导入数据备份，共 ${importedCount} 条记录`);
+    await writeAuditLog(env, currentUser.id, 'backup_import', 'system', null,
+      `导入数据备份，共 ${importedCount} 条记录` + (skippedUsers ? `，跳过 ${skippedUsers} 个无密码哈希用户` : ''));
 
-    return successResponse({ imported: importedCount }, '数据导入成功');
+    return successResponse(
+      { imported: importedCount, skippedUsers: skippedUsers, tableCounts: tableCounts, activeAdmins: adminLeft },
+      '数据导入成功，共导入 ' + importedCount + ' 条记录' +
+        (skippedUsers ? '；' + skippedUsers + ' 个用户因备份无密码且本站无对应账号被跳过' : '') +
+        '。所有登录会话已失效，请重新登录。');
   } catch (e) {
     return errorResponse('导入失败: ' + e.message);
   }
 }
 
 // 重置数据（保留管理员和安装密码，恢复默认数据）
-async function clearAllData(env, currentUser) {
+async function clearAllData(request, env, currentUser) {
   try {
+    const body = await request.json().catch(() => ({}));
+    if (!body || body.confirm_text !== '重置数据') {
+      return errorResponse('请按提示输入确认文字「重置数据」');
+    }
+    const pwdError = await verifyCurrentAdminPassword(env, currentUser, body.password);
+    if (pwdError) return errorResponse(pwdError, 403);
     const db = env.FUXICUN_DB;
 
     // 备份管理员用户和 install_password_hash
@@ -1506,7 +1722,7 @@ async function clearAllData(env, currentUser) {
       'audit_logs', 'password_resets', 'sessions',
       'likes', 'comments', 'media',
       'articles', 'categories', 'users',
-      'banners', 'site_config', 'nav_items', 'pages', 'home_modules', 'page_articles'
+      'banners', 'site_config', 'nav_items', 'pages', 'home_modules', 'page_articles', 'page_sections'
     ];
 
     for (const table of tables) {
@@ -1564,28 +1780,13 @@ async function clearAllData(env, currentUser) {
 // 重装网站（验证密码 → DROP 所有表 → 清除安装标记 → 跳转安装页面）
 async function reinstallSite(request, env, currentUser) {
   try {
-    const { password } = await request.json();
+    const { password, confirm_text } = await request.json();
 
-    if (!password) {
-      return errorResponse('请输入管理员密码');
+    if (confirm_text !== '重新安装') {
+      return errorResponse('请按提示输入确认文字「重新安装」');
     }
-
-    // 验证当前管理员密码
-    const { verifyPassword } = await import('../utils/hash.js');
-    const adminUser = await dbQueryFirst(
-      env.FUXICUN_DB,
-      'SELECT password_hash FROM users WHERE id = ?',
-      [currentUser.id]
-    );
-
-    if (!adminUser) {
-      return errorResponse('管理员账号异常');
-    }
-
-    const valid = await verifyPassword(password, adminUser.password_hash);
-    if (!valid) {
-      return errorResponse('密码错误');
-    }
+    const pwdError = await verifyCurrentAdminPassword(env, currentUser, password);
+    if (pwdError) return errorResponse(pwdError, 403);
 
     const db = env.FUXICUN_DB;
 
@@ -1594,7 +1795,7 @@ async function reinstallSite(request, env, currentUser) {
       'audit_logs', 'password_resets', 'sessions',
       'likes', 'comments', 'media',
       'articles', 'categories', 'users',
-      'banners', 'site_config', 'nav_items', 'pages', 'home_modules', 'page_articles'
+      'banners', 'site_config', 'nav_items', 'pages', 'home_modules', 'page_articles', 'page_sections'
     ];
 
     for (const table of tables) {
@@ -2040,71 +2241,98 @@ async function clearPageArticlesCache(env, slug) {
 }
 
 /**
- * 管理员/编辑者手动重置用户密码
- * 向指定邮箱发送重置链接，邮件中包含修改手机号指引
+ * 手动重置用户密码（权限收紧）：
+ * - editor：只能处理普通用户，且重置链接只发该用户绑定邮箱（手填邮箱一律忽略）；
+ *   普通用户无绑定邮箱时拒绝，请管理员处理。
+ * - admin：可处理任意用户，可指定接收邮箱（敏感操作仅管理员）；未填则发绑定邮箱。
+ * 邮件未配置/发送失败时明确报错并作废刚生成的令牌，不假报成功。
  */
-async function adminResetPassword(request, env) {
+async function adminResetPassword(request, env, currentUser) {
   try {
     const { user_id, username, email } = await request.json();
 
-    if ((!user_id && !username) || !email) {
-      return errorResponse('请提供用户名（或用户ID）和接收邮箱');
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return errorResponse('请输入有效的邮箱地址');
+    if (!user_id && !username) {
+      return errorResponse('请提供用户名（或用户ID）');
     }
 
     const targetUser = user_id
-      ? await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username FROM users WHERE id = ?', [user_id])
-      : await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username FROM users WHERE username = ?', [username]);
+      ? await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username, email, role FROM users WHERE id = ?', [user_id])
+      : await dbQueryFirst(env.FUXICUN_DB, 'SELECT id, username, email, role FROM users WHERE username = ?', [username]);
 
     if (!targetUser) {
       return errorResponse('用户不存在');
     }
 
-    // 生成重置 token
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    let recipient = '';
+    if (!isAdmin) {
+      // editor 不得重置同级/更高权限账号
+      if (targetUser.role !== 'user') {
+        return errorResponse('无权限：编辑者只能为普通用户重置密码，编辑者/管理员账号请由管理员处理', 403);
+      }
+      recipient = (targetUser.email || '').trim();
+      if (!recipient) {
+        return errorResponse('该普通用户未绑定邮箱，编辑者不能把重置链接发到手填邮箱，请联系管理员处理', 403);
+      }
+    } else {
+      recipient = (email || targetUser.email || '').trim();
+      if (!recipient) {
+        return errorResponse('该用户未绑定邮箱，请填写接收重置链接的邮箱');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+        return errorResponse('请输入有效的邮箱地址');
+      }
+    }
+
+    if (!env.RESEND_API_KEY) {
+      return errorResponse('邮件服务未配置，无法发送重置链接', 500);
+    }
+
     const token = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
     await dbRun(
       env.FUXICUN_DB,
       'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
       [targetUser.id, token, expiresAt]
     );
 
-    // 发送邮件
-    if (env.RESEND_API_KEY) {
-      try {
-        const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + env.RESEND_API_KEY,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            from: env.EMAIL_FROM || 'noreply@fuxicun.top',
-            to: email,
-            subject: '福溪村官网 - 密码重置（管理员发起）',
-            html: '<p>您好 ' + escapeHtml(targetUser.username) + '，</p>' +
-              '<p>管理员为您的账号发起了密码重置，请点击以下链接设置新密码（24小时内有效）：</p>' +
-              '<p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p>' +
-              '<hr style="border:none;border-top:1px solid #eee;margin:20px 0;">' +
-              '<p style="color:#666;font-size:13px;">温馨提示：</p>' +
-              '<ul style="color:#666;font-size:13px;">' +
-              '<li>如需修改注册时绑定的手机号，请登录后到「个人中心 → 修改手机号」进行更新</li>' +
-              '<li>如无法登录或忘记手机号，请回复此邮件或联系 <a href="mailto:www@fuxicun.top">www@fuxicun.top</a> 寻求帮助</li>' +
-              '</ul>' +
-              '<p style="color:#999;font-size:12px;margin-top:20px;">如非本人操作，请忽略此邮件。</p>'
-          })
-        });
-      } catch (e) {
-        console.error('Send email error:', e);
-      }
+    try {
+      const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
+      const mailRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: env.EMAIL_FROM || 'noreply@fuxicun.top',
+          to: recipient,
+          subject: '福溪村官网 - 密码重置（管理员发起）',
+          html: '<p>您好 ' + escapeHtml(targetUser.username) + '，</p>' +
+            '<p>管理员为您的账号发起了密码重置，请点击以下链接设置新密码（24小时内有效）：</p>' +
+            '<p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p>' +
+            '<hr style="border:none;border-top:1px solid #eee;margin:20px 0;">' +
+            '<p style="color:#666;font-size:13px;">温馨提示：</p>' +
+            '<ul style="color:#666;font-size:13px;">' +
+            '<li>如需修改注册时绑定的手机号，请登录后到「个人中心 → 修改手机号」进行更新</li>' +
+            '<li>如无法登录或忘记手机号，请回复此邮件或联系 <a href="mailto:www@fuxicun.top">www@fuxicun.top</a> 寻求帮助</li>' +
+            '</ul>' +
+            '<p style="color:#999;font-size:12px;margin-top:20px;">如非本人操作，请忽略此邮件。</p>'
+        })
+      });
+      if (!mailRes.ok) throw new Error('mail http ' + mailRes.status);
+    } catch (e) {
+      console.error('Send email error:', e);
+      try { await dbRun(env.FUXICUN_DB, 'DELETE FROM password_resets WHERE token = ?', [token]); } catch (e2) {}
+      return errorResponse('重置邮件发送失败，请稍后重试', 500);
     }
 
-    return successResponse(null, '重置链接已发送到 ' + email);
+    await writeAuditLog(env, currentUser.id, 'user_password_reset', 'user', targetUser.id,
+      '为「' + targetUser.username + '」（' + ROLE_LABEL[targetUser.role] + '）发送密码重置链接' +
+      (isAdmin && email && email.trim() !== (targetUser.email || '') ? '（管理员指定邮箱）' : '（绑定邮箱）'));
+
+    const masked = recipient.replace(/^(.).*(@.*)$/, '$1***$2');
+    return successResponse({ email_hint: masked }, '重置链接已发送到 ' + masked);
   } catch (e) {
     console.error('Admin reset password error:', e);
     return errorResponse('操作失败');

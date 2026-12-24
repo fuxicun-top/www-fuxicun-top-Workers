@@ -6,14 +6,14 @@
   <meta name="robots" content="noindex, nofollow">
   <title>操作日志 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-3">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-3">
+  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/common/variables.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/components/pagination.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261224-4">
   <style>
     /* ========== 操作日志页面样式 ========== */
 
@@ -373,7 +373,7 @@
           <div class="log-stat-card">
             <div class="log-stat-icon log-stat-icon--user">👤</div>
             <div class="log-stat-info">
-              <div class="log-stat-label">活跃用户</div>
+              <div class="log-stat-label">今日活跃用户</div>
               <div class="log-stat-value" id="stat-users">-</div>
             </div>
           </div>
@@ -397,6 +397,12 @@
             <span class="log-chip" data-action="config_update">⚙️ 更新设置</span>
             <span class="log-chip" data-action="comment_status_change">💬 评论审核</span>
             <span class="log-chip" data-action="media_delete">🖼️ 删除媒体</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+            <input type="text" id="filter-username" class="form-input" placeholder="按操作用户搜索" style="max-width:180px;">
+            <label style="font-size:13px;">从 <input type="date" id="filter-date-from" class="form-input" style="width:auto;"></label>
+            <label style="font-size:13px;">到 <input type="date" id="filter-date-to" class="form-input" style="width:auto;"></label>
+            <button type="button" class="btn btn-outline btn-sm" id="filter-clear">清除筛选</button>
           </div>
         </div>
 
@@ -422,15 +428,15 @@
     </div>
   </div>
 
-  <script src="/js/common/config.js?v=20261224-3"></script>
-  <script src="/js/common/storage.js?v=20261224-3"></script>
-  <script src="/js/common/utils.js?v=20261224-3"></script>
-  <script src="/js/common/api.js?v=20261224-3"></script>
-  <script src="/js/common/auth.js?v=20261224-3"></script>
-  <script src="/js/common/toast.js?v=20261224-3"></script>
-  <script src="/js/components/form.js?v=20261224-3"></script>
-  <script src="/js/components/pagination.js?v=20261224-3"></script>
-  <script src="/js/admin/admin.js?v=20261224-3"></script>
-  <script src="/js/admin/logs.js?v=20261224-3"></script>
+  <script src="/js/common/config.js?v=20261224-4"></script>
+  <script src="/js/common/storage.js?v=20261224-4"></script>
+  <script src="/js/common/utils.js?v=20261224-4"></script>
+  <script src="/js/common/api.js?v=20261224-4"></script>
+  <script src="/js/common/auth.js?v=20261224-4"></script>
+  <script src="/js/common/toast.js?v=20261224-4"></script>
+  <script src="/js/components/form.js?v=20261224-4"></script>
+  <script src="/js/components/pagination.js?v=20261224-4"></script>
+  <script src="/js/admin/admin.js?v=20261224-4"></script>
+  <script src="/js/admin/logs.js?v=20261224-4"></script>
 </body>
 </html>
