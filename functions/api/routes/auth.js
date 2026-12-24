@@ -364,18 +364,24 @@ async function forgotPassword(request, env) {
       return errorResponse('请输入用户名或手机号');
     }
 
-    // 限流：同 IP 每小时最多 3 次找回密码
     const clientIp = getClientIp(request);
-    if (!(await isIpExempt(env, clientIp))) {
-      const rateLimit = await checkRateLimit(env.FUXICUN_KV, 'forgot:' + clientIp, 3, 3600);
-      if (rateLimit.limited) {
-        return errorResponse('操作过于频繁，请稍后再试', 429);
+    // 限流只对真正发送重置邮件计数（查账号/验手机号/参数或人机验证
+    // 失败都不计）：账号 10 封/小时、同 IP 20 封/小时，正常多试几次不锁。
+    const ipExempt = await isIpExempt(env, clientIp);
+    const accountKey = 'forgot_send_account:' + String(username).toLowerCase();
+    const ipKey = 'forgot_send_ip:' + clientIp;
+    async function checkSendLimit() {
+      const a = await getRateLimitCount(env.FUXICUN_KV, accountKey, 10, 3600);
+      if (a.limited) return '该账号找回邮件发送过于频繁，请约 ' + Math.max(1, Math.ceil(a.retryAfter / 60)) + ' 分钟后再试';
+      if (!ipExempt) {
+        const i = await getRateLimitCount(env.FUXICUN_KV, ipKey, 20, 3600);
+        if (i.limited) return '操作过于频繁，请约 ' + Math.max(1, Math.ceil(i.retryAfter / 60)) + ' 分钟后再试';
       }
+      return null;
     }
-    // 限流：按账号每小时最多 5 次（key 用输入的 username 小写）
-    const accountLimit = await checkRateLimit(env.FUXICUN_KV, 'forgot_account:' + String(username).toLowerCase(), 5, 3600);
-    if (accountLimit.limited) {
-      return errorResponse('该账号找回密码操作过于频繁，请稍后再试', 429);
+    async function recordSend() {
+      await incrementRateLimit(env.FUXICUN_KV, accountKey, 3600);
+      if (!ipExempt) await incrementRateLimit(env.FUXICUN_KV, ipKey, 3600);
     }
 
     // ===== 阶段 2：仅验证手机号（无 recipient_email，不发邮件、不验 Turnstile） =====
@@ -387,6 +393,13 @@ async function forgotPassword(request, env) {
       );
 
       if (!user) {
+        // 只对验证失败计数防猜手机号，30 次/小时才锁，正常输错不影响
+        if (!ipExempt) {
+          const fail = await checkRateLimit(env.FUXICUN_KV, 'forgot_verify_fail:' + clientIp, 30, 3600);
+          if (fail.limited) {
+            return errorResponse('验证失败次数过多，请约 ' + Math.max(1, Math.ceil(fail.retryAfter / 60)) + ' 分钟后再试', 429);
+          }
+        }
         return errorResponse('用户名或手机号验证失败，请检查后重试');
       }
 
@@ -425,12 +438,15 @@ async function forgotPassword(request, env) {
         return errorResponse('人机验证失败，请重试');
       }
 
+      const limitMsg3 = await checkSendLimit();
+      if (limitMsg3) return errorResponse(limitMsg3, 429);
       let sentMail;
       try {
         sentMail = await sendResetEmail(env, request, user, toEmail);
       } catch (e) {
         return errorResponse('重置邮件发送失败：' + e.message, 502);
       }
+      await recordSend();
 
       if (isPrivileged) {
         const emailHint = maskEmail(user.email);
@@ -457,12 +473,15 @@ async function forgotPassword(request, env) {
       return errorResponse('人机验证失败，请重试');
     }
 
+    const limitMsg1 = await checkSendLimit();
+    if (limitMsg1) return errorResponse(limitMsg1, 429);
     let sentMail;
     try {
       sentMail = await sendResetEmail(env, request, user, user.email);
     } catch (e) {
       return errorResponse('重置邮件发送失败：' + e.message, 502);
     }
+    await recordSend();
     const emailHint = maskEmail(user.email);
     return successResponse({ has_email: true, sent: true, email_hint: emailHint, mail_id: sentMail.id }, '重置链接已发送到 ' + emailHint);
   } catch (e) {
