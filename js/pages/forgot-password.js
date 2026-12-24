@@ -17,30 +17,15 @@ var ForgotPassword = (function() {
   var savedUsername = '';
 
   function init() {
-    initTurnstile();
-  }
-
-  function initTurnstile() {
-    if (!window.turnstile) return;
-    var container = document.getElementById('turnstile-container');
-    if (!container) return;
-    try {
-      turnstile.render(container, {
-        sitekey: CONFIG.TURNSTILE_SITE_KEY,
-        callback: function(token) { window._turnstileToken = token; }
-      });
-    } catch (e) {
-      if (isLocalDev) container.style.display = 'none';
-    }
+    // Turnstile 由统一组件 js/components/turnstile.js 初始化
   }
 
   function getTurnstileToken() {
-    return window._turnstileToken || '';
+    return TurnstileBox.getToken();
   }
 
   function resetTurnstile() {
-    window._turnstileToken = null;
-    if (window.turnstile) turnstile.reset();
+    TurnstileBox.reset();
   }
 
   function showStep(id) {
@@ -97,6 +82,7 @@ var ForgotPassword = (function() {
     } finally {
       btn.disabled = false;
       btn.textContent = '下一步';
+      TurnstileBox.syncButton();
     }
   }
 
