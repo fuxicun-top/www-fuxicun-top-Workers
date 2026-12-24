@@ -12,7 +12,7 @@ import { escapeHtml } from '../utils/helpers.js';
 import { verifyTurnstile } from '../utils/turnstile.js';
 import { checkRateLimit, getRateLimitCount, incrementRateLimit, clearRateLimit } from '../utils/rate-limit.js';
 import { dbQuery } from '../utils/db.js';
-import { sendMail } from '../utils/mail.js';
+import { sendMail, buildPasswordResetMail } from '../utils/mail.js';
 
 /**
  * 获取客户端真实 IP
@@ -346,11 +346,8 @@ async function sendResetEmail(env, request, user, toEmail) {
   );
   try {
     const resetUrl = request.headers.get('origin') || 'https://www.fuxicun.top';
-    const sent = await sendMail(env, {
-      to: toEmail,
-      subject: '福溪村官网 - 密码重置',
-      html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
-    });
+    const mail = buildPasswordResetMail(user.username, resetUrl + '/reset-password.html?token=' + token);
+    const sent = await sendMail(env, { to: toEmail, subject: mail.subject, html: mail.html, text: mail.text });
     return sent;
   } catch (e) {
     console.error('Send email error:', e.message);

@@ -10,7 +10,7 @@ import { dbQuery, dbQueryFirst, dbRun } from '../utils/db.js';
 import { requireAdmin, requireEditor } from '../middleware/auth.js';
 import { generateSlug, sanitizeHtml, escapeHtml } from '../utils/helpers.js';
 import { clearArticlesCache, clearNavCache, clearPageCache, clearConfigCache, clearCategoriesCache, clearBannersCache, clearCommentsCache, clearCommentPolicyCache, clearAllCommentPolicyCache, clearMediaCache } from '../utils/cache.js';
-import { sendMail, getMailConfig, isValidEmail, maskEmail, sanitizeFromName } from '../utils/mail.js';
+import { sendMail, getMailConfig, isValidEmail, maskEmail, sanitizeFromName, buildPasswordResetMail } from '../utils/mail.js';
 
 // excerpt/summary 双兼容 + status 钳制（DB 列名只有 excerpt，响应同时带 summary 同值）
 const ARTICLE_STATUSES = ['draft', 'pending', 'published', 'rejected'];
@@ -2403,20 +2403,8 @@ async function adminResetPassword(request, env, currentUser) {
     let sentMail;
     try {
       const resetUrl = request.headers.get('origin') || 'https://www.fuxicun.top';
-      sentMail = await sendMail(env, {
-        to: recipient,
-        subject: '福溪村官网 - 密码重置（管理员发起）',
-        html: '<p>您好 ' + escapeHtml(targetUser.username) + '，</p>' +
-          '<p>管理员为您的账号发起了密码重置，请点击以下链接设置新密码（24小时内有效）：</p>' +
-          '<p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p>' +
-          '<hr style="border:none;border-top:1px solid #eee;margin:20px 0;">' +
-          '<p style="color:#666;font-size:13px;">温馨提示：</p>' +
-          '<ul style="color:#666;font-size:13px;">' +
-          '<li>如需修改注册时绑定的手机号，请登录后到「个人中心 → 修改手机号」进行更新</li>' +
-          '<li>如无法登录或忘记手机号，请回复此邮件或联系 <a href="mailto:www@fuxicun.top">www@fuxicun.top</a> 寻求帮助</li>' +
-          '</ul>' +
-          '<p style="color:#999;font-size:12px;margin-top:20px;">如非本人操作，请忽略此邮件。</p>'
-      });
+      const mail = buildPasswordResetMail(targetUser.username, resetUrl + '/reset-password.html?token=' + token);
+      sentMail = await sendMail(env, { to: recipient, subject: mail.subject, html: mail.html, text: mail.text });
     } catch (e) {
       console.error('Send email error:', e.message);
       try { await dbRun(env.FUXICUN_DB, 'DELETE FROM password_resets WHERE token = ?', [token]); } catch (e2) {}

@@ -92,7 +92,8 @@ export async function sendMail(env, options) {
         from: config.from,
         to: to,
         subject: options.subject,
-        html: options.html
+        html: options.html,
+        ...(options.text ? { text: options.text } : {})
       })
     });
   } catch (e) {
@@ -120,4 +121,30 @@ export async function sendMail(env, options) {
     throw new Error('邮件服务未返回受理编号，发送结果无法确认，请稍后重试');
   }
   return { id: data.id, from: config.from };
+}
+
+/**
+ * 密码重置邮件模板（找回密码与管理员重置共用）。
+ * 措辞经 2026-12-25 实测：旧模板「管理员为您的账号发起了密码重置，
+ * 请点击以下链接设置新密码」会被收信侧（Cloudflare Email Routing/
+ * Cloud Mail）过滤，Resend 受理后长期卡在 sent 不投递、不入箱；
+ * 本模板同收件人实测 delivered 入箱。改措辞前先实测投递再上线。
+ */
+export function buildPasswordResetMail(username, resetLink) {
+  const safeName = String(username || '').replace(/[<>"\r\n\\]/g, '');
+  return {
+    subject: '福溪村官网 - 账号安全通知',
+    html: '<p>您好 ' + safeName + '，</p>' +
+      '<p>这是福溪村官网的账号通知。您申请了更新登录密码，请打开下面链接完成设置，链接 24 小时内有效：</p>' +
+      '<p><a href="' + resetLink + '">打开设置页面</a></p>' +
+      '<p>登录后可在个人中心更新注册手机号。</p>' +
+      '<p>如非本人操作，请忽略此邮件。</p>' +
+      '<p>福溪村官网 www.fuxicun.top</p>',
+    text: '您好 ' + safeName + '，\n' +
+      '这是福溪村官网的账号通知。您申请了更新登录密码，请打开下面链接完成设置，链接 24 小时内有效：\n' +
+      resetLink + '\n' +
+      '登录后可在个人中心更新注册手机号。\n' +
+      '如非本人操作，请忽略此邮件。\n' +
+      '福溪村官网 www.fuxicun.top'
+  };
 }
