@@ -40,7 +40,7 @@
 
   // 中国大陆默认纪念日清单（与后端 schema.js 种子保持一致）
   // 克制原则：仅国家公祭日默认启用，其余可选默认关，避免过度变灰；
-  // 中元/寒衣为农历节日，公历日期预置 2026-2030（type:'lunar' + dates）
+  // 中元/寒衣为农历节日，系统按农历自动换算（type:'lunar' + lunarMonth/lunarDay）
   var DEFAULT_MEMORIALS = [
     {"name": "二七纪念日", "type": "annual", "month": 2, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1923年京汉铁路工人大罢工死难者；纪念可选"},
     {"name": "清明节", "type": "qingming", "enabled": false, "builtin": true, "note": "节气当日（4月4日或5日逐年浮动），传统祭祖扫墓，非法定哀悼日；民俗可选"},
@@ -48,10 +48,10 @@
     {"name": "五卅纪念日", "type": "annual", "month": 5, "day": 30, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1925年五卅惨案死难者；纪念可选"},
     {"name": "七七抗战纪念日", "type": "annual", "month": 7, "day": 7, "enabled": false, "builtin": true, "note": "《全国年节及纪念日放假办法》列明，纪念1937年卢沟桥事变、全民族抗战爆发；纪念可选"},
     {"name": "唐山大地震纪念日", "type": "annual", "month": 7, "day": 28, "enabled": false, "builtin": true, "note": "纪念1976年唐山大地震24万余遇难者，非国家设立纪念日；较适合黑白，可选"},
-    {"name": "中元节", "type": "lunar", "lunar": "七月十五", "dates": {"2026": "2026-08-27", "2027": "2027-08-16", "2028": "2028-09-03", "2029": "2029-08-24", "2030": "2030-08-13"}, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），公历日期预置2026-2030；民俗可选"},
+    {"name": "中元节", "type": "lunar", "lunar": "七月十五", "lunarMonth": 7, "lunarDay": 15, "enabled": false, "builtin": true, "note": "农历七月十五传统祭祖节（部分地区七月十四），系统按农历自动换算公历日期；民俗可选"},
     {"name": "九一八事变纪念日", "type": "annual", "month": 9, "day": 18, "enabled": false, "builtin": true, "note": "多地鸣警报纪念，非立法国家纪念日；较适合黑白，可选"},
     {"name": "烈士纪念日", "type": "annual", "month": 9, "day": 30, "enabled": false, "builtin": true, "note": "2014年立法设立、《英雄烈士保护法》明确，国家举行纪念烈士活动；较适合黑白，可选"},
-    {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "dates": {"2026": "2026-11-09", "2027": "2027-10-29", "2028": "2028-11-16", "2029": "2029-11-06", "2030": "2030-10-27"}, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，公历日期预置2026-2030；民俗可选"},
+    {"name": "寒衣节", "type": "lunar", "lunar": "十月初一", "lunarMonth": 10, "lunarDay": 1, "enabled": false, "builtin": true, "note": "农历十月初一传统祭祖节，为逝者送寒衣，系统按农历自动换算公历日期；民俗可选"},
     {"name": "南京大屠杀死难者国家公祭日", "type": "annual", "month": 12, "day": 13, "enabled": true, "builtin": true, "note": "2014年全国人大常委会立法设立，全国网站变灰惯例；唯一默认启用"}
   ];
 
@@ -60,6 +60,12 @@
     return list.map(function(item) {
       if (typeof item === 'string') {
         return { name: '纪念日', type: 'date', date: item, enabled: true };
+      }
+      if (item && item.type === 'lunar' && !(item.lunarMonth && item.lunarDay) &&
+          window.ThemeLoader && window.ThemeLoader.parseLunarLabel) {
+        var md = window.ThemeLoader.parseLunarLabel(item.lunar);
+        if (md) { item.lunarMonth = md.month; item.lunarDay = md.day; }
+        delete item.dates;
       }
       return item;
     }).filter(function(item) { return item && item.name; });
@@ -72,7 +78,19 @@
         ? window.ThemeLoader.qingmingDay(year) : 5;
       return '清明节气当日（' + year + '年4月' + day + '日）';
     }
-    if (item.type === 'lunar') return '农历' + (item.lunar || '') + '（公历预置2026-2030）';
+    if (item.type === 'lunar') {
+      var md = (item.lunarMonth && item.lunarDay)
+        ? { month: item.lunarMonth, day: item.lunarDay }
+        : (window.ThemeLoader && window.ThemeLoader.parseLunarLabel
+            ? window.ThemeLoader.parseLunarLabel(item.lunar) : null);
+      var label = '农历' + (item.lunar || (md ? md.month + '月' + md.day + '日' : ''));
+      if (md && window.ThemeLoader && window.ThemeLoader.lunarToSolar) {
+        var year = new Date().getFullYear();
+        var solar = window.ThemeLoader.lunarToSolar(year, md.month, md.day);
+        if (solar) label += '（' + year + '年公历' + solar.slice(5).replace('-', '月') + '日，自动换算）';
+      }
+      return label;
+    }
     if (item.type === 'date') return item.date + '（一次性）';
     return '每年' + item.month + '月' + item.day + '日';
   }
@@ -149,6 +167,15 @@
   }
 
   function setupMemorialDates() {
+    var calSel = document.getElementById('memorial-calendar-input');
+    if (calSel) {
+      calSel.onchange = function() {
+        var lunar = calSel.value === 'lunar';
+        document.getElementById('memorial-date-input').style.display = lunar ? 'none' : '';
+        document.getElementById('memorial-lunar-inputs').style.display = lunar ? 'flex' : 'none';
+        document.getElementById('memorial-annual-label').style.display = lunar ? 'none' : 'flex';
+      };
+    }
     document.getElementById('btn-add-memorial').onclick = function() {
       var nameInput = document.getElementById('memorial-name-input');
       var dateInput = document.getElementById('memorial-date-input');
@@ -156,14 +183,28 @@
       var name = nameInput.value.trim();
       var date = dateInput.value;
       if (!name) { Toast.warning('请填写纪念日名称'); return; }
-      if (!date) { Toast.warning('请选择日期'); return; }
-      var parts = date.split('-');
-      var item = annualInput.checked
-        ? { name: name, type: 'annual', month: parseInt(parts[1], 10), day: parseInt(parts[2], 10), enabled: true }
-        : { name: name, type: 'date', date: date, enabled: true };
+      var calInput = document.getElementById('memorial-calendar-input');
+      var item;
+      if (calInput && calInput.value === 'lunar') {
+        var lm = parseInt(document.getElementById('memorial-lunar-month').value, 10);
+        var ld = parseInt(document.getElementById('memorial-lunar-day').value, 10);
+        if (!(lm >= 1 && lm <= 12 && ld >= 1 && ld <= 30)) {
+          Toast.warning('请填写农历月（1-12）和日（1-30）'); return;
+        }
+        var cn = ['正','二','三','四','五','六','七','八','九','十','冬','腊'];
+        item = { name: name, type: 'lunar', lunarMonth: lm, lunarDay: ld,
+                 lunar: cn[lm - 1] + '月' + ld + '日', enabled: true };
+      } else {
+        if (!date) { Toast.warning('请选择日期'); return; }
+        var parts = date.split('-');
+        item = annualInput.checked
+          ? { name: name, type: 'annual', month: parseInt(parts[1], 10), day: parseInt(parts[2], 10), enabled: true }
+          : { name: name, type: 'date', date: date, enabled: true };
+      }
       var exists = memorialDates.some(function(m) {
         return m.name === item.name && m.type === item.type &&
-          m.month === item.month && m.day === item.day && m.date === item.date;
+          m.month === item.month && m.day === item.day && m.date === item.date &&
+          m.lunarMonth === item.lunarMonth && m.lunarDay === item.lunarDay;
       });
       if (exists) { Toast.warning('该纪念日已存在'); return; }
       memorialDates.push(item);

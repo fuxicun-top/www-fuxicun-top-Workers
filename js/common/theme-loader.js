@@ -63,6 +63,56 @@
 
   // 清明节公历日期（4月几日）：节气算法，21世纪 C=4.81，
   // 日期 = int(年份后两位*0.2422 + C) - int(年份后两位/4)
+  // 农历自动换算：用系统内置中国历法（Intl zh-u-ca-chinese）判断某公历日
+  // 对应的农历月/日，覆盖远期年份，不再预置公历对照表。
+  var LUNAR_MONTHS = { '正月':1,'二月':2,'三月':3,'四月':4,'五月':5,'六月':6,
+    '七月':7,'八月':8,'九月':9,'十月':10,'冬月':11,'十一月':11,'腊月':12,'十二月':12 };
+  var lunarFmt = null;
+  function lunarOf(year, month, day) {
+    try {
+      if (!lunarFmt) lunarFmt = new Intl.DateTimeFormat('zh-u-ca-chinese', {
+        timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric' });
+      var parts = {};
+      // 正午 UTC 对应上海当日，避免时区跨日
+      lunarFmt.formatToParts(new Date(Date.UTC(year, month - 1, day, 4)))
+        .forEach(function(part) { parts[part.type] = part.value; });
+      var m = String(parts.month || '').replace(/^闰/, '');
+      return { month: LUNAR_MONTHS[m] || 0, day: parseInt(parts.day, 10) || 0,
+               leap: String(parts.month || '').indexOf('闰') === 0 };
+    } catch (e) { return { month: 0, day: 0, leap: false }; }
+  }
+  // 旧条目只有 lunar:'七月十五' 文案时解析出月/日（兼容迁移）
+  function parseLunarLabel(label) {
+    var map = { '正':1,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'冬':11,'腊':12 };
+    var mm = String(label || '').match(/^(闰)?(.+?)月(初?[一二三四五六七八九十]+|\d+)$/);
+    if (!mm) return null;
+    var mon = mm[2] === '十一' ? 11 : mm[2] === '十二' ? 12 : map[mm[2]];
+    var dstr = mm[3].replace(/^初/, '');
+    var dmap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,
+      '十一':11,'十二':12,'十三':13,'十四':14,'十五':15,'十六':16,'十七':17,'十八':18,'十九':19,
+      '二十':20,'廿一':21,'二十一':21,'廿二':22,'二十二':22,'廿三':23,'二十三':23,'廿四':24,'二十四':24,
+      '廿五':25,'二十五':25,'廿六':26,'二十六':26,'廿七':27,'二十七':27,'廿八':28,'二十八':28,'廿九':29,'二十九':29,'三十':30 };
+    var day = /^\d+$/.test(dstr) ? parseInt(dstr, 10) : dmap[dstr];
+    return mon && day ? { month: mon, day: day } : null;
+  }
+  function lunarItemMonthDay(item) {
+    var m = parseInt(item.lunarMonth, 10), d = parseInt(item.lunarDay, 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 30) return { month: m, day: d };
+    return parseLunarLabel(item.lunar);
+  }
+  // 某年农历月/日对应的公历日期（设置页显示当年日期用），逐日扫描
+  function lunarToSolar(year, lunarMonth, lunarDay) {
+    for (var t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86400000) {
+      var dt = new Date(t);
+      var l = lunarOf(year, dt.getUTCMonth() + 1, dt.getUTCDate());
+      if (!l.leap && l.month === lunarMonth && l.day === lunarDay) {
+        return year + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' +
+          String(dt.getUTCDate()).padStart(2, '0');
+      }
+    }
+    return null;
+  }
+
   function qingmingDay(year) {
     var y = year % 100;
     return Math.floor(y * 0.2422 + 4.81) - Math.floor(y / 4);
@@ -97,8 +147,14 @@
         if (item.type === 'qingming') {
           hit = parts.month === 4 && parts.day === qingmingDay(parts.year);
         } else if (item.type === 'lunar') {
-          // 农历节日（中元/寒衣）公历日期预置 2026-2030，超出范围不命中
-          hit = !!item.dates && item.dates[parts.year] === todayStr;
+          // 农历自动换算：今天（上海日期）的农历月/日与条目一致即命中；
+          // 闰月不重复命中。旧预置 dates 仅作 Intl 不可用时兜底。
+          var md = lunarItemMonthDay(item);
+          if (md) {
+            var todayLunar = lunarOf(parts.year, parts.month, parts.day);
+            hit = !todayLunar.leap && todayLunar.month === md.month && todayLunar.day === md.day;
+          }
+          if (!hit && item.dates && item.dates[parts.year] === todayStr) hit = true;
         } else if (item.type === 'date') {
           hit = item.date === todayStr;
         } else {
@@ -287,6 +343,9 @@
     isMemorialToday: isMemorialToday,
     memorialTodayName: memorialTodayName,
     memorialTodayEntry: memorialTodayEntry,
-    qingmingDay: qingmingDay
+    qingmingDay: qingmingDay,
+    lunarOf: lunarOf,
+    lunarToSolar: lunarToSolar,
+    parseLunarLabel: parseLunarLabel
   };
 })();

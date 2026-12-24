@@ -816,13 +816,23 @@ async function updateConfig(request, env, user) {
         if (!item || typeof item !== 'object') continue;
         const name = String(item.name || '纪念日').substring(0, 50);
         const enabled = item.enabled !== false;
-        if (item.type === 'lunar' && item.dates && typeof item.dates === 'object') {
-          const dates = {};
-          for (const [year, date] of Object.entries(item.dates).slice(0, 10)) {
-            if (/^\d{4}$/.test(year) && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) dates[year] = String(date);
+        if (item.type === 'lunar') {
+          // 农历自动换算：只存农历月/日；旧条目只有 lunar 文案时解析迁移，
+          // 旧预置 dates 不再保存。勾选状态原样保留。
+          let lm = parseInt(item.lunarMonth, 10);
+          let ld = parseInt(item.lunarDay, 10);
+          if (!(lm >= 1 && lm <= 12 && ld >= 1 && ld <= 30)) {
+            const cnMap = { '正':1,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'冬':11,'腊':12 };
+            const dMap = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'十一':11,'十二':12,'十三':13,'十四':14,'十五':15,'十六':16,'十七':17,'十八':18,'十九':19,'二十':20,'廿一':21,'二十一':21,'廿二':22,'二十二':22,'廿三':23,'二十三':23,'廿四':24,'二十四':24,'廿五':25,'二十五':25,'廿六':26,'二十六':26,'廿七':27,'二十七':27,'廿八':28,'二十八':28,'廿九':29,'二十九':29,'三十':30 };
+            const mm = String(item.lunar || '').match(/^(?:闰)?(.+?)月(初?[一二三四五六七八九十]+|\d+)$/);
+            if (mm) {
+              lm = mm[1] === '十一' ? 11 : mm[1] === '十二' ? 12 : cnMap[mm[1]];
+              const ds = mm[2].replace(/^初/, '');
+              ld = /^\d+$/.test(ds) ? parseInt(ds, 10) : dMap[ds];
+            }
           }
-          if (Object.keys(dates).length > 0) {
-            cleaned.push({ name, type: 'lunar', lunar: String(item.lunar || '').substring(0, 10), dates, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
+          if (lm >= 1 && lm <= 12 && ld >= 1 && ld <= 30) {
+            cleaned.push({ name, type: 'lunar', lunar: String(item.lunar || '').substring(0, 10), lunarMonth: lm, lunarDay: ld, enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
           }
         } else if (item.type === 'qingming') {
           cleaned.push({ name, type: 'qingming', enabled, builtin: !!item.builtin, note: String(item.note || '').substring(0, 100) });
@@ -838,6 +848,7 @@ async function updateConfig(request, env, user) {
       }
       strValue = JSON.stringify(cleaned);
     }
+
 
     // 公告头条开关清洗：归一化为 true/false（内容取纪念日条目名称+说明，无单独文案）
     if (key === 'theme_memorial_banner_enabled') {
