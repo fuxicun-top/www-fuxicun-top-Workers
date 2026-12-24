@@ -550,6 +550,8 @@ var Utils = (function() {
     'user_create': { text: '创建用户', class: 'create', icon: '👤' },
     'user_update': { text: '更新用户', class: 'update', icon: '✏️' },
     'config_update': { text: '更新设置', class: 'update', icon: '⚙️' },
+    'mail_config_update': { text: '更新邮件配置', class: 'update', icon: '✉️' },
+    'mail_test_send': { text: '发送测试邮件', class: 'status', icon: '✉️' },
     'banner_create': { text: '创建轮播图', class: 'create', icon: '🖼️' },
     'banner_update': { text: '更新轮播图', class: 'update', icon: '✏️' },
     'banner_delete': { text: '删除轮播图', class: 'delete', icon: '🗑️' },

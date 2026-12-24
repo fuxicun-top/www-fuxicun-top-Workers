@@ -84,6 +84,10 @@
       resetColors();
     };
 
+    loadMailConfig();
+    document.getElementById('btn-mail-save').onclick = function() { saveMailConfig(); };
+    document.getElementById('btn-mail-test').onclick = function() { sendMailTest(); };
+
     var form = document.getElementById('config-form');
     if (form) {
       form.addEventListener('input', markDirty);
@@ -372,6 +376,92 @@
     } finally {
       Form.setLoading(btn, false);
       btn.disabled = !configLoaded;
+    }
+  }
+
+  /* ---------- 邮件发送配置 ---------- */
+  function showMailResult(ok, text) {
+    var el = document.getElementById('mail-result');
+    if (!el) return;
+    el.style.display = '';
+    el.style.background = ok ? '#e8f5e9' : '#fce4ec';
+    el.style.color = ok ? '#2e7d32' : '#c62828';
+    el.textContent = text;
+  }
+
+  function renderMailConfig(data) {
+    document.getElementById('mail-from-name').value = data.from_name || '';
+    document.getElementById('mail-from-email').value = data.from_email || '';
+    document.getElementById('mail-effective-from').textContent =
+      (data.effective_from || '-') + (data.env_from_email ? '（环境变量 EMAIL_FROM：' + data.env_from_email + '）' : '');
+    document.getElementById('mail-key-status').textContent = data.api_key_configured
+      ? '已配置（Cloudflare 环境变量 RESEND_API_KEY，不回显）'
+      : '未配置（请在 Cloudflare 环境变量/密钥中设置 RESEND_API_KEY，否则无法发信）';
+    if (data.admin_email_hint) {
+      document.getElementById('mail-test-email').placeholder =
+        '留空则发送到管理员绑定邮箱 ' + data.admin_email_hint;
+    }
+  }
+
+  async function loadMailConfig() {
+    try {
+      var result = await API.get('/admin/mail-config');
+      if (result.success) renderMailConfig(result.data);
+      else showMailResult(false, '邮件配置加载失败：' + (result.message || ''));
+    } catch (e) {
+      showMailResult(false, '邮件配置加载失败：' + e.message);
+    }
+  }
+
+  async function saveMailConfig() {
+    var btn = document.getElementById('btn-mail-save');
+    var fromEmail = (document.getElementById('mail-from-email').value || '').trim();
+    if (fromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {
+      Toast.error('发件邮箱格式不正确（留空则使用环境变量默认值）');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      var result = await API.put('/admin/mail-config', {
+        from_name: (document.getElementById('mail-from-name').value || '').trim(),
+        from_email: fromEmail
+      });
+      if (result.success) {
+        Toast.success('邮件发送配置保存成功');
+        showMailResult(true, '已保存。当前生效发件人：' + result.data.effective_from);
+        loadMailConfig();
+      } else {
+        showMailResult(false, '保存失败：' + (result.message || ''));
+      }
+    } catch (e) {
+      showMailResult(false, '保存失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function sendMailTest() {
+    var btn = document.getElementById('btn-mail-test');
+    var email = (document.getElementById('mail-test-email').value || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      Toast.error('测试收件邮箱格式不正确');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = '发送中...';
+    try {
+      var result = await API.post('/admin/mail-test', { email: email });
+      if (result.success) {
+        showMailResult(true, result.message);
+        Toast.success('测试邮件已发送');
+      } else {
+        showMailResult(false, result.message || '发送失败');
+      }
+    } catch (e) {
+      showMailResult(false, '发送失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '发送测试邮件';
     }
   }
 

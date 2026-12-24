@@ -165,6 +165,25 @@
           </form>
         </div>
 
+        <div id="mail-card" style="background:var(--color-bg-card);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);margin-top:20px;">
+          <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">邮件发送配置</h3>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:16px;">找回/重置密码邮件的发件人。发件人名称与发件邮箱保存在数据库，优先于服务器环境变量 EMAIL_FROM，留空则使用环境变量默认值。发件邮箱的域名必须已在 Resend 验证（DKIM/SPF），否则发送会被拒绝并明确报错。API 密钥只保存在 Cloudflare 环境变量/密钥中，不存数据库、页面不回显。</p>
+          <div class="form-group"><label class="form-label">发件人名称</label><input type="text" id="mail-from-name" class="form-input" placeholder="如：福溪村官网（留空只显示邮箱）"></div>
+          <div class="form-group"><label class="form-label">发件邮箱</label><input type="email" id="mail-from-email" class="form-input" placeholder="如：www@fuxicun.top（留空用环境变量 EMAIL_FROM）"></div>
+          <p style="font-size:13px;margin-bottom:8px;">当前生效发件人：<strong id="mail-effective-from">加载中…</strong></p>
+          <p style="font-size:13px;margin-bottom:16px;">API 密钥状态：<strong id="mail-key-status">加载中…</strong></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="btn btn-primary" id="btn-mail-save">保存邮件配置</button>
+          </div>
+          <div class="divider" style="margin:16px 0;border-top:1px solid var(--color-border);"></div>
+          <div class="form-group"><label class="form-label">测试收件邮箱</label><input type="email" id="mail-test-email" class="form-input" placeholder="留空则发送到管理员绑定邮箱"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-outline" id="btn-mail-test">发送测试邮件</button>
+            <span style="font-size:12px;color:var(--color-text-secondary);">发送结果会显示服务商受理编号或失败原因。</span>
+          </div>
+          <div id="mail-result" style="display:none;margin-top:16px;padding:12px 16px;border-radius:var(--radius-base);font-size:14px;word-break:break-all;"></div>
+        </div>
+
         <style>
           .color-picker-row { display:flex; gap:8px; align-items:center; }
           .color-picker-input { width:42px; height:36px; border:1px solid var(--color-border); border-radius:var(--radius-base); cursor:pointer; padding:2px; }
@@ -182,12 +201,12 @@
 
   <script src="/js/common/config.js?v=20261224-5"></script>
   <script src="/js/common/storage.js?v=20261224-5"></script>
-  <script src="/js/common/utils.js?v=20261224-5"></script>
+  <script src="/js/common/utils.js?v=20261224-6"></script>
   <script src="/js/common/api.js?v=20261224-5"></script>
   <script src="/js/common/auth.js?v=20261224-5"></script>
   <script src="/js/common/toast.js?v=20261224-5"></script>
   <script src="/js/components/form.js?v=20261224-5"></script>
   <script src="/js/admin/admin.js?v=20261224-5"></script>
-  <script src="/js/admin/settings.js?v=20261224-5"></script>
+  <script src="/js/admin/settings.js?v=20261224-6"></script>
 </body>
 </html>

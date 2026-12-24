@@ -12,6 +12,7 @@ import { escapeHtml } from '../utils/helpers.js';
 import { verifyTurnstile } from '../utils/turnstile.js';
 import { checkRateLimit, getRateLimitCount, incrementRateLimit, clearRateLimit } from '../utils/rate-limit.js';
 import { dbQuery } from '../utils/db.js';
+import { sendMail } from '../utils/mail.js';
 
 /**
  * 获取客户端真实 IP
@@ -332,6 +333,9 @@ async function verifyForgotTurnstile(env, token, clientIp) {
   return await verifyTurnstile(token, env.TURNSTILE_SECRET, clientIp);
 }
 
+// 发送重置邮件：服务商受理才算成功（返回 mail_id）；
+// 未配置密钥 / Resend 拒绝 / 网络异常一律抛错并作废刚生成的令牌，
+// 绝不假报成功（旧实现不查 Resend 响应状态，拒绝也显示发送成功）。
 async function sendResetEmail(env, request, user, toEmail) {
   const token = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -340,25 +344,18 @@ async function sendResetEmail(env, request, user, toEmail) {
     'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
     [user.id, token, expiresAt]
   );
-  if (env.RESEND_API_KEY) {
-    try {
-      const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + env.RESEND_API_KEY,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: env.EMAIL_FROM || 'noreply@fuxicun.top',
-          to: toEmail,
-          subject: '福溪村官网 - 密码重置',
-          html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
-        })
-      });
-    } catch (e) {
-      console.error('Send email error:', e);
-    }
+  try {
+    const resetUrl = request.headers.get('origin') || 'https://www.fuxicun.top';
+    const sent = await sendMail(env, {
+      to: toEmail,
+      subject: '福溪村官网 - 密码重置',
+      html: '<p>您好 ' + escapeHtml(user.username) + '，</p><p>请点击以下链接重置密码（24小时内有效）：</p><p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p><p>如非本人操作，请忽略此邮件。</p>'
+    });
+    return sent;
+  } catch (e) {
+    console.error('Send email error:', e.message);
+    try { await dbRun(env.FUXICUN_DB, 'DELETE FROM password_resets WHERE token = ?', [token]); } catch (e2) {}
+    throw e;
   }
 }
 
@@ -431,13 +428,18 @@ async function forgotPassword(request, env) {
         return errorResponse('人机验证失败，请重试');
       }
 
-      await sendResetEmail(env, request, user, toEmail);
+      let sentMail;
+      try {
+        sentMail = await sendResetEmail(env, request, user, toEmail);
+      } catch (e) {
+        return errorResponse('重置邮件发送失败：' + e.message, 502);
+      }
 
       if (isPrivileged) {
         const emailHint = maskEmail(user.email);
-        return successResponse({ sent: true, email_hint: emailHint }, '管理员/编辑账号重置链接已发送到绑定邮箱 ' + emailHint);
+        return successResponse({ sent: true, email_hint: emailHint, mail_id: sentMail.id }, '管理员/编辑账号重置链接已发送到绑定邮箱 ' + emailHint);
       }
-      return successResponse({ sent: true, email_hint: recipient_email }, '重置链接已发送到 ' + recipient_email);
+      return successResponse({ sent: true, email_hint: recipient_email, mail_id: sentMail.id }, '重置链接已发送到 ' + recipient_email);
     }
 
     // ===== 阶段 1：输入用户名/手机号，自动判断有无绑定邮箱 =====
@@ -458,9 +460,14 @@ async function forgotPassword(request, env) {
       return errorResponse('人机验证失败，请重试');
     }
 
-    await sendResetEmail(env, request, user, user.email);
+    let sentMail;
+    try {
+      sentMail = await sendResetEmail(env, request, user, user.email);
+    } catch (e) {
+      return errorResponse('重置邮件发送失败：' + e.message, 502);
+    }
     const emailHint = maskEmail(user.email);
-    return successResponse({ has_email: true, sent: true, email_hint: emailHint }, '重置链接已发送到 ' + emailHint);
+    return successResponse({ has_email: true, sent: true, email_hint: emailHint, mail_id: sentMail.id }, '重置链接已发送到 ' + emailHint);
   } catch (e) {
     console.error('Forgot password error:', e);
     return errorResponse('操作失败');

@@ -10,6 +10,7 @@ import { dbQuery, dbQueryFirst, dbRun } from '../utils/db.js';
 import { requireAdmin, requireEditor } from '../middleware/auth.js';
 import { generateSlug, sanitizeHtml, escapeHtml } from '../utils/helpers.js';
 import { clearArticlesCache, clearNavCache, clearPageCache, clearConfigCache, clearCategoriesCache, clearBannersCache, clearCommentsCache, clearCommentPolicyCache, clearAllCommentPolicyCache, clearMediaCache } from '../utils/cache.js';
+import { sendMail, getMailConfig, isValidEmail, maskEmail, sanitizeFromName } from '../utils/mail.js';
 
 // excerpt/summary 双兼容 + status 钳制（DB 列名只有 excerpt，响应同时带 summary 同值）
 const ARTICLE_STATUSES = ['draft', 'pending', 'published', 'rejected'];
@@ -84,6 +85,8 @@ export async function handleAdmin(request, env, path, method) {
   const adminOnlyPaths = [
     '/admin/users',
     '/admin/config',
+    '/admin/mail-config',
+    '/admin/mail-test',
     '/admin/homepage',
     '/admin/home-modules',
     '/admin/nav',
@@ -171,6 +174,17 @@ export async function handleAdmin(request, env, path, method) {
   }
   if (path === '/admin/config' && method === 'PUT') {
     return await updateConfig(request, env, user);
+  }
+
+  // === 邮件发送配置（admin-only）：发件人存 DB，密钥只在 CF 环境变量 ===
+  if (path === '/admin/mail-config' && method === 'GET') {
+    return await getMailConfigAdmin(env, user);
+  }
+  if (path === '/admin/mail-config' && method === 'PUT') {
+    return await updateMailConfigAdmin(request, env, user);
+  }
+  if (path === '/admin/mail-test' && method === 'POST') {
+    return await sendMailTestAdmin(request, env, user);
   }
 
   // === 首页配置（admin-only，旧版兼容） ===
@@ -876,6 +890,85 @@ async function updateConfig(request, env, user) {
   }
 
   return successResponse(null, '设置保存成功');
+}
+
+// ==============================
+// 邮件发送配置（admin-only）
+// 发件人名称/邮箱存 site_config（mail_from_name/mail_from_email），
+// 优先于环境变量 EMAIL_FROM，留空用环境变量默认。
+// API 密钥只放 Cloudflare 环境变量/密钥，不存数据库、不回显，只报状态。
+// ==============================
+async function getMailConfigAdmin(env, user) {
+  const config = await getMailConfig(env);
+  const me = await dbQueryFirst(env.FUXICUN_DB, 'SELECT email FROM users WHERE id = ?', [user.id]);
+  return successResponse({
+    from_name: config.dbFromName || '',
+    from_email: config.dbFromEmail || '',
+    env_from_email: config.envFromEmail || '',
+    effective_from: config.from,
+    api_key_configured: config.apiKeyConfigured,
+    admin_email_hint: me && me.email ? maskEmail(me.email) : ''
+  });
+}
+
+async function updateMailConfigAdmin(request, env, user) {
+  const data = await request.json();
+  const fromName = sanitizeFromName(data.from_name || '');
+  const fromEmail = String(data.from_email || '').trim();
+  if (fromEmail && !isValidEmail(fromEmail)) {
+    return errorResponse('发件邮箱格式不正确（留空则使用环境变量 EMAIL_FROM 默认值）');
+  }
+  for (const [key, value] of [['mail_from_name', fromName], ['mail_from_email', fromEmail]]) {
+    await dbRun(
+      env.FUXICUN_DB,
+      "INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      [key, value]
+    );
+  }
+  await clearConfigCache(env);
+  const config = await getMailConfig(env);
+  await writeAuditLog(env, user.id, 'mail_config_update', 'config', null,
+    '修改邮件发送配置：发件人=' + config.from + (fromEmail ? '（数据库配置）' : '（留空，用环境变量默认）'));
+  return successResponse({
+    from_name: fromName,
+    from_email: fromEmail,
+    effective_from: config.from,
+    api_key_configured: config.apiKeyConfigured
+  }, '邮件发送配置保存成功');
+}
+
+async function sendMailTestAdmin(request, env, user) {
+  const data = await request.json().catch(function () { return {}; });
+  let recipient = String((data && data.email) || '').trim();
+  if (!recipient) {
+    const me = await dbQueryFirst(env.FUXICUN_DB, 'SELECT email FROM users WHERE id = ?', [user.id]);
+    recipient = me && me.email ? me.email.trim() : '';
+    if (!recipient) {
+      return errorResponse('管理员账号未绑定邮箱，请填写测试收件邮箱');
+    }
+  }
+  if (!isValidEmail(recipient)) {
+    return errorResponse('测试收件邮箱格式不正确');
+  }
+  const nowText = new Date().toISOString();
+  try {
+    const sent = await sendMail(env, {
+      to: recipient,
+      subject: '福溪村官网 - 邮件发送测试',
+      html: '<p>这是福溪村官网后台的邮件发送测试（' + nowText + ' UTC）。</p>' +
+        '<p>收到此邮件说明发信配置正常，找回/重置密码邮件可正常发送。</p>'
+    });
+    await writeAuditLog(env, user.id, 'mail_test_send', 'config', null,
+      '发送测试邮件到 ' + maskEmail(recipient) + ' 成功（服务商受理编号 ' + sent.id + '，发件人 ' + sent.from + '）');
+    return successResponse(
+      { mail_id: sent.id, from: sent.from, email_hint: maskEmail(recipient) },
+      '测试邮件已发送到 ' + maskEmail(recipient) + '（服务商已受理，编号 ' + sent.id + '），请查收收件箱（含垃圾箱）'
+    );
+  } catch (e) {
+    await writeAuditLog(env, user.id, 'mail_test_send', 'config', null,
+      '发送测试邮件到 ' + maskEmail(recipient) + ' 失败：' + e.message);
+    return errorResponse('测试邮件发送失败：' + e.message, 502);
+  }
 }
 
 // ==============================
@@ -2284,10 +2377,6 @@ async function adminResetPassword(request, env, currentUser) {
       }
     }
 
-    if (!env.RESEND_API_KEY) {
-      return errorResponse('邮件服务未配置，无法发送重置链接', 500);
-    }
-
     const token = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     await dbRun(
@@ -2296,35 +2385,27 @@ async function adminResetPassword(request, env, currentUser) {
       [targetUser.id, token, expiresAt]
     );
 
+    let sentMail;
     try {
-      const resetUrl = request.headers.get('origin') || 'https://fuxicun.top';
-      const mailRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + env.RESEND_API_KEY,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: env.EMAIL_FROM || 'noreply@fuxicun.top',
-          to: recipient,
-          subject: '福溪村官网 - 密码重置（管理员发起）',
-          html: '<p>您好 ' + escapeHtml(targetUser.username) + '，</p>' +
-            '<p>管理员为您的账号发起了密码重置，请点击以下链接设置新密码（24小时内有效）：</p>' +
-            '<p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p>' +
-            '<hr style="border:none;border-top:1px solid #eee;margin:20px 0;">' +
-            '<p style="color:#666;font-size:13px;">温馨提示：</p>' +
-            '<ul style="color:#666;font-size:13px;">' +
-            '<li>如需修改注册时绑定的手机号，请登录后到「个人中心 → 修改手机号」进行更新</li>' +
-            '<li>如无法登录或忘记手机号，请回复此邮件或联系 <a href="mailto:www@fuxicun.top">www@fuxicun.top</a> 寻求帮助</li>' +
-            '</ul>' +
-            '<p style="color:#999;font-size:12px;margin-top:20px;">如非本人操作，请忽略此邮件。</p>'
-        })
+      const resetUrl = request.headers.get('origin') || 'https://www.fuxicun.top';
+      sentMail = await sendMail(env, {
+        to: recipient,
+        subject: '福溪村官网 - 密码重置（管理员发起）',
+        html: '<p>您好 ' + escapeHtml(targetUser.username) + '，</p>' +
+          '<p>管理员为您的账号发起了密码重置，请点击以下链接设置新密码（24小时内有效）：</p>' +
+          '<p><a href="' + resetUrl + '/reset-password.html?token=' + token + '">重置密码</a></p>' +
+          '<hr style="border:none;border-top:1px solid #eee;margin:20px 0;">' +
+          '<p style="color:#666;font-size:13px;">温馨提示：</p>' +
+          '<ul style="color:#666;font-size:13px;">' +
+          '<li>如需修改注册时绑定的手机号，请登录后到「个人中心 → 修改手机号」进行更新</li>' +
+          '<li>如无法登录或忘记手机号，请回复此邮件或联系 <a href="mailto:www@fuxicun.top">www@fuxicun.top</a> 寻求帮助</li>' +
+          '</ul>' +
+          '<p style="color:#999;font-size:12px;margin-top:20px;">如非本人操作，请忽略此邮件。</p>'
       });
-      if (!mailRes.ok) throw new Error('mail http ' + mailRes.status);
     } catch (e) {
-      console.error('Send email error:', e);
+      console.error('Send email error:', e.message);
       try { await dbRun(env.FUXICUN_DB, 'DELETE FROM password_resets WHERE token = ?', [token]); } catch (e2) {}
-      return errorResponse('重置邮件发送失败，请稍后重试', 500);
+      return errorResponse('重置邮件发送失败：' + e.message, 502);
     }
 
     await writeAuditLog(env, currentUser.id, 'user_password_reset', 'user', targetUser.id,
@@ -2332,7 +2413,7 @@ async function adminResetPassword(request, env, currentUser) {
       (isAdmin && email && email.trim() !== (targetUser.email || '') ? '（管理员指定邮箱）' : '（绑定邮箱）'));
 
     const masked = recipient.replace(/^(.).*(@.*)$/, '$1***$2');
-    return successResponse({ email_hint: masked }, '重置链接已发送到 ' + masked);
+    return successResponse({ email_hint: masked, mail_id: sentMail.id }, '重置链接已发送到 ' + masked);
   } catch (e) {
     console.error('Admin reset password error:', e);
     return errorResponse('操作失败');
