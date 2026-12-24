@@ -19,18 +19,19 @@ var Banner = (function() {
 
   // 默认轮播图（API 加载失败或未安装时的降级方案）
   var defaultBanners = [
-    { title: '千年古村 · 山水人和', subtitle: '宋代理学鼻祖周敦颐后裔聚居地', image_url: '/images/banners/banner1.svg' },
-    { title: '120 根木柱 · 24 座古戏台', subtitle: '明清古建筑群与岭南瑶族建筑融合的典范', image_url: '/images/banners/banner2.svg' },
-    { title: '潇贺古道 · 三省通衢', subtitle: '湘桂粤三省交界处的中国传统村落', image_url: '/images/banners/banner3.svg' }
+    { title: '千年古村 · 山水人和', subtitle: '宋代理学鼻祖周敦颐后裔聚居地', image_url: '/cdn/images/banners/banner1.webp' },
+    { title: '120 根木柱 · 24 座古戏台', subtitle: '明清古建筑群与岭南瑶族建筑融合的典范', image_url: '/cdn/images/banners/banner2.webp' },
+    { title: '潇贺古道 · 三省通衢', subtitle: '湘桂粤三省交界处的中国传统村落', image_url: '/cdn/images/banners/banner3.webp' }
   ];
 
   function loadBanners() {
     // 先渲染默认轮播图
     render(defaultBanners);
     // 异步加载动态数据
-    API.get('/banners').then(function(result) {
-      if (result.success && result.data && result.data.length > 0) {
-        render(result.data);
+    API.bootstrap().then(function(result) {
+      if (result.success && result.data && result.data.banners && result.data.banners.length > 0) {
+        var same = result.data.banners.length === defaultBanners.length && result.data.banners.every(function(b,i){ return b.image_url===defaultBanners[i].image_url && b.title===defaultBanners[i].title; });
+        if (!same) render(result.data.banners); // 与默认相同不重渲染，避免图片重载闪烁
       }
     }).catch(function() {
       // 加载失败，保持默认轮播图
@@ -41,9 +42,9 @@ var Banner = (function() {
     total = banners.length;
 
     var html = '<div class="banner__slides" id="banner-slides">';
-    banners.forEach(function(b) {
+    banners.forEach(function(b, i) {
       html += '<div class="banner__slide">' +
-        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/images/banners/banner1.svg')) + '" alt="' + Utils.escapeHtml(b.title) + '">' +
+        '<img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/cdn/images/banners/banner1.webp')) + '" alt="' + Utils.escapeHtml(b.title) + '" decoding="async"' + (i===0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>' +
         '<div class="banner__overlay">' +
           '<h2 class="banner__title">' + Utils.escapeHtml(b.title) + '</h2>' +
           (b.subtitle ? '<p class="banner__subtitle">' + Utils.escapeHtml(b.subtitle) + '</p>' : '') +

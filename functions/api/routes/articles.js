@@ -167,34 +167,23 @@ async function getArticles(request, env) {
     orderBy = 'a.views DESC, a.published_at DESC';
   }
 
-  // 统计总数
-  const countResult = await dbQueryFirst(
-    env.FUXICUN_DB,
-    'SELECT COUNT(*) as count FROM articles a LEFT JOIN categories c ON a.category_id = c.id WHERE ' + where,
-    params
-  );
-
-  // 查询文章列表
-  const articles = await dbQuery(
-    env.FUXICUN_DB,
-    'SELECT a.id, a.title, a.slug, a.excerpt, a.cover_image, a.views, a.likes, a.is_top, a.created_at, a.published_at, COALESCE(u.display_name, u.username) as author_name, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN users u ON a.author_id = u.id LEFT JOIN categories c ON a.category_id = c.id WHERE ' + where + ' ORDER BY ' + orderBy + ' LIMIT ? OFFSET ?',
-    [...params, pageSize, offset]
-  );
+  // 总数与列表并行查询（原串行两次往返）
+  const [countResult, articles] = await Promise.all([
+    dbQueryFirst(env.FUXICUN_DB,
+      'SELECT COUNT(*) as count FROM articles a LEFT JOIN categories c ON a.category_id = c.id WHERE ' + where, params),
+    dbQuery(env.FUXICUN_DB,
+      'SELECT a.id, a.title, a.slug, a.excerpt, a.cover_image, a.views, a.likes, a.is_top, a.created_at, a.published_at, COALESCE(u.display_name, u.username) as author_name, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN users u ON a.author_id = u.id LEFT JOIN categories c ON a.category_id = c.id WHERE ' + where + ' ORDER BY ' + orderBy + ' LIMIT ? OFFSET ?',
+      [...params, pageSize, offset])
+  ]);
 
   const resultList = articles.results || [];
   const total = countResult?.count || 0;
 
   // 为缺少 slug 的文章自动生成
-  for (const article of resultList) {
-    if (!article.slug) {
-      article.slug = generateSlug(article.title);
-      await dbRun(
-        env.FUXICUN_DB,
-        'UPDATE articles SET slug = ? WHERE id = ?',
-        [article.slug, article.id]
-      );
-    }
-  }
+  await Promise.all(resultList.filter(a => !a.slug).map(article => {
+    article.slug = generateSlug(article.title);
+    return dbRun(env.FUXICUN_DB, 'UPDATE articles SET slug = ? WHERE id = ?', [article.slug, article.id]);
+  }));
 
   // 写入 KV 缓存（TTL 5分钟，仅缓存无关键词的查询）
   if (!keyword && cacheEnabled && env.FUXICUN_KV) {

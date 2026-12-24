@@ -19,9 +19,9 @@
   // ==============================
   async function loadSiteConfig() {
     try {
-      var result = await API.get('/config');
-      if (result.success && result.data) {
-        siteConfig = result.data;
+      var result = await API.bootstrap();
+      if (result.success && result.data && result.data.config) {
+        siteConfig = result.data.config;
         if (siteConfig.site_name) {
           document.title = siteConfig.site_name + ' - 千年古村 · 理学圣地';
         }
@@ -37,7 +37,8 @@
   async function loadHomeModules() {
     var result;
     try {
-      result = await API.get('/home-modules');
+      var boot = await API.bootstrap();
+      result = (boot.success && boot.data) ? { success: true, data: boot.data.homeModules } : boot;
     } catch (e) {
       // API 请求失败（未安装/无数据库/网络异常），使用静态 fallback
       console.error('加载首页模块失败，使用静态 fallback:', e);
@@ -164,7 +165,20 @@
 
     var containerId = 'articles-module-' + module.id;
     var categories = config.categories || [];
-    loadArticlesForModule(containerId, mode, count, slots, categories);
+    // 非首屏模块滚动接近时再请求文章，避免首屏多接口挤占
+    setTimeout(function() {
+      var el = document.getElementById(containerId);
+      if (!el || !('IntersectionObserver' in window)) {
+        loadArticlesForModule(containerId, mode, count, slots, categories); return;
+      }
+      var io = new IntersectionObserver(function(entries) {
+        if (entries.some(function(e) { return e.isIntersecting; })) {
+          io.disconnect();
+          loadArticlesForModule(containerId, mode, count, slots, categories);
+        }
+      }, { rootMargin: '600px' });
+      io.observe(el);
+    }, 0);
 
     // 精选模式用灰色背景 + featured-grid，其他用 card-grid
     var sectionClass = mode === 'auto_likes' ? 'home-section home-section--gray' : 'home-section';
@@ -217,15 +231,16 @@
         var list = [];
         if (categories.length > 0) {
           // 按分类过滤：分别获取各分类文章后合并去重
-          for (var c = 0; c < categories.length; c++) {
-            var res = await API.get('/articles', { page: 1, pageSize: count + 5, sort: sortParam, category: categories[c] });
-            var catList = (res.success && res.data.list) ? res.data.list : [];
-            for (var n = 0; n < catList.length; n++) {
-              if (!list.some(function(a) { return a.id === catList[n].id; })) {
-                list.push(catList[n]);
-              }
-            }
-          }
+          var catResults = await Promise.all(categories.map(function(cat) {
+            return API.get('/articles', { page: 1, pageSize: count + 5, sort: sortParam, category: cat })
+              .catch(function() { return null; });
+          }));
+          catResults.forEach(function(res) {
+            var catList = (res && res.success && res.data.list) ? res.data.list : [];
+            catList.forEach(function(a) {
+              if (!list.some(function(x) { return x.id === a.id; })) list.push(a);
+            });
+          });
           // 按排序字段重新排序
           if (sortType === 'likes') {
             list.sort(function(a, b) { return b.likes - a.likes; });
@@ -298,11 +313,11 @@
   function renderFeaturedArticles(container, articles) {
     container.innerHTML = articles.map(function(article, index) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
-      var coverSrc = Utils.safeUrl(article.cover_image, '/images/default/article.png');
+      var coverSrc = Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp');
 
       if (index === 0) {
         return '<div class="featured-card featured-card--large">' +
-          '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+          '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
           '<div class="featured-card__overlay">' +
             (article.category_name ? '<span class="featured-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
             '<h3 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -312,7 +327,7 @@
       }
 
       return '<div class="featured-card">' +
-        '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+        '<img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
         '<div class="featured-card__body">' +
           '<h4 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h4>' +
           '<p class="featured-card__meta">' + Utils.timeAgo(article.created_at) + '</p>' +
@@ -325,7 +340,7 @@
     container.innerHTML = articles.map(function(article) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       return '<div class="article-card">' +
-        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy">' +
+        '<img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async">' +
         '<div class="article-card__body">' +
           (article.category_name ? '<span class="article-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="article-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -355,7 +370,7 @@
     if (images.length > 0) {
       imagesHtml = images.map(function(img) {
         return '<div class="gallery-item">' +
-          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/images/default/article.png')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy" decoding="async">' +
         '</div>';
       }).join('');
     }

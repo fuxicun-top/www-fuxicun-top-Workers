@@ -304,11 +304,13 @@
 
   // 异步获取最新配置并更新
   function fetchAndApplyTheme() {
-    fetch('/api/config')
+    // 首屏只发一次合并请求，数据共享给 header/footer/banner/home 组件
+    window.__bootstrapPromise = fetch(isAdminPage ? '/api/config' : '/api/bootstrap')
       .then(function(response) { return response.json(); })
       .then(function(result) {
         if (result.success && result.data) {
-          var config = result.data;
+          window.__bootstrapData = result.data.config ? result.data : null;
+          var config = result.data.config || result.data;
           applyTheme(config);
           // 缓存到 localStorage
           try {
@@ -316,11 +318,13 @@
           } catch (e) {
             // 忽略存储错误
           }
+          return result.data;
         }
-      })
-      .catch(function() {
-        // 网络错误时使用缓存的配置
+        throw new Error('bootstrap failed');
       });
+    window.__bootstrapPromise.catch(function() {
+      // 网络错误时使用缓存的配置
+    });
   }
 
   // 页面加载后获取最新配置；公告栏元素等 body 就绪后插入
