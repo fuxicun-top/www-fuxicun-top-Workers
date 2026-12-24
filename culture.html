@@ -16,15 +16,12 @@
   <meta property="og:locale" content="zh_CN">
 
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/common/reset.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/variables.css?v=20261225-2">
-  <link rel="stylesheet" href="/css/common/typography.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/common/utilities.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20261225-perf3">
   <link rel="stylesheet" href="/css/components/header.css?v=20261224-4">
   <link rel="stylesheet" href="/css/components/footer.css?v=20261224-4">
   <link rel="stylesheet" href="/css/components/breadcrumb.css?v=20261224-4">
   <link rel="stylesheet" href="/css/pages/content-page.css?v=20261224-4">
-  <script src="/js/common/theme-loader.js?v=20261225-9"></script>
+  <script src="/js/common/theme-loader.js?v=20261225-perf2"></script>
 </head>
 <body>
   <header class="site-header" id="site-header"></header>
@@ -49,7 +46,7 @@
             </div>
           </div>
           <div class="content-image video-trigger" onclick="CultureVideo.play()">
-            <img src="/images/culture/zhou-dunyi.png" alt="周敦颐" loading="lazy" onerror="this.src='/images/default/article.png'">
+            <img src="/cdn/images/culture/zhou-dunyi.webp" alt="周敦颐" loading="lazy" onerror="this.src='/cdn/images/default/article.webp'">
             <div class="video-trigger__overlay">
               <div class="video-trigger__play">▶</div>
             </div>
@@ -63,7 +60,7 @@
       <div class="container">
         <div class="content-grid content-grid--reverse">
           <div class="content-image">
-            <img src="/images/culture/ai-lian-tang.png" alt="爱莲堂" loading="lazy" onerror="this.src='/images/default/article.png'">
+            <img src="/cdn/images/culture/ai-lian-tang.webp" alt="爱莲堂" loading="lazy" onerror="this.src='/cdn/images/default/article.webp'">
           </div>
           <div class=”content-text”>
             <h3 data-section-title="lecture_hall">讲学堂与爱莲堂</h3>
@@ -116,7 +113,7 @@
         </div>
         <div class="content-grid">
           <div class="content-image">
-            <img src="/images/culture/lecture.png" alt="理学讲座" loading="lazy" onerror="this.src='/images/default/article.png'">
+            <img src="/cdn/images/culture/lecture.webp" alt="理学讲座" loading="lazy" onerror="this.src='/cdn/images/default/article.webp'">
           </div>
           <div class="content-text">
             <h3>从讲学堂到当代</h3>
@@ -141,15 +138,10 @@
 
   <footer class="site-footer" id="site-footer"></footer>
 
-  <script src="/js/common/config.js?v=20261224-4"></script>
-  <script src="/js/common/storage.js?v=20261224-4"></script>
-  <script src="/js/common/utils.js?v=20261224-4"></script>
-  <script src="/js/common/api.js?v=20261224-4"></script>
-  <script src="/js/common/auth.js?v=20261224-4"></script>
-  <script src="/js/common/toast.js?v=20261224-4"></script>
-  <script src="/js/components/header.js?v=20261224-4"></script>
-  <script src="/js/components/footer.js?v=20261224-4"></script>
-  <script src="/js/pages/culture.js?v=20261224-4"></script>
-  <script src="/js/pages/culture-video.js?v=20261224-4"></script>
+  <script defer src="/js/bundle-common.js?v=20261225-perf3"></script>
+  <script defer src="/js/components/header.js?v=20261225-perf2"></script>
+  <script defer src="/js/components/footer.js?v=20261225-perf2"></script>
+  <script defer src="/js/pages/culture.js?v=20261224-4"></script>
+  <script defer src="/js/pages/culture-video.js?v=20261224-4"></script>
 </body>
 </html>

@@ -28,9 +28,9 @@
   }
 
   function loadDynamicNav() {
-    API.get('/nav').then(function(result) {
-      if (result.success && result.data && result.data.length > 0) {
-        renderNav(result.data);
+    API.bootstrap().then(function(result) {
+      if (result.success && result.data && result.data.nav && result.data.nav.length > 0) {
+        renderNav(result.data.nav);
       }
     }).catch(function() {
       // 加载失败，保持默认导航

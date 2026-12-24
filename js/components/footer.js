@@ -26,8 +26,9 @@
   }
 
   function loadConfig() {
-    API.get('/config').then(function(result) {
-      if (result.success && result.data) {
+    API.bootstrap().then(function(result) {
+      if (result.success && result.data && result.data.config) {
+        result = { success: true, data: result.data.config };
         var config = {};
         for (var key in defaults) {
           config[key] = result.data[key] || defaults[key];

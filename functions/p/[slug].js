@@ -67,7 +67,7 @@ export async function onRequest(context) {
         (pageDesc ? '  <meta property="og:description" content="' + pageDesc + '">\n' : '') +
         '  <meta property="og:type" content="website">\n' +
         '  <meta property="og:url" content="' + canonicalUrl + '">\n' +
-        '  <meta property="og:image" content="https://www.fuxicun.top/images/banners/banner1.svg">\n' +
+        '  <meta property="og:image" content="https://www.fuxicun.top/cdn/images/banners/banner1.webp">\n' +
         '</head>');
     }
 
