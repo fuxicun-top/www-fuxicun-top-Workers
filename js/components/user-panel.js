@@ -67,13 +67,19 @@ var UserPanel = (function() {
       '<div class="user-panel-header__right">' +
         '<a href="/" class="user-panel-header__front-link" title="打开前台首页"><span class="front-link__long">🌐 访问前台</span><span class="front-link__short">首页</span></a>' +
         '<div class="user-panel-user">' +
-          Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
           '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
           '<button onclick="Auth.logout()" class="btn btn-outline btn-sm" style="margin-left:8px;">退出</button>' +
         '</div>' +
       '</div>';
     }
   }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('.panel-user-menu')) {
+      document.querySelectorAll('.panel-user-menu.is-open').forEach(function(m) { m.classList.remove('is-open'); });
+    }
+  });
 
   function setActiveMenu() {
     var path = window.location.pathname;
