@@ -131,5 +131,29 @@ var Pagination = (function() {
     }
   }
 
-  return { render: render, resolveCallback: resolveCallback };
+  // 按屏幕自适应每页数量：列数(读网格实际列数) x 行数，保证整行填满不留空；
+  // 高屏(>=1050)多一行填满下方，矮屏/横屏(<=620)少一行。rowsByCols 如 {2:6,3:5,4:4}
+  function adaptivePageSize(container, rowsByCols) {
+    var el = typeof container === 'string' ? document.getElementById(container) : container;
+    var cols = 0;
+    if (el && window.getComputedStyle) {
+      var tpl = getComputedStyle(el).gridTemplateColumns || '';
+      if (tpl && tpl !== 'none') cols = tpl.trim().split(/\s+/).length;
+    }
+    if (!cols) cols = window.innerWidth > 1024 ? 4 : window.innerWidth > 768 ? 3 : 2;
+    var keys = Object.keys(rowsByCols).map(Number).sort(function(a,b){return a-b;});
+    var useCols = keys[0];
+    keys.forEach(function(k){ if (cols >= k) useCols = k; });
+    var rows = rowsByCols[useCols];
+    if (window.innerHeight >= 1050) rows += 1;
+    else if (window.innerHeight <= 620) rows = Math.max(2, rows - 1);
+    return useCols * rows;
+  }
+
+  // 每页数量变化时锚定当前页第一项所在的新页码，内容不跳乱
+  function pageForAnchor(firstIndex, newPageSize) {
+    return Math.floor(Math.max(0, firstIndex) / Math.max(1, newPageSize)) + 1;
+  }
+
+  return { render: render, resolveCallback: resolveCallback, adaptivePageSize: adaptivePageSize, pageForAnchor: pageForAnchor };
 })();
