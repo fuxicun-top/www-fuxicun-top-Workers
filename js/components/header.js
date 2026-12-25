@@ -68,7 +68,7 @@
             '<div class="header-user__dropdown-header">' +
               '<span class="header-user__dropdown-name" data-username></span>' +
             '</div>' +
-            '<a href="/user/profile.html" class="header-user__dropdown-item">个人中心</a>' +
+            '<a href="/user/profile.html" class="header-user__dropdown-item">个人资料</a>' +
             '<a href="/admin/index.html" data-auth="admin" style="display:none" class="header-user__dropdown-item">后台管理</a>' +
             '<div class="header-user__dropdown-divider"></div>' +
             '<button class="header-user__dropdown-item header-user__dropdown-item--danger" onclick="Auth.logout()">退出登录</button>' +
@@ -81,12 +81,16 @@
     '</div>' +
     '<div class="mobile-nav" id="mobile-nav">' +
       mobileHtml +
+      '<div data-auth="logged-out" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
+        '<a href="/login.html" class="mobile-nav__link">登录</a>' +
+        '<a href="/register.html" class="mobile-nav__link">注册</a>' +
+      '</div>' +
       '<div data-auth="logged-in" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px;">' +
           Utils.avatarHtml('', 'header-user__avatar', 'width:32px;height:32px;', true) +
           '<span data-username style="font-weight:600;"></span>' +
         '</div>' +
-        '<a href="/user/profile.html" class="mobile-nav__link">个人中心</a>' +
+        '<a href="/user/profile.html" class="mobile-nav__link">个人资料</a>' +
         '<a href="/admin/index.html" data-auth="admin" style="display:none" class="mobile-nav__link">后台管理</a>' +
         '<a href="#" onclick="Auth.logout();return false;" class="mobile-nav__link">退出登录</a>' +
       '</div>' +
