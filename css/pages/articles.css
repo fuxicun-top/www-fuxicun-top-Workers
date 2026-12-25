@@ -173,3 +173,6 @@
   font-size: 15px;
   color: var(--color-text-secondary);
 }
+
+@media (min-width: 1536px) { .card-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (hover: none) { .filter-btn { min-height: 40px; } }

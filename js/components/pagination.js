@@ -155,5 +155,30 @@ var Pagination = (function() {
     return Math.floor(Math.max(0, firstIndex) / Math.max(1, newPageSize)) + 1;
   }
 
-  return { render: render, resolveCallback: resolveCallback, adaptivePageSize: adaptivePageSize, pageForAnchor: pageForAnchor };
+  // 表格/列表类自适应：sizes=[手机,平板,PC]，高屏+step、矮屏-step
+  function adaptiveListSize(sizes, step) {
+    var w = window.innerWidth;
+    var size = w < 640 ? sizes[0] : w < 1024 ? sizes[1] : sizes[2];
+    if (window.innerHeight >= 1050) size += step;
+    else if (window.innerHeight <= 620) size = Math.max(step, size - step);
+    return size;
+  }
+
+  // 窗口尺寸变化时每页数量自适应：锚定当前页第一项，内容不跳乱。
+  // getInfo() 返回 {page,size,ready}；reload(newPage,newSize)，未就绪时 newPage=null 只更新数量
+  function onAdaptiveResize(calc, getInfo, reload) {
+    var timer = null;
+    window.addEventListener('resize', function() {
+      clearTimeout(timer);
+      timer = setTimeout(function() {
+        var next = calc();
+        var info = getInfo();
+        if (next === info.size) return;
+        if (!info.ready) { reload(null, next); return; }
+        reload(pageForAnchor((info.page - 1) * info.size, next), next);
+      }, 300);
+    });
+  }
+
+  return { render: render, resolveCallback: resolveCallback, adaptivePageSize: adaptivePageSize, adaptiveListSize: adaptiveListSize, pageForAnchor: pageForAnchor, onAdaptiveResize: onAdaptiveResize };
 })();

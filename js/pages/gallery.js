@@ -15,7 +15,7 @@
   function calcPageSize() {
     // 2列x6行=12 / 3列x5行=15 / 4列x4行=16，高屏多一行、矮屏少一行
     return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize)
-      ? Pagination.adaptivePageSize('gallery-list', { 2: 6, 3: 5, 4: 4 }) : 12;
+      ? Pagination.adaptivePageSize('gallery-list', { 2: 6, 3: 5, 4: 4, 5: 4 }) : 12;
   }
 
   function init() {

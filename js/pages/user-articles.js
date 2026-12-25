@@ -9,7 +9,11 @@
 (function() {
   'use strict';
 
-  var PAGE_LIMIT = 12;
+  var PAGE_LIMIT = 12; // 自适应计算失败时的兜底
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize) ? Pagination.adaptivePageSize('articles-list', { 1: 8, 2: 6, 3: 5, 4: 4 }) : PAGE_LIMIT;
+  }
   var VALID_STATUS = ['', 'published', 'pending', 'draft', 'rejected'];
 
   var currentPage = 1;
@@ -43,7 +47,9 @@
 
     bindToolbar();
     syncToolbar();
+    currentPageSize = calcPageSize();
     loadArticles();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) { currentPage = newPage; loadArticles(); } });
   }
 
   function bindToolbar() {
@@ -164,7 +170,7 @@
     syncUrl();
 
     var seq = ++requestSeq;
-    var params = { page: currentPage, pageSize: PAGE_LIMIT };
+    var params = { page: currentPage, pageSize: currentPageSize };
     if (currentStatus) params.status = currentStatus;
     if (currentKeyword) params.keyword = currentKeyword;
 
@@ -179,7 +185,7 @@
       var list = data.list || data.items || (Array.isArray(data) ? data : []);
       var total = typeof data.total === 'number' ? data.total : list.length;
       var page = data.page || currentPage;
-      var pageSize = data.pageSize || PAGE_LIMIT;
+      var pageSize = data.pageSize || currentPageSize;
       // 页码越界（?page=999 / 删光本页）自动回退到最后一页
       if (list.length === 0 && total > 0 && currentPage > 1) {
         currentPage = Math.max(1, Math.ceil(total / pageSize));

@@ -46,7 +46,7 @@
   function calcPageSize() {
     // 1列x8行=8 / 2列x6行=12 / 3列x5行=15，高屏多一行、矮屏少一行，整行填满
     return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize)
-      ? Pagination.adaptivePageSize('articles-list', { 1: 8, 2: 6, 3: 5 }) : CONFIG.PAGE_SIZE;
+      ? Pagination.adaptivePageSize('articles-list', { 1: 8, 2: 6, 3: 5, 4: 4 }) : CONFIG.PAGE_SIZE;
   }
 
   // 根据分类 slug 更新页面标题和面包屑

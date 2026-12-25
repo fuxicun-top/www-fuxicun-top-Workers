@@ -25,6 +25,10 @@
   var currentComments = [];
   var currentTotal = 0;
   var currentPageSize = 20;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptiveListSize) ? Pagination.adaptiveListSize([10, 15, 20], 5) : 20;
+  }
   function commentLabel(id) {
     var c = currentComments.find(function(x) { return x.id === id; });
     return c ? ('评论「' + Utils.truncate(c.content || '', 16) + '」') : ('评论 #' + id);
@@ -41,8 +45,10 @@
       var sel = document.getElementById('filter-status');
       if (sel) sel.value = presetStatus;
     }
+    currentPageSize = calcPageSize();
     loadComments();
     bindEvents();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) { currentPage = newPage; loadComments(); } });
   }
 
   /**
@@ -102,7 +108,7 @@
     }
 
     try {
-      var params = { page: currentPage, pageSize: 20 };
+      var params = { page: currentPage, pageSize: currentPageSize };
       if (currentStatus) params.status = currentStatus;
       if (currentKeyword) params.keyword = currentKeyword;
 
@@ -113,7 +119,7 @@
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || currentPageSize)));
                   loadComments();
                   return;
                 }

@@ -12,10 +12,16 @@
   var currentPageSize = 10;
   var loadSeq = 0;
 
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptiveListSize) ? Pagination.adaptiveListSize([8, 10, 12], 2) : 10;
+  }
+
   function init() {
     if (!UserPanel.init()) return;
 
+    currentPageSize = calcPageSize();
     loadComments(1);
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) loadComments(newPage); });
   }
 
   async function loadComments(page) {
@@ -27,17 +33,17 @@
     }
 
     try {
-      var result = await API.get('/user/comments', { page: currentPage, pageSize: 10 });
+      var result = await API.get('/user/comments', { page: currentPage, pageSize: currentPageSize });
       if (seq !== loadSeq) return;
       if (result.success) {
         var list = result.data.list || [];
         if (list.length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-          loadComments(Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 10))));
+          loadComments(Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || currentPageSize))));
           return;
         }
         lastItemCount = list.length;
         currentTotal = result.data.total || 0;
-        currentPageSize = result.data.pageSize || 10;
+        currentPageSize = result.data.pageSize || currentPageSize;
         renderComments(list);
         if (typeof Pagination !== 'undefined') {
           Pagination.render(document.getElementById('comments-pagination'), result.data.total, result.data.page, result.data.pageSize, function(p) {

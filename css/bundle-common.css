@@ -612,3 +612,20 @@ img, video, iframe, canvas, svg {
   .avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text { animation: none; }
 }
 
+/* ===== 全站流式响应层（2026-12-25，借鉴 Tailwind/Material/Ant Design 断点与 clamp 流式做法）=====
+   断点体系：<=480 小手机 / 481-768 大手机·平板竖 / 769-1024 平板横·小笔记本 /
+   1025-1535 笔记本·桌面 / >=1536 大屏 / >=1920 超大屏。字号间距 clamp 流式缩放不跳变。 */
+:root {
+  --font-size-2xl: clamp(20px, 18.4px + 0.43vw, 24px);
+  --font-size-3xl: clamp(24px, 21.7px + 0.65vw, 30px);
+  --font-size-4xl: clamp(28px, 24.9px + 0.87vw, 40px);
+  --spacing-3xl: clamp(28px, 20px + 2.2vw, 48px);
+  --spacing-4xl: clamp(36px, 24px + 3.3vw, 64px);
+}
+@media (min-width: 1536px) { :root { --container-xl: 1320px; } }
+@media (min-width: 1920px) { :root { --container-xl: 1440px; } }
+html, body { overflow-x: clip; }
+@media (max-width: 480px) {
+  /* iOS 输入框字号<16px 会自动放大页面 */
+  input, select, textarea { font-size: 16px !important; }
+}
