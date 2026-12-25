@@ -53,6 +53,7 @@ var UserPanel = (function() {
     });
 
     html += '</nav>';
+    html += '<a href="/" class="user-panel-front-link" title="打开前台首页">🌐<span>访问前台首页</span></a>';
     html += '<div class="user-panel-footer">福溪村用户中心</div>';
     sidebar.innerHTML = html;
 
@@ -64,7 +65,7 @@ var UserPanel = (function() {
         '<span class="user-panel-header__breadcrumb" id="user-panel-breadcrumb"></span>' +
       '</div>' +
       '<div class="user-panel-header__right">' +
-        '<a href="/" style="font-size:13px;color:var(--color-text-secondary);">访问前台</a>' +
+        '<a href="/" class="user-panel-header__front-link" title="打开前台首页">🌐 访问前台</a>' +
         '<div class="user-panel-user">' +
           Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
           '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
