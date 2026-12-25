@@ -171,13 +171,12 @@ var Admin = (function() {
       '<div class="admin-header__right">' +
         '<a href="/" target="_blank" class="admin-header__front-link" title="打开前台首页"><span class="front-link__long">🌐 访问前台</span><span class="front-link__short">首页</span></a>' +
         '<div class="admin-user">' +
-'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<a href="/admin/index.html" role="menuitem">后台管理</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
           '<span class="admin-role-badge" title="当前账号角色" style="font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
             (isAdmin ? 'background:#fff3e0;color:#e65100;' : 'background:#e3f2fd;color:#1565c0;') + '">' +
             (isAdmin ? '管理员' : '编辑者') + '</span>' +
         '</div>' +
-        '<button type="button" class="admin-header__logout" onclick="Auth.logout()">退出</button>' +
       '</div>';
     }
   }
