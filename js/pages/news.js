@@ -8,6 +8,12 @@
 
   var currentPage = 1;
   var currentSort = 'latest';
+  var pageSize = 12;
+  var loadedOnce = false;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptiveListSize) ? Pagination.adaptiveListSize([8, 10, 12], 2) : 12;
+  }
 
   function init() {
     var params = new URLSearchParams(window.location.search);
@@ -19,7 +25,9 @@
       btn.classList.toggle('active', btn.dataset.sort === currentSort);
     });
 
+    pageSize = calcPageSize();
     loadNews();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: pageSize, ready: loadedOnce }; }, function(newPage, newSize) { pageSize = newSize; if (newPage !== null) { currentPage = newPage; loadNews(); } });
   }
 
   function changeSort(sort) {
@@ -43,7 +51,7 @@
       for (var i = 0; i < categories.length; i++) {
         var params = {
           page: 1,
-          pageSize: CONFIG.PAGE_SIZE,
+          pageSize: 50,
           category: categories[i]
         };
         if (currentSort === 'views') params.order = 'views';
@@ -61,17 +69,18 @@
 
       // 分页处理
       var total = allArticles.length;
-      var start = (currentPage - 1) * CONFIG.PAGE_SIZE;
-      var pageArticles = allArticles.slice(start, start + CONFIG.PAGE_SIZE);
+      var start = (currentPage - 1) * pageSize;
+      var pageArticles = allArticles.slice(start, start + pageSize);
 
       if (pageArticles.length === 0 && total > 0 && currentPage > 1) {
-        currentPage = Math.max(1, Math.ceil(total / CONFIG.PAGE_SIZE));
+        currentPage = Math.max(1, Math.ceil(total / pageSize));
         loadNews();
         return;
       }
       if (pageArticles.length > 0) {
+        loadedOnce = true;
         renderNews(pageArticles);
-        renderPagination(total, currentPage, CONFIG.PAGE_SIZE);
+        renderPagination(total, currentPage, pageSize);
       } else {
         renderNews([]);
         var pg = document.getElementById('pagination');
@@ -84,8 +93,6 @@
     }
   }
 
-  var MAX_NEWS = 10;
-
   function renderNews(articles) {
     var container = document.getElementById('news-list');
     if (!articles || articles.length === 0) {
@@ -93,7 +100,7 @@
       return;
     }
 
-    var display = articles.slice(0, MAX_NEWS);
+    var display = articles;
 
     container.innerHTML = display.map(function(article) {
       var date = Utils.formatDate(article.published_at || article.created_at);
@@ -115,10 +122,6 @@
       '</a>';
     }).join('');
 
-    // 超过10条时显示"查看更多"
-    if (articles.length > MAX_NEWS) {
-      container.innerHTML += '<div class="news-more"><a href="/articles.html" class="news-more__link">查看更多文章 →</a></div>';
-    }
   }
 
   function renderPagination(total, page, pageSize) {

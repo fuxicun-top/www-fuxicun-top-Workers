@@ -316,4 +316,20 @@
 @media (max-width: 768px) {
   .header-nav { display: none; }
   .header-menu-btn { display: flex; }
+  /* 窄屏顶栏简洁不占宽：与后台/用户中心统一，头像与按钮同高32px，退出只在头像下拉里 */
+  .header-inner { padding: 0 var(--spacing-base); }
+  .header-logo { gap: 8px; }
+  .header-logo__img { width: 36px; height: 36px; }
+  .header-logo__text { font-size: var(--font-size-lg); letter-spacing: 1px; }
+  .header-actions { gap: 8px; }
+  .header-actions .btn { height: 32px; min-height: 32px; padding: 0 12px; display: inline-flex; align-items: center; }
+  .header-user__toggle { padding: 0; width: 32px; height: 32px; }
+  .header-user__avatar { width: 32px; height: 32px; }
+  .header-user__dropdown { min-width: 150px; }
+}
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .header-nav { gap: var(--spacing-md); }
+  .header-logo__text { font-size: var(--font-size-lg); letter-spacing: 1px; }
+  .header-inner { padding: 0 var(--spacing-base); }
 }

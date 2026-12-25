@@ -53,6 +53,7 @@ var UserPanel = (function() {
     });
 
     html += '</nav>';
+    html += '<a href="/" class="user-panel-front-link" title="打开前台首页">🌐<span>访问前台</span></a>';
     html += '<div class="user-panel-footer">福溪村用户中心</div>';
     sidebar.innerHTML = html;
 
@@ -64,15 +65,18 @@ var UserPanel = (function() {
         '<span class="user-panel-header__breadcrumb" id="user-panel-breadcrumb"></span>' +
       '</div>' +
       '<div class="user-panel-header__right">' +
-        '<a href="/" style="font-size:13px;color:var(--color-text-secondary);">访问前台</a>' +
         '<div class="user-panel-user">' +
-          Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
-          '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
-          '<button onclick="Auth.logout()" class="btn btn-outline btn-sm" style="margin-left:8px;">退出</button>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            ((user && (user.role === 'admin' || user.role === 'editor')) ? '<a href="/admin/index.html" role="menuitem">后台管理</a>' : '') +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
         '</div>' +
       '</div>';
     }
   }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('.panel-user-menu')) {
+      document.querySelectorAll('.panel-user-menu.is-open').forEach(function(m) { m.classList.remove('is-open'); });
+    }
+  });
 
   function setActiveMenu() {
     var path = window.location.pathname;

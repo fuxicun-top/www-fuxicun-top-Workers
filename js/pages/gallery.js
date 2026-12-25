@@ -7,12 +7,33 @@
   'use strict';
 
   var currentPage = 1;
+  var pageSize = 12;
+  var usingApi = false;
   var images = [];
   var currentIndex = 0;
 
+  function calcPageSize() {
+    // 2列x6行=12 / 3列x5行=15 / 4列x4行=16，高屏多一行、矮屏少一行
+    return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize)
+      ? Pagination.adaptivePageSize('gallery-list', { 2: 6, 3: 5, 4: 4, 5: 4 }) : 12;
+  }
+
   function init() {
+    pageSize = calcPageSize();
     loadGallery();
     bindKeyboard();
+    var resizeTimer = null;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() {
+        var next = calcPageSize();
+        if (next === pageSize || !usingApi) { pageSize = next; return; }
+        var firstIndex = (currentPage - 1) * pageSize;
+        pageSize = next;
+        currentPage = Pagination.pageForAnchor(firstIndex, pageSize);
+        loadGallery();
+      }, 300);
+    });
   }
 
   // 默认图片画廊（API 不可用时显示，与首页一致）
@@ -30,15 +51,16 @@
     container.innerHTML = '<div class="skeleton" style="height:220px;border-radius:var(--radius-lg);"></div>'.repeat(4);
 
     try {
-      var result = await API.get('/media', { type: 'image', page: currentPage, pageSize: 40 });
+      var result = await API.get('/media', { type: 'image', page: currentPage, pageSize: pageSize });
       if (result.success) {
         images = result.data.list || [];
         if (images.length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 40)));
+          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || pageSize)));
           loadGallery();
           return;
         }
         if (images.length > 0) {
+          usingApi = true;
           renderGallery(images);
           renderPagination(result.data.total, result.data.page, result.data.pageSize);
         } else {
@@ -66,19 +88,21 @@
 
     container.innerHTML = items.map(function(item, index) {
       var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/cdn/images/default/gallery.webp');
-      var name = item.original_name || item.filename || '';
+      // 只显示管理员设置的标题/有意义的中文标题，裸文件名不显示
+      var name = item.title || item.name || '';
 
       return '<div class="gallery-masonry__item" onclick="GalleryPage.openLightbox(' + index + ')">' +
-        '<img src="' + Utils.escapeHtml(url) + '" alt="' + Utils.escapeHtml(name) + '" loading="lazy">' +
-        '<div class="gallery-masonry__overlay">' +
+        '<img src="' + Utils.escapeHtml(url) + '" alt="' + Utils.escapeHtml(name || '福溪村图片') + '" loading="lazy" decoding="async">' +
+        (name ? '<div class="gallery-masonry__overlay">' +
           '<div class="gallery-masonry__name">' + Utils.escapeHtml(name) + '</div>' +
-        '</div>' +
+        '</div>' : '') +
       '</div>';
     }).join('');
   }
 
   function renderPagination(total, page, pageSize) {
     var container = document.getElementById('pagination');
+    if (container && !(total > pageSize)) container.innerHTML = '';
     if (typeof Pagination !== 'undefined' && total > pageSize) {
       Pagination.render(container, total, page, pageSize, function(newPage) {
         currentPage = newPage;
@@ -115,8 +139,9 @@
     if (!item) return;
     var url = Utils.safeUrl(item.url || ('https://assets.fuxicun.top/' + encodeURIComponent(item.filename || '')), '/cdn/images/default/gallery.webp');
     document.getElementById('lightbox-image').src = url;
-    document.getElementById('lightbox-image').alt = item.original_name || '';
-    document.getElementById('lightbox-info').textContent = (currentIndex + 1) + ' / ' + images.length;
+    document.getElementById('lightbox-image').alt = item.title || item.name || '福溪村图片';
+    var caption = item.title || item.name || '';
+    document.getElementById('lightbox-info').textContent = (caption ? caption + ' · ' : '') + (currentIndex + 1) + ' / ' + images.length;
   }
 
   function bindKeyboard() {

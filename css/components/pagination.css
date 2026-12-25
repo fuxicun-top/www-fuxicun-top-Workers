@@ -108,3 +108,5 @@ button.pagination__item:disabled {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+@media (hover: none) { .pagination__item { min-height: 40px; min-width: 40px; } }

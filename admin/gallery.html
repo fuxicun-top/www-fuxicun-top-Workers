@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>画廊设置 - 福溪村后台</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20261225-gallery2">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261225-panelcard8">
+  <style>
+    .gallery-admin__hint { color: var(--color-text-secondary, #666); font-size: 14px; line-height: 1.7; margin: 0 0 16px; }
+    .gallery-admin__section { margin-bottom: 28px; }
+    .gallery-admin__section h2 { font-size: 16px; margin: 0 0 12px; }
+    .pinned-list { display: flex; flex-direction: column; gap: 10px; }
+    .pinned-item { display: flex; align-items: center; gap: 12px; background: var(--color-bg-card, #fff);
+      border: 1px solid var(--color-border, #e5e5e5); border-radius: 10px; padding: 8px 12px; flex-wrap: wrap; }
+    .pinned-item__no { font-weight: 700; color: var(--color-primary, #2e7d4f); min-width: 28px; text-align: center; }
+    .pinned-item__img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; }
+    .pinned-item__title { flex: 1; min-width: 160px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd);
+      border-radius: 6px; font-size: 14px; }
+    .pinned-item__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .picker-item { position: relative; border: 2px solid #e0e0e0; border-radius: 8px; overflow: hidden;
+      cursor: pointer; aspect-ratio: 4/3; background: #f5f5f5; }
+    .picker-item:hover { border-color: var(--color-primary, #2e7d4f); }
+    .picker-item.is-pinned { border-color: var(--color-primary, #2e7d4f); cursor: default; }
+    .picker-item__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .picker-item__badge { position: absolute; top: 6px; left: 6px; background: var(--color-primary, #2e7d4f);
+      color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+    .picker-item__add { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.65); color: #fff;
+      font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+    .gallery-admin__empty { color: var(--color-text-secondary, #888); padding: 20px; text-align: center;
+      border: 1px dashed var(--color-border, #ddd); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="admin-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-header" id="admin-header"></header>
+      <main class="admin-content">
+        <div class="admin-toolbar">
+          <div class="admin-toolbar__left"><h1 style="font-size:20px;margin:0;">画廊设置</h1></div>
+          <div class="admin-toolbar__right">
+            <button class="btn btn-primary" id="btn-save">保存设置</button>
+          </div>
+        </div>
+        <p class="gallery-admin__hint">
+          在下方「从媒体库选图」点击图片即可固定到画廊前排，固定图按这里的顺序显示在最前面；
+          没有固定的图片（文章配图等）会自动排在后面，画廊页分页展示。头像、站点标志类图片不会出现在画廊里。
+          标题可留空，留空时画廊只显示图片、不显示文件名。调整后记得点「保存设置」。
+        </p>
+
+        <section class="gallery-admin__section">
+          <h2>固定展示（排在画廊前面）</h2>
+          <div class="pinned-list" id="pinned-list"></div>
+        </section>
+
+        <section class="gallery-admin__section">
+          <h2>从媒体库选图（点击添加）</h2>
+          <div class="picker-grid" id="picker-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
+  <script defer src="/js/admin/admin.js?v=20261225-panelcard8"></script>
+  <script defer src="/js/admin/gallery.js?v=20261225-gallery1"></script>
+</body>
+</html>

@@ -15,7 +15,8 @@ var Admin = (function() {
       { icon: '📁', text: '分类管理', href: '/admin/categories.html' },
       { icon: '💬', text: '评论管理', href: '/admin/comments.html' },
       { icon: '🖼️', text: '媒体库', href: '/admin/media.html' },
-      { icon: '🎠', text: '轮播图管理', href: '/admin/banners.html' }
+      { icon: '🎠', text: '轮播图管理', href: '/admin/banners.html' },
+      { icon: '🌄', text: '画廊设置', href: '/admin/gallery.html' }
     ]},
     { group: '网站设置', items: [
       { icon: '🏠', text: '首页配置', href: '/admin/homepage.html' },
@@ -50,11 +51,12 @@ var Admin = (function() {
     initSidebar();
     Auth.updateUI();
     enhanceToolbar();
+    initTableCardLabels();
 
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
     var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
-      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html'];
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html', '/admin/gallery.html'];
     if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
       var main = document.querySelector('.admin-content');
       if (main) {
@@ -155,6 +157,7 @@ var Admin = (function() {
     });
 
     html += '</nav>';
+    html += '<a href="/" target="_blank" class="sidebar-front-link" title="打开前台首页">🌐<span>访问前台</span></a>';
     html += '<div class="sidebar-footer">福溪村管理系统 v1.0</div>';
     sidebar.innerHTML = html;
 
@@ -166,18 +169,21 @@ var Admin = (function() {
         '<span class="admin-header__breadcrumb" id="admin-breadcrumb"></span>' +
       '</div>' +
       '<div class="admin-header__right">' +
-        '<a href="/" target="_blank" class="admin-header__front-link">访问前台</a>' +
         '<div class="admin-user">' +
-          Utils.avatarHtml(avatarSrc, 'admin-user__avatar') +
-          '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<a href="/admin/index.html" role="menuitem">后台管理</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
           '<span class="admin-role-badge" title="当前账号角色" style="font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
             (isAdmin ? 'background:#fff3e0;color:#e65100;' : 'background:#e3f2fd;color:#1565c0;') + '">' +
             (isAdmin ? '管理员' : '编辑者') + '</span>' +
         '</div>' +
-        '<button type="button" class="admin-header__logout" onclick="Auth.logout()">退出</button>' +
       '</div>';
     }
   }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('.panel-user-menu')) {
+      document.querySelectorAll('.panel-user-menu.is-open').forEach(function(m) { m.classList.remove('is-open'); });
+    }
+  });
 
   function setActiveMenu() {
     var path = window.location.pathname;
@@ -298,9 +304,50 @@ var Admin = (function() {
     }
   }
 
+  // 窄屏表格卡片化：按表头给每个单元格补 data-label，CSS 据此排「字段名：内容」。
+  // 只写属性不改结构；MutationObserver 监听行渲染（分页/筛选/删除后重渲染自动补）。
+  function labelTableCards(root) {
+    var tables = (root || document).querySelectorAll('.data-table, .simple-table');
+    tables.forEach(function(table) {
+      var heads = table.querySelectorAll('thead th');
+      if (!heads.length) return;
+      var labels = [];
+      heads.forEach(function(th) {
+        // 表头含全选框时 textContent 带「本页」注记，归一为空标签（CSS 另显「选择」）
+        var text = (th.textContent || '').replace(/\s+/g, ' ').trim();
+        labels.push(th.querySelector('input[type="checkbox"]') ? '' : text);
+      });
+      table.querySelectorAll('tbody tr').forEach(function(tr) {
+        var cells = tr.children;
+        for (var i = 0; i < cells.length; i++) {
+          var td = cells[i];
+          if (td.tagName !== 'TD' || td.hasAttribute('colspan')) continue;
+          var label = labels[i] || '';
+          if (td.getAttribute('data-label') !== label) td.setAttribute('data-label', label);
+        }
+      });
+    });
+  }
+
+  function initTableCardLabels() {
+    labelTableCards(document);
+    if (typeof MutationObserver === 'undefined') return;
+    var scheduled = false;
+    var observer = new MutationObserver(function() {
+      if (scheduled) return;
+      scheduled = true;
+      var run = function() { scheduled = false; labelTableCards(document); };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(run);
+      else setTimeout(run, 16);
+    });
+    // 只看子节点增删（行渲染），属性变化不触发，避免自循环
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
   return {
     init: init,
     toggleSidebar: toggleSidebar,
-    closeMobileSidebar: closeMobileSidebar
+    closeMobileSidebar: closeMobileSidebar,
+    labelTableCards: labelTableCards
   };
 })();
