@@ -169,7 +169,7 @@ var Admin = (function() {
         '<span class="admin-header__breadcrumb" id="admin-breadcrumb"></span>' +
       '</div>' +
       '<div class="admin-header__right">' +
-        '<a href="/" target="_blank" class="admin-header__front-link" title="打开前台首页">首页</a>' +
+        '<a href="/" target="_blank" class="admin-header__front-link" title="打开前台首页"><span class="front-link__long">🌐 访问前台</span><span class="front-link__short">首页</span></a>' +
         '<div class="admin-user">' +
           Utils.avatarHtml(avatarSrc, 'admin-user__avatar') +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +

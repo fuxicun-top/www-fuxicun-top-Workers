@@ -1858,7 +1858,8 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
  * 对加载速度影响可忽略；桌面 >1024px 保持原表格。
  * ======================================== */
 
-/* ---------- 首页：顶栏胶囊按钮（两字不占宽），各宽度常显可点 ---------- */
+/* ---------- 访问前台：顶栏胶囊按钮常显；桌面原样，窄屏短按钮「首页」 ---------- */
+.front-link__short { display: none; }
 .admin-header__front-link,
 .user-panel-header__right > a {
   display: inline-flex;
@@ -1912,7 +1913,10 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
 .user-panel-sidebar--collapsed .user-panel-front-link span { display: none; }
 
 @media (max-width: 768px) {
-  /* 覆盖旧规则：手机顶栏不再隐藏「首页」按钮 */
+  /* 窄屏：短按钮「首页」不占宽，头像保留 */
+  .front-link__long { display: none; }
+  .front-link__short { display: inline; }
+  /* 覆盖旧规则：手机顶栏不再隐藏前台入口 */
   .admin-header__front-link,
   .user-panel-header__right > a {
     display: inline-flex;
@@ -1955,8 +1959,7 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
 }
 .user-panel-content .article-list-item__meta { flex-wrap: wrap; gap: 8px 14px; }
 
-/* ---------- 窄屏表格 → 模块化圆角卡片（≤1024px） ---------- */
-@media (max-width: 1024px) {
+/* ---------- 全设备表格 → 模块化圆角卡片（手机单列/平板单列/桌面多列网格） ---------- */
   /* 外层容器透明化，卡片各自成块；分页独立成卡 */
   .data-table-wrapper {
     background: transparent;
@@ -1992,18 +1995,27 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
     white-space: nowrap;
   }
   .data-table tbody,
-  .simple-table tbody { display: block; }
+  .simple-table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+  }
+  /* 空状态/加载整行卡片跨满整行 */
+  .data-table tbody tr:has(> td[colspan]),
+  .simple-table tbody tr:has(> td[colspan]) { grid-column: 1 / -1; }
 
   /* 每行一张圆角卡片 */
   .data-table tbody tr,
   .simple-table tbody tr {
-    display: block;
+    display: flex;
+    flex-direction: column;
     background: var(--color-bg-card);
     border: 1px solid var(--panel-border, var(--color-border-light));
     border-radius: var(--panel-radius, 14px);
     box-shadow: var(--panel-shadow, var(--shadow-sm));
     padding: 14px 16px 12px;
-    margin-bottom: 12px;
+    margin-bottom: 0;
   }
   .data-table tbody tr:hover,
   .simple-table tbody tr:hover { background: var(--color-bg-card); }
@@ -2070,7 +2082,7 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: auto;
     padding-top: 12px;
     border-top: 1px solid var(--panel-border, var(--color-border-light));
   }
@@ -2119,6 +2131,16 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
   .data-table tr.skeleton-row td::before,
   .simple-table tr.skeleton-row td::before { display: none; }
 
+/* 桌面卡片网格：两列，大屏三列，整齐填满 */
+@media (min-width: 1025px) {
+  .data-table tbody,
+  .simple-table tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+@media (min-width: 1600px) {
+  .data-table tbody,
+  .simple-table tbody { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
   /* 仪表盘统计卡：手机两列模块化，不再单列大空块 */
   .dashboard-stats,
   body .log-stats {
