@@ -171,7 +171,7 @@ var Admin = (function() {
       '<div class="admin-header__right">' +
         '<a href="/" target="_blank" class="admin-header__front-link" title="打开前台首页"><span class="front-link__long">🌐 访问前台</span><span class="front-link__short">首页</span></a>' +
         '<div class="admin-user">' +
-          '<a href="/user/profile.html" class="panel-avatar-link" title="个人资料" aria-label="个人资料">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</a>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
           '<span class="admin-role-badge" title="当前账号角色" style="font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
             (isAdmin ? 'background:#fff3e0;color:#e65100;' : 'background:#e3f2fd;color:#1565c0;') + '">' +
@@ -181,6 +181,12 @@ var Admin = (function() {
       '</div>';
     }
   }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || !e.target.closest('.panel-user-menu')) {
+      document.querySelectorAll('.panel-user-menu.is-open').forEach(function(m) { m.classList.remove('is-open'); });
+    }
+  });
 
   function setActiveMenu() {
     var path = window.location.pathname;
