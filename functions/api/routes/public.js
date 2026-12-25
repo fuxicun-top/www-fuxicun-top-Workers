@@ -7,6 +7,7 @@ import { successResponse, errorResponse } from '../utils/response.js';
 import { dbQuery, dbQueryFirst } from '../utils/db.js';
 import { sanitizeHtml } from '../utils/helpers.js';
 import { isCacheEnabled, withCacheHeader } from '../utils/cache.js';
+import { GALLERY_EXCLUDE_SQL, parseGalleryPinned, cleanGalleryTitle } from '../utils/gallery.js';
 
 export async function handlePublic(request, env, path, method) {
   if (method !== 'GET') {
@@ -230,15 +231,17 @@ async function getPageBySlug(env, slug) {
   return withCacheHeader(successResponse(page), 'MISS');
 }
 
-// 公开媒体列表（仅返回图片，用于首页画廊预览）
+// 公开媒体列表（画廊：管理员固定图按设置顺序排前面，其余图片按时间排后面；
+// 头像/logo 类媒体排除；分页返回。视频保持原逻辑）
 async function getPublicMedia(request, env) {
   const url = new URL(request.url);
   const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
   const pageSize = Math.min(50, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 8));
   const type = url.searchParams.get('type') || 'image';
   const offset = (page - 1) * pageSize;
+  const isImage = type.indexOf('image') === 0;
 
-  const cacheKey = 'cache:media:' + type + ':' + page + ':' + pageSize;
+  const cacheKey = 'cache:media:v2:' + type + ':' + page + ':' + pageSize;
   const cacheEnabled = await isCacheEnabled(env);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
@@ -247,16 +250,43 @@ async function getPublicMedia(request, env) {
     } catch (e) { /* 降级到数据库 */ }
   }
 
+  let pinned = [];
+  let where = 'type LIKE ?';
+  let orderBy = 'created_at DESC, id DESC';
+  if (isImage) {
+    const cfg = await dbQueryFirst(env.FUXICUN_DB,
+      "SELECT value FROM site_config WHERE key = 'gallery_pinned'");
+    pinned = parseGalleryPinned(cfg && cfg.value);
+    where += ' AND ' + GALLERY_EXCLUDE_SQL;
+    if (pinned.length > 0) {
+      const cases = pinned.map(function(p, i) { return 'WHEN ' + p.id + ' THEN ' + i; }).join(' ');
+      orderBy = 'CASE id ' + cases + ' ELSE 9999 END, created_at DESC, id DESC';
+    }
+  }
+
   const [countResult, result] = await Promise.all([
-    dbQueryFirst(env.FUXICUN_DB, 'SELECT COUNT(*) as count FROM media WHERE type LIKE ?', [type + '%']),
+    dbQueryFirst(env.FUXICUN_DB, 'SELECT COUNT(*) as count FROM media WHERE ' + where, [type + '%']),
     dbQuery(env.FUXICUN_DB,
-      'SELECT id, filename, original_name, url, type, created_at FROM media WHERE type LIKE ? ORDER BY created_at DESC LIMIT ? OFFSET ?',
+      'SELECT id, filename, original_name, url, type, created_at FROM media WHERE ' + where +
+      ' ORDER BY ' + orderBy + ' LIMIT ? OFFSET ?',
       [type + '%', pageSize, offset])
   ]);
 
+  const pinnedTitle = {};
+  pinned.forEach(function(p) { pinnedTitle[p.id] = p.title; });
+  const list = (result.results || []).map(function(m) {
+    const isPinned = Object.prototype.hasOwnProperty.call(pinnedTitle, m.id);
+    return Object.assign({}, m, {
+      pinned: isPinned,
+      title: isPinned && pinnedTitle[m.id] ? pinnedTitle[m.id] : cleanGalleryTitle(m.original_name)
+    });
+  });
+
   const data = {
-    list: result.results || [],
-    total: countResult?.count || 0
+    list: list,
+    total: countResult?.count || 0,
+    page: page,
+    pageSize: pageSize
   };
 
   if (cacheEnabled && env.FUXICUN_KV) {

@@ -10,6 +10,7 @@ import { dbQuery, dbQueryFirst, dbRun } from '../utils/db.js';
 import { requireAdmin, requireEditor } from '../middleware/auth.js';
 import { generateSlug, sanitizeHtml, escapeHtml } from '../utils/helpers.js';
 import { clearArticlesCache, clearNavCache, clearPageCache, clearConfigCache, clearCategoriesCache, clearBannersCache, clearCommentsCache, clearCommentPolicyCache, clearAllCommentPolicyCache, clearMediaCache } from '../utils/cache.js';
+import { GALLERY_EXCLUDE_SQL, parseGalleryPinned } from '../utils/gallery.js';
 import { sendMail, getMailConfig, isValidEmail, maskEmail, sanitizeFromName, buildPasswordResetMail } from '../utils/mail.js';
 
 // excerpt/summary 双兼容 + status 钳制（DB 列名只有 excerpt，响应同时带 summary 同值）
@@ -93,7 +94,8 @@ export async function handleAdmin(request, env, path, method) {
     '/admin/pages',
     '/admin/database',
     '/admin/page-articles',
-    '/admin/page-sections'
+    '/admin/page-sections',
+    '/admin/gallery'
   ];
   const isAdminOnly = adminOnlyPaths.some(function(p) { return path.startsWith(p); });
 
@@ -281,6 +283,14 @@ export async function handleAdmin(request, env, path, method) {
   }
   if (path.match(/^\/admin\/media\/\d+$/) && method === 'DELETE') {
     return await deleteMedia(env, path, user);
+  }
+
+  // === 画廊设置（admin-only） ===
+  if (path === '/admin/gallery' && method === 'GET') {
+    return await getGalleryConfig(env);
+  }
+  if (path === '/admin/gallery' && method === 'PUT') {
+    return await updateGalleryConfig(request, env, user);
   }
 
   // === 操作日志 ===
@@ -1328,6 +1338,58 @@ async function deleteMedia(env, path, user) {
   await writeAuditLog(env, user.id, 'media_delete', 'media', id, '删除媒体: ' + media.original_name);
 
   return successResponse(null, '媒体文件删除成功');
+}
+
+// ==============================
+// 画廊设置 - 获取（固定图清单 + 可选媒体图，头像/logo 类已排除）
+// ==============================
+async function getGalleryConfig(env) {
+  const cfg = await dbQueryFirst(env.FUXICUN_DB,
+    "SELECT value FROM site_config WHERE key = 'gallery_pinned'");
+  const pinned = parseGalleryPinned(cfg && cfg.value);
+  const media = await dbQuery(env.FUXICUN_DB,
+    `SELECT id, filename, original_name, url, type, created_at FROM media
+     WHERE type LIKE 'image%' AND ${GALLERY_EXCLUDE_SQL}
+     ORDER BY created_at DESC, id DESC LIMIT 200`);
+  const list = media.results || [];
+  const byId = {};
+  list.forEach(function(m) { byId[m.id] = m; });
+  return successResponse({
+    pinned: pinned.filter(function(p) { return byId[p.id]; }).map(function(p) {
+      return { id: p.id, title: p.title, url: byId[p.id].url, original_name: byId[p.id].original_name };
+    }),
+    media: list
+  });
+}
+
+// ==============================
+// 画廊设置 - 保存（固定图顺序即画廊前排顺序，其余图片自动排后面）
+// ==============================
+async function updateGalleryConfig(request, env, user) {
+  try {
+    const body = await request.json();
+    const pinned = parseGalleryPinned(body && body.pinned);
+    if (pinned.length > 0) {
+      const ids = pinned.map(function(p) { return p.id; });
+      const rows = await dbQuery(env.FUXICUN_DB,
+        `SELECT id FROM media WHERE type LIKE 'image%' AND ${GALLERY_EXCLUDE_SQL}
+         AND id IN (${ids.map(function() { return '?'; }).join(',')})`, ids);
+      const valid = new Set((rows.results || []).map(function(r) { return r.id; }));
+      const invalid = ids.filter(function(id) { return !valid.has(id); });
+      if (invalid.length > 0) {
+        return errorResponse('所选图片不存在或属于头像/logo 类，不能固定到画廊：' + invalid.join(','));
+      }
+    }
+    await dbRun(env.FUXICUN_DB,
+      "INSERT INTO site_config (key, value, updated_at) VALUES ('gallery_pinned', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      [JSON.stringify(pinned)]);
+    await clearMediaCache(env);
+    await writeAuditLog(env, user.id, 'gallery_config', 'gallery', null,
+      '保存画廊固定图 ' + pinned.length + ' 张');
+    return successResponse({ pinned: pinned }, '画廊设置已保存');
+  } catch (e) {
+    return errorResponse('保存失败: ' + e.message);
+  }
 }
 
 // ==============================
