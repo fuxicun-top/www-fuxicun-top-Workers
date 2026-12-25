@@ -67,7 +67,7 @@ var UserPanel = (function() {
       '<div class="user-panel-header__right">' +
         '<a href="/" class="user-panel-header__front-link" title="打开前台首页"><span class="front-link__long">🌐 访问前台</span><span class="front-link__short">首页</span></a>' +
         '<div class="user-panel-user">' +
-          Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
+          '<a href="/user/profile.html" class="panel-avatar-link" title="个人资料" aria-label="个人资料">' + Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') + '</a>' +
           '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
           '<button onclick="Auth.logout()" class="btn btn-outline btn-sm" style="margin-left:8px;">退出</button>' +
         '</div>' +
