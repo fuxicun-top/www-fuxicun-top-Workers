@@ -16,6 +16,10 @@
   var currentMedia = [];
   var currentTotal = 0;
   var currentPageSize = 24;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize) ? Pagination.adaptivePageSize('media-grid', { 2: 6, 3: 5, 4: 4, 5: 4, 6: 4 }) : 24;
+  }
   var uploading = false;
 
   /**
@@ -23,8 +27,10 @@
    */
   function init() {
     if (!Admin.init()) return;
+    currentPageSize = calcPageSize();
     loadMedia();
     bindEvents();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) { currentPage = newPage; loadMedia(); } });
   }
 
   /**
@@ -149,14 +155,14 @@
     grid.innerHTML = Utils.skeletonCards(12, 'media-item media-item--skeleton');
 
     try {
-      var params = { page: currentPage, pageSize: 24 };
+      var params = { page: currentPage, pageSize: currentPageSize };
       if (currentType) params.type = currentType;
 
       var result = await API.get('/admin/media', params);
 
       if (seq !== loadSeq) return;      if (result.success) {
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || currentPageSize)));
                   loadMedia();
                   return;
                 }

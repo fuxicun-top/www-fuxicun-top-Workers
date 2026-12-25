@@ -16,6 +16,10 @@
   var currentArticles = [];
   var currentTotal = 0;
   var currentPageSize = 20;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptiveListSize) ? Pagination.adaptiveListSize([10, 15, 20], 5) : 20;
+  }
   function articleLabel(id) {
     var a = currentArticles.find(function(x) { return x.id === id; });
     return a ? ('「' + Utils.truncate(a.title, 20) + '」') : ('文章 #' + id);
@@ -31,8 +35,10 @@
       var sel = document.getElementById('filter-status');
       if (sel) sel.value = presetStatus;
     }
+    currentPageSize = calcPageSize();
     loadArticles();
     bindEvents();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) { currentPage = newPage; loadArticles(); } });
   }
 
   /**
@@ -108,7 +114,7 @@
     try {
       var result = await API.get('/admin/articles', {
         page: currentPage,
-        pageSize: 20,
+        pageSize: currentPageSize,
         keyword: keyword,
         status: status
       });
@@ -119,7 +125,7 @@
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || currentPageSize)));
                   loadArticles();
                   return;
                 }

@@ -317,3 +317,9 @@
   .header-nav { display: none; }
   .header-menu-btn { display: flex; }
 }
+
+@media (max-width: 1100px) and (min-width: 769px) {
+  .header-nav { gap: var(--spacing-md); }
+  .header-logo__text { font-size: var(--font-size-lg); letter-spacing: 1px; }
+  .header-inner { padding: 0 var(--spacing-base); }
+}

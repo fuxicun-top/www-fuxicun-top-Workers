@@ -16,6 +16,10 @@
   var currentUsers = [];
   var currentTotal = 0;
   var currentPageSize = 20;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptiveListSize) ? Pagination.adaptiveListSize([10, 15, 20], 5) : 20;
+  }
   var ROLE_LABEL = { user: '普通用户', editor: '编辑者', admin: '管理员' };
   function userLabel(id) {
     var u = currentUsers.find(function(x) { return x.id === id; });
@@ -27,8 +31,10 @@
    */
   function init() {
     if (!Admin.init()) return;
+    currentPageSize = calcPageSize();
     loadUsers();
     bindEvents();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: currentPageSize, ready: currentTotal > 0 }; }, function(newPage, newSize) { currentPageSize = newSize; if (newPage !== null) { currentPage = newPage; loadUsers(); } });
   }
 
   /**
@@ -114,7 +120,7 @@
     try {
       var result = await API.get('/admin/users', {
         page: currentPage,
-        pageSize: 20,
+        pageSize: currentPageSize,
         keyword: keyword,
         role: role
       });
@@ -125,7 +131,7 @@
         var selectAll = document.getElementById('select-all');
         if (selectAll) selectAll.checked = false;
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 20)));
+                  currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || currentPageSize)));
                   loadUsers();
                   return;
                 }

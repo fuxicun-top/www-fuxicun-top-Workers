@@ -7,9 +7,17 @@
   'use strict';
 
   var currentPage = 1;
+  var pageSize = 12;
+  var loadedOnce = false;
+
+  function calcPageSize() {
+    return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize) ? Pagination.adaptivePageSize('stories-list', { 1: 8, 2: 6, 3: 5, 4: 4 }) : 12;
+  }
 
   function init() {
+    pageSize = calcPageSize();
     loadStories();
+    typeof Pagination !== 'undefined' && Pagination.onAdaptiveResize && Pagination.onAdaptiveResize(calcPageSize, function() { return { page: currentPage, size: pageSize, ready: loadedOnce }; }, function(newPage, newSize) { pageSize = newSize; if (newPage !== null) { currentPage = newPage; loadStories(); } });
   }
 
   async function loadStories() {
@@ -18,17 +26,18 @@
     try {
       var result = await API.get('/articles', {
         page: currentPage,
-        pageSize: 9,
+        pageSize: pageSize,
         category: 'villager-stories'
       });
 
       if (result.success) {
         if ((result.data.list || []).length === 0 && (result.data.total || 0) > 0 && currentPage > 1) {
-          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || 9)));
+          currentPage = Math.max(1, Math.ceil(result.data.total / (result.data.pageSize || pageSize)));
           loadStories();
           return;
         }
         if (result.data.list.length > 0) {
+          loadedOnce = true;
           renderStories(result.data.list);
           if (typeof Pagination !== 'undefined') {
             Pagination.render(
