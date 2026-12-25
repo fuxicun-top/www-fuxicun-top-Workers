@@ -1858,14 +1858,14 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
  * 对加载速度影响可忽略；桌面 >1024px 保持原表格。
  * ======================================== */
 
-/* ---------- 访问前台：顶栏胶囊按钮，手机常显可点 ---------- */
+/* ---------- 首页：顶栏胶囊按钮（两字不占宽），各宽度常显可点 ---------- */
 .admin-header__front-link,
 .user-panel-header__right > a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 40px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border: 1px solid #cfe0d6;
   border-radius: var(--radius-full);
   background: var(--color-primary-bg);
@@ -1912,17 +1912,22 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
 .user-panel-sidebar--collapsed .user-panel-front-link span { display: none; }
 
 @media (max-width: 768px) {
-  /* 覆盖旧规则：手机顶栏不再隐藏「访问前台」 */
+  /* 覆盖旧规则：手机顶栏不再隐藏「首页」按钮 */
   .admin-header__front-link,
   .user-panel-header__right > a {
     display: inline-flex;
     min-height: 44px;
-    padding: 6px 12px;
+    padding: 6px 10px;
   }
-  /* 顶栏空间让给前台入口：隐藏角色徽标与头像，保留退出 */
+  /* 手机顶栏：首页+头像+退出共存，只隐藏角色徽标与用户名让位 */
   .admin-role-badge { display: none !important; }
   .admin-user__avatar,
-  .user-panel-user__avatar { display: none !important; }
+  .user-panel-user__avatar {
+    display: inline-flex !important;
+    flex-shrink: 0;
+  }
+  .admin-user,
+  .user-panel-user { flex-shrink: 0; }
   .admin-header__breadcrumb,
   .user-panel-header__breadcrumb { font-size: 14px; }
 }

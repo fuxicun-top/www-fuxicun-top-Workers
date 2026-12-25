@@ -65,7 +65,7 @@ var UserPanel = (function() {
         '<span class="user-panel-header__breadcrumb" id="user-panel-breadcrumb"></span>' +
       '</div>' +
       '<div class="user-panel-header__right">' +
-        '<a href="/" class="user-panel-header__front-link" title="打开前台首页">🌐 访问前台</a>' +
+        '<a href="/" class="user-panel-header__front-link" title="打开前台首页">首页</a>' +
         '<div class="user-panel-user">' +
           Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') +
           '<span class="user-panel-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
