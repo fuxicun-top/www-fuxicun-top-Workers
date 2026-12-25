@@ -15,7 +15,8 @@ var Admin = (function() {
       { icon: '📁', text: '分类管理', href: '/admin/categories.html' },
       { icon: '💬', text: '评论管理', href: '/admin/comments.html' },
       { icon: '🖼️', text: '媒体库', href: '/admin/media.html' },
-      { icon: '🎠', text: '轮播图管理', href: '/admin/banners.html' }
+      { icon: '🎠', text: '轮播图管理', href: '/admin/banners.html' },
+      { icon: '🌄', text: '画廊设置', href: '/admin/gallery.html' }
     ]},
     { group: '网站设置', items: [
       { icon: '🏠', text: '首页配置', href: '/admin/homepage.html' },
@@ -54,7 +55,7 @@ var Admin = (function() {
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
     var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
-      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html'];
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html', '/admin/gallery.html'];
     if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
       var main = document.querySelector('.admin-content');
       if (main) {
