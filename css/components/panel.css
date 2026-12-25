@@ -1928,7 +1928,7 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
     font-size: 13px;
     line-height: 1;
   }
-  /* 窄屏退出不常显：点头像下拉选择，头部不占宽 */
+  /* 全设备退出不常显：点头像下拉选择，头部不占宽（旧缓存兜底隐藏） */
   .admin-header__logout,
   .user-panel-header .btn { display: none !important; }
   .admin-header__right,
@@ -1961,7 +1961,10 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
   .user-panel-header__breadcrumb { font-size: 14px; }
 }
 
-/* 头像下拉菜单（个人资料/退出），点外部关闭；桌面退出按钮保持原样 */
+/* 全设备顶栏统一：退出不常显，点头像下拉（个人资料/后台管理/退出），点外部关闭 */
+.admin-header__logout,
+.user-panel-header .btn { display: none !important; }
+/* 头像下拉菜单 */
 .panel-user-menu { position: relative; display: inline-flex; flex-shrink: 0; }
 .panel-avatar-btn {
   display: inline-flex; align-items: center; justify-content: center;
