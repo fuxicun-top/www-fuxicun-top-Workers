@@ -51,6 +51,7 @@ var Admin = (function() {
     initSidebar();
     Auth.updateUI();
     enhanceToolbar();
+    initTableCardLabels();
 
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
@@ -156,6 +157,7 @@ var Admin = (function() {
     });
 
     html += '</nav>';
+    html += '<a href="/" target="_blank" class="sidebar-front-link" title="打开前台首页">🌐<span>访问前台首页</span></a>';
     html += '<div class="sidebar-footer">福溪村管理系统 v1.0</div>';
     sidebar.innerHTML = html;
 
@@ -167,7 +169,7 @@ var Admin = (function() {
         '<span class="admin-header__breadcrumb" id="admin-breadcrumb"></span>' +
       '</div>' +
       '<div class="admin-header__right">' +
-        '<a href="/" target="_blank" class="admin-header__front-link">访问前台</a>' +
+        '<a href="/" target="_blank" class="admin-header__front-link" title="打开前台首页">🌐 访问前台</a>' +
         '<div class="admin-user">' +
           Utils.avatarHtml(avatarSrc, 'admin-user__avatar') +
           '<span class="admin-user__name">' + Utils.escapeHtml(user ? (user.display_name || user.username) : '') + '</span>' +
@@ -299,9 +301,50 @@ var Admin = (function() {
     }
   }
 
+  // 窄屏表格卡片化：按表头给每个单元格补 data-label，CSS 据此排「字段名：内容」。
+  // 只写属性不改结构；MutationObserver 监听行渲染（分页/筛选/删除后重渲染自动补）。
+  function labelTableCards(root) {
+    var tables = (root || document).querySelectorAll('.data-table, .simple-table');
+    tables.forEach(function(table) {
+      var heads = table.querySelectorAll('thead th');
+      if (!heads.length) return;
+      var labels = [];
+      heads.forEach(function(th) {
+        // 表头含全选框时 textContent 带「本页」注记，归一为空标签（CSS 另显「选择」）
+        var text = (th.textContent || '').replace(/\s+/g, ' ').trim();
+        labels.push(th.querySelector('input[type="checkbox"]') ? '' : text);
+      });
+      table.querySelectorAll('tbody tr').forEach(function(tr) {
+        var cells = tr.children;
+        for (var i = 0; i < cells.length; i++) {
+          var td = cells[i];
+          if (td.tagName !== 'TD' || td.hasAttribute('colspan')) continue;
+          var label = labels[i] || '';
+          if (td.getAttribute('data-label') !== label) td.setAttribute('data-label', label);
+        }
+      });
+    });
+  }
+
+  function initTableCardLabels() {
+    labelTableCards(document);
+    if (typeof MutationObserver === 'undefined') return;
+    var scheduled = false;
+    var observer = new MutationObserver(function() {
+      if (scheduled) return;
+      scheduled = true;
+      var run = function() { scheduled = false; labelTableCards(document); };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(run);
+      else setTimeout(run, 16);
+    });
+    // 只看子节点增删（行渲染），属性变化不触发，避免自循环
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
   return {
     init: init,
     toggleSidebar: toggleSidebar,
-    closeMobileSidebar: closeMobileSidebar
+    closeMobileSidebar: closeMobileSidebar,
+    labelTableCards: labelTableCards
   };
 })();
