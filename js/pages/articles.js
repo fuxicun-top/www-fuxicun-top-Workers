@@ -8,6 +8,8 @@
 
   var currentPage = 1;
   var currentCategory = '';
+  var pageSize = 12;
+  var loadedOnce = false;
 
   function init() {
     // 从 URL 获取分类参数
@@ -25,7 +27,26 @@
       loadCategories();
     }
 
+    pageSize = calcPageSize();
     loadArticles();
+    var resizeTimer = null;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() {
+        var next = calcPageSize();
+        if (next === pageSize || !loadedOnce) { pageSize = next; return; }
+        var firstIndex = (currentPage - 1) * pageSize;
+        pageSize = next;
+        currentPage = Pagination.pageForAnchor(firstIndex, pageSize);
+        loadArticles();
+      }, 300);
+    });
+  }
+
+  function calcPageSize() {
+    // 1列x8行=8 / 2列x6行=12 / 3列x5行=15，高屏多一行、矮屏少一行，整行填满
+    return (typeof Pagination !== 'undefined' && Pagination.adaptivePageSize)
+      ? Pagination.adaptivePageSize('articles-list', { 1: 8, 2: 6, 3: 5 }) : CONFIG.PAGE_SIZE;
   }
 
   // 根据分类 slug 更新页面标题和面包屑
@@ -202,23 +223,24 @@
     container.innerHTML = '<div class="skeleton" style="height:300px;"></div><div class="skeleton" style="height:300px;"></div><div class="skeleton" style="height:300px;"></div>';
 
     try {
-      var params = { page: currentPage, pageSize: CONFIG.PAGE_SIZE };
+      var params = { page: currentPage, pageSize: pageSize };
       if (currentCategory) params.category = currentCategory;
 
       var result = await API.get('/articles', params);
       if (result.success) {
         var list = result.data.list || [];
         var total = result.data.total || 0;
-        var pageSize = result.data.pageSize || CONFIG.PAGE_SIZE;
+        var respPageSize = result.data.pageSize || pageSize;
         // 页码越界自动回退到最后一页
         if (list.length === 0 && total > 0 && currentPage > 1) {
-          currentPage = Math.max(1, Math.ceil(total / pageSize));
+          currentPage = Math.max(1, Math.ceil(total / respPageSize));
           loadArticles();
           return;
         }
         if (list.length > 0) {
           renderArticles(list);
-          renderPagination(total, result.data.page, pageSize);
+          loadedOnce = true;
+          renderPagination(total, result.data.page, respPageSize);
         } else {
           container.innerHTML = '<div class="empty-state">暂无文章</div>';
           clearPagination();
