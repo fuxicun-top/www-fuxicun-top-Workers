@@ -65,9 +65,6 @@
             Utils.avatarHtml('', 'header-user__avatar', '', true) +
           '</button>' +
           '<div class="header-user__dropdown" id="user-dropdown">' +
-            '<div class="header-user__dropdown-header">' +
-              '<span class="header-user__dropdown-name" data-username></span>' +
-            '</div>' +
             '<a href="/user/profile.html" class="header-user__dropdown-item">个人资料</a>' +
             '<a href="/admin/index.html" data-auth="admin" style="display:none" class="header-user__dropdown-item">后台管理</a>' +
             '<div class="header-user__dropdown-divider"></div>' +
@@ -88,7 +85,6 @@
       '<div data-auth="logged-in" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
         '<div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px;">' +
           Utils.avatarHtml('', 'header-user__avatar', 'width:32px;height:32px;', true) +
-          '<span data-username style="font-weight:600;"></span>' +
         '</div>' +
         '<a href="/user/profile.html" class="mobile-nav__link">个人资料</a>' +
         '<a href="/admin/index.html" data-auth="admin" style="display:none" class="mobile-nav__link">后台管理</a>' +
