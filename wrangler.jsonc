@@ -2,15 +2,17 @@
   // Cloudflare Workers 部署配置
   // main 分支 → 生产环境 (www-fuxicun-top-workers)
   // dev 分支 → 预览环境 (www-fuxicun-top-workers-preview)
+  // 密钥类 vars 不写入仓库，由 Cloudflare 线上绑定保留（keep_vars）
 
   "name": "www-fuxicun-top-workers",
   "main": "./dist/worker/index.js",
   "compatibility_date": "2024-01-01",
+  "keep_vars": true,
 
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/cdn/*", "/articles/*", "/p/*", "/sitemap.xml"]
+    "run_worker_first": ["/", "/index.html", "/api/*", "/cdn/*", "/articles/*", "/p/*", "/sitemap.xml"]
   },
 
   "d1_databases": [
@@ -36,10 +38,7 @@
   ],
 
   "vars": {
-    "EMAIL_FROM": "www@fuxicun.top",
-    "JWT_SECRET": "xiaozhou147258369",
-    "TURNSTILE_SECRET": "0x4AAAAAADSdNhFFMdMLuAwD_oPPUfogjgE",
-    "RESEND_API_KEY": "re_MaQn4Kwx_NzRa8AiNaYazimpc4zyYE3rb"
+    "EMAIL_FROM": "www@fuxicun.top"
   },
 
   "env": {
