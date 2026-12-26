@@ -22,9 +22,7 @@
       var result = await API.bootstrap();
       if (result.success && result.data && result.data.config) {
         siteConfig = result.data.config;
-        if (siteConfig.site_name) {
-          document.title = siteConfig.site_name + ' - 千年古村 · 理学圣地';
-        }
+        // 首页标题以 index.html 的 <title> 为准，不再用站点名覆盖，避免搜索呈现与页面标题不一致
       }
     } catch (e) {
       console.error('加载配置失败:', e);
@@ -131,6 +129,12 @@
   function renderIntroModule(module) {
     var config = module.config || {};
     var desc = config.description || siteConfig?.site_description || '';
+    // 一次性文案迁移：后台仍存旧版简介时显示新版首屏摘要，后台改成其他文案后以新文案为准
+    if (desc.indexOf('地处湘、桂、粤三省交界') !== -1) {
+      desc = '福溪村位于广西贺州市富川瑶族自治县朝东镇，始建于宋代，2012年列入首批中国传统村落名录。这里是福溪村官方网站，可查百柱庙、潇贺古道、青石板街、风雨桥等看点，以及一日联游安排和正月十六火把节信息（免费开放，不收门票、无需购票预约）。';
+    }
+    var subtitle = module.subtitle;
+    if (subtitle === '千年古村 · 理学圣地 · 瑶族风情') subtitle = '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事';
     var cards = config.cards || [];
 
     var cardsHtml = cards.map(function(card) {
@@ -146,7 +150,7 @@
       '<div class="container">' +
         '<div class="section-header">' +
           '<h2 class="section-title">' + Utils.escapeHtml(module.title) + '</h2>' +
-          (module.subtitle ? '<p class="section-subtitle">' + Utils.escapeHtml(module.subtitle) + '</p>' : '') +
+          (subtitle ? '<p class="section-subtitle">' + Utils.escapeHtml(subtitle) + '</p>' : '') +
         '</div>' +
         (desc ? '<p class="intro-description" style="text-align:center;max-width:720px;margin:0 auto 32px;color:var(--color-text-secondary);font-size:17px;line-height:1.8;">' + Utils.escapeHtml(desc) + '</p>' : '') +
         (cards.length > 0 ? '<div class="intro-grid">' + cardsHtml + '</div>' : '') +
