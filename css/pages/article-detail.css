@@ -44,11 +44,13 @@
 }
 
 .article-detail__cover {
+  display: block;
   width: 100%;
   height: auto;
+  max-height: 80vh;
   object-fit: contain;
   border-radius: var(--radius-lg);
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
 }
 
 .article-detail__content {
@@ -62,10 +64,32 @@
 }
 
 .article-detail__content img {
+  display: block;
   max-width: 100%;
   height: auto;
   border-radius: var(--radius-md);
-  margin: 16px 0;
+  margin: 16px auto;
+}
+/* 图片排版统一：横屏占满正文宽度，竖屏/小图横向居中，图注居中 */
+.article-detail__content img.img-landscape {
+  width: 100%;
+}
+.article-detail__content img.img-portrait {
+  width: auto;
+  max-width: min(100%, 560px);
+  max-height: 85vh;
+  object-fit: contain;
+}
+.article-detail__content img.img-small {
+  width: auto;
+}
+.article-detail__content p:has(> img:only-child) {
+  text-align: center;
+}
+.article-detail__content .img-caption {
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
 .article-detail__content h2,
