@@ -300,7 +300,7 @@
   }
 
 
-  // 图片排版统一：横屏占满正文宽度，竖屏/小图横向居中，图注居中
+  // 图片排版口径：全部原比例居中，手机电脑一样。原宽不到文章内容宽50%才放大到80%，达到50%保持原样不放大；竖屏同理
   function layoutArticleImages(root) {
     var scope = root || document;
     var imgs = scope.querySelectorAll('.article-detail__content img, .article-detail__cover');
@@ -308,10 +308,12 @@
       var apply = function () {
         var w = img.naturalWidth, h = img.naturalHeight;
         if (!w || !h) return;
+        var content = document.querySelector('.article-detail__content');
+        var cw = content ? content.clientWidth : (img.parentElement ? img.parentElement.clientWidth : 0);
         img.classList.remove('img-landscape', 'img-portrait', 'img-small');
-        if (h > w) img.classList.add('img-portrait');
-        else if (w >= 600) img.classList.add('img-landscape');
-        else img.classList.add('img-small');
+        img.style.setProperty('--img-natural-width', w + 'px');
+        if (cw && w < cw * 0.5) { img.style.width = '80%'; img.classList.add('img-small'); }
+        else { img.style.width = 'auto'; img.classList.add(h > w ? 'img-portrait' : 'img-landscape'); }
         var p = img.closest('p');
         var next = p ? p.nextElementSibling : img.nextElementSibling;
         if (next && next.tagName === 'P' && /图片版权|来源链接|图片说明|图注/.test(next.textContent)) {
@@ -320,7 +322,12 @@
       };
       if (img.complete && img.naturalWidth) apply();
       else img.addEventListener('load', apply);
+      img._layoutApply = apply;
     });
+    if (!layoutArticleImages._resizeBound) { layoutArticleImages._resizeBound = true;
+      var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () {
+        document.querySelectorAll('.article-detail__content img, .article-detail__cover').forEach(function (i) { if (i._layoutApply) i._layoutApply(); });
+      }, 150); }); }
   }
 
   /**
