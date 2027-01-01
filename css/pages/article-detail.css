@@ -44,11 +44,12 @@
 }
 
 .article-detail__cover {
-  width: 100%;
+  display: block;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  object-fit: contain;
   border-radius: var(--radius-lg);
-  margin-bottom: 24px;
+  margin: 0 auto 24px;
 }
 
 .article-detail__content {
@@ -62,10 +63,31 @@
 }
 
 .article-detail__content img {
+  display: block;
   max-width: 100%;
   height: auto;
   border-radius: var(--radius-md);
-  margin: 16px 0;
+  margin: 16px auto;
+}
+/* 图片排版口径（2027-01-01用户定）：全部图片原比例居中，手机电脑一样；
+   原宽不到文章内容宽50%的太小图，由JS原比例放大到文章内容宽80%；
+   达到50%以上的保持原样不放大（超正文宽等比缩小到100%防溢出）；
+   竖屏同理；height:auto绝不拉伸压缩；图注居中 */
+.article-detail__content img,
+.article-detail__cover {
+  width: auto;
+  max-width: 100%;
+  height: auto !important;
+  margin-left: auto;
+  margin-right: auto;
+}
+.article-detail__content p:has(> img:only-child) {
+  text-align: center;
+}
+.article-detail__content .img-caption {
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
 .article-detail__content h2,
