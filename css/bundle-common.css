@@ -92,7 +92,7 @@ table {
   /* 中性色 */
   --color-text-primary: #1a1a2e;
   --color-text-secondary: #4a4a68;
-  --color-text-placeholder: #a0a0b8;
+  --color-text-placeholder: #6f6f88;
   --color-text-disabled: #c0c0d0;
   --color-text-white: #ffffff;
 
@@ -627,5 +627,36 @@ img, video, iframe, canvas, svg {
 html, body { overflow-x: clip; }
 @media (max-width: 480px) {
   /* iOS 输入框字号<16px 会自动放大页面 */
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* 移动端点击反馈：去掉浏览器默认直角高亮，圆角按钮/标签/卡片不再露直角阴影 */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+a, button, [role="button"], summary, label {
+  -webkit-tap-highlight-color: transparent;
+}
+a:focus, button:focus, [role="button"]:focus, summary:focus {
+  outline: none;
+}
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--color-primary, #2d6a4f);
+  outline-offset: 2px;
+}
+button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+  padding: 0;
+}
+
+/* 全站细节优化 2027-01-02 */
+::selection { background: rgba(45,106,79,.22); }
+img, video { height: auto; }
+button:disabled, .btn:disabled, [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+a { overflow-wrap: break-word; }
+@media (max-width: 768px) {
+  /* 输入框字号<16px时iOS聚焦自动放大页面，移动端统一16px防跳动 */
   input, select, textarea { font-size: 16px !important; }
 }

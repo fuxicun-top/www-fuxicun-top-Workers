@@ -221,10 +221,10 @@
     var inline = function (s) {
       return esc(s)
         .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
-          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" style="max-width:100%;border-radius:4px;" loading="lazy">' : alt;
+          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" loading="lazy">' : alt;
         })
         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
-          return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + text + '</a>' : text;
+          return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + text + '</a>' : text;
         })
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/~~(.+?)~~/g, '<del>$1</del>')
@@ -299,6 +299,37 @@
     meta.setAttribute('content', content);
   }
 
+
+  // 图片排版口径：全部原比例居中，手机电脑一样。原宽不到文章内容宽50%才放大到80%，达到50%保持原样不放大；竖屏同理
+  function layoutArticleImages(root) {
+    var scope = root || document;
+    var imgs = scope.querySelectorAll('.article-detail__content img, .article-detail__cover');
+    imgs.forEach(function (img) {
+      var apply = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return;
+        var content = document.querySelector('.article-detail__content');
+        var cw = content ? content.clientWidth : (img.parentElement ? img.parentElement.clientWidth : 0);
+        img.classList.remove('img-landscape', 'img-portrait', 'img-small');
+        img.style.setProperty('--img-natural-width', w + 'px');
+        if (cw && w < cw * 0.5) { img.style.width = '80%'; img.classList.add('img-small'); }
+        else { img.style.width = 'auto'; img.classList.add(h > w ? 'img-portrait' : 'img-landscape'); }
+        var p = img.closest('p');
+        var next = p ? p.nextElementSibling : img.nextElementSibling;
+        if (next && next.tagName === 'P' && /图片版权|来源链接|图片说明|图注/.test(next.textContent)) {
+          next.classList.add('img-caption');
+        }
+      };
+      if (img.complete && img.naturalWidth) apply();
+      else img.addEventListener('load', apply);
+      img._layoutApply = apply;
+    });
+    if (!layoutArticleImages._resizeBound) { layoutArticleImages._resizeBound = true;
+      var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () {
+        document.querySelectorAll('.article-detail__content img, .article-detail__cover').forEach(function (i) { if (i._layoutApply) i._layoutApply(); });
+      }, 150); }); }
+  }
+
   /**
    * 渲染文章内容到页面
    * @param {Object} article - 文章数据对象
@@ -337,6 +368,7 @@
     '</div>';
 
     document.getElementById('article-detail').innerHTML = html;
+    layoutArticleImages(document.getElementById('article-detail'));
 
     // 绑定点赞按钮事件并检查点赞状态
     bindLikeButton();
@@ -703,5 +735,6 @@
   }
 
   // DOM 加载完成后初始化
+  document.addEventListener('DOMContentLoaded', function () { layoutArticleImages(document); });
   document.addEventListener('DOMContentLoaded', init);
 })();

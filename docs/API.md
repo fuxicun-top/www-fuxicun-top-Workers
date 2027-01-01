@@ -1,6 +1,6 @@
-# 福溪村官网 API 开发者文档（v1）
+# 福溪村官网 API 管理员开发者文档（v1，仓库内完整版）
 
-官网一整套全栈 API，供飞牛面板、运营面板与 AI 智能体接入管理官网。网页版文档：`/api-docs.html`；OpenAPI 描述：`GET /api/v1/openapi.json`。
+官网一整套全栈 API，供飞牛面板、运营面板与 AI 智能体接入管理官网。网页版分两套：普通用户文档 `/api-docs.html`（无后台入口、无飞牛直发节）；管理员文档 `/admin/api-docs.html`（仅管理员登录可见，含后台密钥管理与飞牛面板直发联调设计）。OpenAPI 描述：`GET /api/v1/openapi.json`。
 
 ## 1. 基础约定
 

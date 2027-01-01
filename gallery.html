@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
   <meta name="description" content="福溪村图片画廊 - 古村风貌、民俗文化、自然风光">
   <meta name="keywords" content="福溪村,图片,画廊,古村,风光">
   <title>图片画廊 - 福溪村</title>
@@ -16,9 +17,9 @@
   <meta property="og:locale" content="zh_CN">
 
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/bundle-common.css?v=20261225-gallery2">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
   <link rel="stylesheet" href="/css/common/animations.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/header.css?v=20261225-topbar2">
+  <link rel="stylesheet" href="/css/components/header.css?v=20270102-search2">
   <link rel="stylesheet" href="/css/components/footer.css?v=20261225-layout1">
   <link rel="stylesheet" href="/css/components/pagination.css?v=20261225-gallery2">
   <link rel="stylesheet" href="/css/components/breadcrumb.css?v=20261225-layout1">
@@ -58,17 +59,17 @@
 
   <!-- 灯箱 -->
   <div class="lightbox" id="lightbox">
-    <button class="lightbox__close" onclick="GalleryPage.closeLightbox()">&times;</button>
-    <button class="lightbox__nav lightbox__nav--prev" onclick="GalleryPage.prevImage()">&#8249;</button>
-    <img class="lightbox__image" id="lightbox-image" src="" alt="">
-    <button class="lightbox__nav lightbox__nav--next" onclick="GalleryPage.nextImage()">&#8250;</button>
+    <button type="button" class="lightbox__close" onclick="GalleryPage.closeLightbox()">&times;</button>
+    <button type="button" class="lightbox__nav lightbox__nav--prev" onclick="GalleryPage.prevImage()">&#8249;</button>
+    <img class="lightbox__image" id="lightbox-image" src="" alt="" loading="lazy" decoding="async">
+    <button type="button" class="lightbox__nav lightbox__nav--next" onclick="GalleryPage.nextImage()">&#8250;</button>
     <div class="lightbox__info" id="lightbox-info"></div>
   </div>
 
   <footer class="site-footer" id="site-footer"></footer>
 
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/components/header.js?v=20261225-topbar2"></script>
+  <script defer src="/js/components/header.js?v=20270102-polish1"></script>
   <script defer src="/js/components/footer.js?v=20261225-layout1"></script>
   <script defer src="/js/components/pagination.js?v=20261225-gallery2"></script>
   <script defer src="/js/pages/gallery.js?v=20261225-gallery2"></script>

@@ -116,7 +116,7 @@ function renderMarkdown(md) {
         return /^(https?:\/\/|\/)/.test(url) ? '<img src="' + url + '" alt="' + alt + '" style="max-width:100%;border-radius:4px;" loading="lazy">' : alt;
       })
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
-        return /^(https?:\/\/|\/|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + text + '</a>' : text;
+        return /^(https?:\/\/|\/|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + text + '</a>' : text;
       })
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/~~(.+?)~~/g, '<del>$1</del>')
@@ -261,7 +261,7 @@ function generateArticlePage(article, relatedArticles) {
     '  <link rel="stylesheet" href="/css/components/footer.css">\n' +
     '  <link rel="stylesheet" href="/css/components/breadcrumb.css">\n' +
     '  <link rel="stylesheet" href="/css/components/form.css">\n' +
-    '  <link rel="stylesheet" href="/css/pages/article-detail.css">\n' +
+    '  <link rel="stylesheet" href="/css/pages/article-detail.css?v=20270101-img6">\n' +
     '  <script src="/js/common/theme-loader.js"></script>\n' +
     '</head>\n' +
     '<body>\n' +
@@ -323,7 +323,7 @@ function generateArticlePage(article, relatedArticles) {
     '  <script src="/js/common/toast.js"></script>\n' +
     '  <script src="/js/components/header.js"></script>\n' +
     '  <script src="/js/components/footer.js"></script>\n' +
-    '  <script src="/js/pages/article-detail.js"></script>\n' +
+    '  <script src="/js/pages/article-detail.js?v=20270101-img6"></script>\n' +
     '</body>\n' +
     '</html>';
 }

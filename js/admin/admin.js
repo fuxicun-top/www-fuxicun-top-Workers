@@ -159,7 +159,7 @@ var Admin = (function() {
     });
 
     html += '</nav>';
-    html += '<a href="/" target="_blank" class="sidebar-front-link" title="打开前台首页">🌐<span>访问前台</span></a>';
+    html += '<a href="/" target="_blank" rel="noopener noreferrer" class="sidebar-front-link" title="打开前台首页">🌐<span>访问前台</span></a>';
     html += '<div class="sidebar-footer">福溪村管理系统 v1.0</div>';
     sidebar.innerHTML = html;
 

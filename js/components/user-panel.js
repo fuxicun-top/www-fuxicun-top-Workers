@@ -11,7 +11,7 @@ var UserPanel = (function() {
       { icon: '👤', text: '个人资料', href: '/user/profile.html' },
       { icon: '🔑', text: '修改密码', href: '/user/password.html' },
       { icon: '🗝️', text: 'API 密钥', href: '/user/api-keys.html' },
-      { icon: '📖', text: '开发者文档', href: '/api-docs.html' }
+      { icon: '📖', text: '开发者文档', href: '/user/api-docs.html' }
     ]},
     { group: '内容管理', items: [
       { icon: '📝', text: '我的文章', href: '/user/articles.html' },

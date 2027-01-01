@@ -297,6 +297,149 @@ export async function buildLlmsTxt(env, origin) {
   return lines.join('\n');
 }
 
+// ---- 全站分组搜索（站内搜索框用；只搜已发布公开内容）----
+const STATIC_PAGES = [
+  { title: '首页', url: '/', desc: '福溪村官网首页 千年古村旅游指南 百柱庙 潇贺古道 火把节' },
+  { title: '走进福溪', url: '/about', desc: '福溪村介绍 村庄概况 历史沿革' },
+  { title: '理学文化', url: '/culture', desc: '周敦颐 理学 濂溪祠 文化' },
+  { title: '古村风貌', url: '/scenery', desc: '古村风貌 百柱庙 门楼 青石板街 古建筑' },
+  { title: '民族文化', url: '/ethnic', desc: '瑶族民俗 火把节 耍春牛 盘王节 民族文化' },
+  { title: '旅游指南', url: '/travel', desc: '旅游攻略 线路 一日游 春节路线 怎么去' },
+  { title: '新闻动态', url: '/news', desc: '福溪村新闻动态 村内新闻' },
+  { title: '全部文章', url: '/articles', desc: '全部文章列表' },
+  { title: '图片画廊', url: '/gallery', desc: '福溪村图片 照片 画廊' },
+  { title: '视频', url: '/videos', desc: '福溪村视频' },
+  { title: '村民故事', url: '/stories', desc: '村民故事 老人讲古' }
+];
+
+function stripTags(s) {
+  return String(s || '').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function snippet(text, terms, len) {
+  const t = stripTags(text);
+  let idx = -1;
+  for (const term of terms) { const i = t.indexOf(term); if (i >= 0 && (idx < 0 || i < idx)) idx = i; }
+  if (idx < 0) return t.slice(0, len || 120);
+  const start = Math.max(0, idx - 40);
+  return (start > 0 ? '…' : '') + t.slice(start, start + (len || 120)) + (start + (len || 120) < t.length ? '…' : '');
+}
+
+async function groupedSearch(env, url, origin, q) {
+  const terms = q.split(/\s+/).filter(Boolean).slice(0, 5);
+  const limit = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit')) || 10));
+  const likeAny = (cols) => '(' + terms.map(() => '(' + cols.map(c => c + " LIKE ? ESCAPE '\\'").join(' OR ') + ')').join(' OR ') + ')';
+  const likeParams = (n) => terms.flatMap(t => Array(n).fill('%' + escapeLike(t) + '%'));
+
+  const [artRows, catRows, pageRows, mediaRows] = await Promise.all([
+    dbQuery(env.FUXICUN_DB,
+      `SELECT ${SUMMARY_COLS}, a.content ${JOINS}
+       WHERE a.status = 'published' AND ${likeAny(['a.title', 'a.excerpt', 'a.content', 'c.name'])}
+       ORDER BY (CASE WHEN ${terms.map(() => "a.title LIKE ? ESCAPE '\\'").join(' OR ')} THEN 0 ELSE 1 END),
+         COALESCE(a.published_at, a.created_at) DESC, a.id DESC LIMIT 60`,
+      likeParams(4).concat(terms.map(t => '%' + escapeLike(t) + '%'))),
+    dbQuery(env.FUXICUN_DB,
+      `SELECT c.name, c.slug, c.description,
+         (SELECT COUNT(*) FROM articles a WHERE a.category_id = c.id AND a.status = 'published') AS article_count
+       FROM categories c WHERE ${likeAny(['c.name', 'c.description'])} ORDER BY c.sort_order LIMIT ?`,
+      likeParams(2).concat([limit])),
+    dbQuery(env.FUXICUN_DB,
+      `SELECT title, slug, content FROM pages
+       WHERE status = 'published' AND ${likeAny(['title', 'content'])} LIMIT ?`,
+      likeParams(2).concat([limit])).catch(() => ({ results: [] })),
+    dbQuery(env.FUXICUN_DB,
+      `SELECT original_name, url, type FROM media
+       WHERE ${likeAny(['original_name'])} ORDER BY id DESC LIMIT 40`,
+      likeParams(1)).catch(() => ({ results: [] }))
+  ]);
+
+  const arts = artRows.results || [];
+  const articles = arts.slice(0, limit).map(a => Object.assign(articleSummary(origin, a), {
+    snippet: snippet(a.excerpt || a.content, terms)
+  }));
+
+  // 图片：已发布文章封面 + 正文图（图注/alt 命中优先，其次所属文章命中）
+  const images = [];
+  const seenImg = new Set();
+  const pushImg = (src, caption, art) => {
+    if (!src || images.length >= limit) return;
+    const abs = absUrl(origin, src);
+    if (seenImg.has(abs)) return;
+    seenImg.add(abs);
+    images.push({
+      image_url: abs, caption: caption || '',
+      article_title: art ? art.title : null,
+      url: art ? CANONICAL + '/articles/' + encodeURIComponent(art.slug || art.id) : abs
+    });
+  };
+  for (const a of arts) {
+    const html = String(a.content || '');
+    const re = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      const alt = stripTags((m[0].match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1] || '');
+      const after = stripTags(html.slice(m.index, m.index + 600)).slice(0, 120);
+      const caption = alt || after;
+      if (terms.some(t => caption.includes(t) || a.title.includes(t))) pushImg(m[1], caption, a);
+    }
+    if (a.cover_image && terms.some(t => a.title.includes(t))) pushImg(a.cover_image, a.title, a);
+  }
+  // 视频：媒体库视频 + 正文 video 标签（靠标题/文件名/所属文章，无字幕索引）
+  const videos = [];
+  const seenVid = new Set();
+  const pushVid = (src, title, art) => {
+    if (!src || videos.length >= limit) return;
+    const abs = absUrl(origin, src);
+    if (seenVid.has(abs)) return;
+    seenVid.add(abs);
+    videos.push({
+      video_url: abs, title: title || '',
+      article_title: art ? art.title : null,
+      url: art ? CANONICAL + '/articles/' + encodeURIComponent(art.slug || art.id) : abs
+    });
+  };
+  for (const a of arts) {
+    const re = /<(?:video|source)\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+    let m;
+    while ((m = re.exec(String(a.content || ''))) !== null) pushVid(m[1], a.title, a);
+  }
+  for (const md of (mediaRows.results || [])) {
+    const isVideo = /^video/i.test(md.type || '') || /\.(mp4|webm|mov)(\?|$)/i.test(md.url || '');
+    if (isVideo) pushVid(md.url, stripTags(md.original_name), null);
+    else if (/^image/i.test(md.type || '')) pushImg(md.url, stripTags(md.original_name), null);
+  }
+
+  const categories = (catRows.results || []).map(c => ({
+    name: c.name, slug: c.slug, description: c.description || '',
+    article_count: c.article_count || 0,
+    url: CANONICAL + '/articles?category=' + encodeURIComponent(c.slug)
+  }));
+  const pages = (pageRows.results || []).map(p => ({
+    title: p.title, url: CANONICAL + '/page?slug=' + encodeURIComponent(p.slug),
+    snippet: snippet(p.content, terms)
+  }));
+  for (const sp of STATIC_PAGES) {
+    if (pages.length >= limit) break;
+    if (pages.some(p => p.title === sp.title)) continue;
+    if (terms.some(t => sp.title.includes(t) || sp.desc.includes(t))) {
+      pages.push({ title: sp.title, url: CANONICAL + sp.url, snippet: sp.desc });
+    }
+  }
+
+  return {
+    keyword: q,
+    total: articles.length + images.length + videos.length + categories.length + pages.length,
+    groups: { articles, images, videos, categories, pages },
+    counts: {
+      articles: arts.length, images: images.length, videos: videos.length,
+      categories: categories.length, pages: pages.length
+    }
+  };
+}
+
 export async function handlePublicV1(request, env, path, method) {
   const url = new URL(request.url);
   const origin = url.origin;
@@ -305,8 +448,8 @@ export async function handlePublicV1(request, env, path, method) {
   if (method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
-  if (method !== 'GET') {
-    return json(null, 405, '公开 API 只读，仅支持 GET', { Allow: 'GET, OPTIONS' });
+  if (method !== 'GET' && method !== 'HEAD') {
+    return json(null, 405, '公开 API 只读，仅支持 GET', { Allow: 'GET, HEAD, OPTIONS' });
   }
   const rate = checkRate(request);
   if (rate.limited) {
@@ -377,9 +520,15 @@ export async function handlePublicV1(request, env, path, method) {
   }
 
   if (sub === '/search') {
-    const q = (url.searchParams.get('q') || url.searchParams.get('keyword') || '').trim();
+    const q = (url.searchParams.get('q') || url.searchParams.get('keyword') || '').trim().slice(0, 100);
     if (!q) return json(null, 400, '缺少搜索关键词 q', H);
     return json(await listArticles(request, env, url, origin, q), 200, '查询成功', H);
+  }
+
+  if (sub === '/search/all') {
+    const q = (url.searchParams.get('q') || url.searchParams.get('keyword') || '').trim().slice(0, 100);
+    if (!q) return json(null, 400, '缺少搜索关键词 q', H);
+    return json(await groupedSearch(env, url, origin, q), 200, '查询成功', H);
   }
 
   if (sub === '/sitemap') {
