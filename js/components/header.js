@@ -42,15 +42,38 @@
     if (!header) return;
 
     var navHtml = items.map(function(item) {
-      var target = item.is_external ? ' target="_blank"' : '';
+      var target = item.is_external ? ' target="_blank" rel="noopener noreferrer"' : '';
       return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="header-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
     navHtml += '<div class="header-nav__more" style="display:none;"><button class="header-nav__more-btn" onclick="toggleNavMore(event)">更多 ▾</button><div class="header-nav__dropdown"></div></div>';
 
     var mobileHtml = items.map(function(item) {
-      var target = item.is_external ? ' target="_blank"' : '';
+      var target = item.is_external ? ' target="_blank" rel="noopener noreferrer"' : '';
       return '<a href="' + Utils.escapeHtml(Utils.safeUrl(item.url, '#')) + '" class="mobile-nav__link"' + target + '>' + Utils.escapeHtml(item.name) + '</a>';
     }).join('');
+
+    var isSearchPage = /^\/search(\.html)?$/.test(window.location.pathname);
+    var headerSearchHtml = isSearchPage ? '' :
+        '<form class="header-search" role="search" onsubmit="return submitSiteSearch(event)">' +
+          '<input type="search" class="header-search__input" id="header-search-input" placeholder="搜索全站" aria-label="搜索全站" autocomplete="off">' +
+          '<button type="submit" class="header-search__btn" aria-label="搜索">搜索</button>' +
+          '<div class="header-search__drop" id="header-search-drop" style="display:none"></div>' +
+        '</form>' +
+        '<button class="header-search-icon" onclick="toggleMobileSearch()" aria-label="搜索">' +
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>' +
+        '</button>';
+    var mobileSearchHtml = isSearchPage ? '' :
+    '<div class="mobile-search" id="mobile-search" style="display:none">' +
+      '<form role="search" onsubmit="return submitSiteSearch(event)">' +
+        '<input type="search" id="mobile-search-input" placeholder="搜索文章、图片、视频、分类" aria-label="搜索全站" autocomplete="off">' +
+        '<button type="submit">搜索</button>' +
+      '</form>' +
+      '<div class="mobile-search__hot">热门：' +
+        ['百柱庙', '火把节', '潇贺古道', '耍春牛', '春节路线'].map(function(w) {
+          return '<a href="/search.html?q=' + encodeURIComponent(w) + '">' + w + '</a>';
+        }).join('') +
+      '</div>' +
+    '</div>';
 
     header.innerHTML = '<div class="header-inner">' +
       '<a href="/" class="header-logo">' +
@@ -58,7 +81,7 @@
         '<span class="header-logo__text">福溪村</span>' +
       '</a>' +
       '<nav class="header-nav">' + navHtml + '</nav>' +
-      '<div class="header-actions">' +
+      '<div class="header-actions">' + headerSearchHtml +
         '<div data-auth="logged-out"><a href="/login.html" class="btn btn-outline btn-sm">登录</a></div>' +
         '<div data-auth="logged-in" style="display:none" class="header-user">' +
           '<button class="header-user__toggle" onclick="toggleUserDropdown(this)" aria-label="用户菜单">' +
@@ -76,6 +99,7 @@
         '</button>' +
       '</div>' +
     '</div>' +
+    mobileSearchHtml +
     '<div class="mobile-nav" id="mobile-nav">' +
       mobileHtml +
       '<div data-auth="logged-out" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border-light);">' +
@@ -191,6 +215,67 @@
       if (!e.target.closest('.header-nav__more')) {
         navDropdown.style.display = 'none';
       }
+    }
+  });
+
+  // 全站搜索：提交跳结果页；桌面输入时下拉快速结果
+  window.submitSiteSearch = function(e) {
+    e.preventDefault();
+    var input = e.target.querySelector('input[type="search"]');
+    var q = input ? input.value.trim() : '';
+    if (!q) return false;
+    try {
+      var hist = JSON.parse(localStorage.getItem('fx-search-history') || '[]');
+      hist = [q].concat(hist.filter(function(h) { return h !== q; })).slice(0, 8);
+      localStorage.setItem('fx-search-history', JSON.stringify(hist));
+    } catch (err) {}
+    window.location.href = '/search.html?q=' + encodeURIComponent(q);
+    return false;
+  };
+
+  window.toggleMobileSearch = function() {
+    var box = document.getElementById('mobile-search');
+    if (!box) return;
+    var show = box.style.display === 'none';
+    box.style.display = show ? 'block' : 'none';
+    if (show) { var i = document.getElementById('mobile-search-input'); if (i) i.focus(); }
+  };
+
+  var searchTimer = null;
+  document.addEventListener('input', function(e) {
+    if (!e.target || e.target.id !== 'header-search-input') return;
+    var drop = document.getElementById('header-search-drop');
+    if (!drop) return;
+    var q = e.target.value.trim();
+    clearTimeout(searchTimer);
+    if (q.length < 1) { drop.style.display = 'none'; return; }
+    searchTimer = setTimeout(function() {
+      fetch('/api/public/v1/search/all?q=' + encodeURIComponent(q) + '&limit=5')
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          if (!res.success || !res.data) { drop.style.display = 'none'; return; }
+          var g = res.data.groups || {};
+          var html = '';
+          (g.articles || []).slice(0, 5).forEach(function(a) {
+            html += '<a class="header-search__item" href="/articles/' + encodeURIComponent(a.slug || a.id) + '">' +
+              '<span class="header-search__tag">文章</span>' + Utils.escapeHtml(a.title) + '</a>';
+          });
+          (g.categories || []).slice(0, 3).forEach(function(c) {
+            html += '<a class="header-search__item" href="/articles?category=' + encodeURIComponent(c.slug) + '">' +
+              '<span class="header-search__tag">分类</span>' + Utils.escapeHtml(c.name) + '</a>';
+          });
+          if (!html) html = '<div class="header-search__empty">没有找到相关内容</div>';
+          else html += '<a class="header-search__all" href="/search.html?q=' + encodeURIComponent(q) + '">查看全部结果</a>';
+          drop.innerHTML = html;
+          drop.style.display = 'block';
+        }).catch(function() { drop.style.display = 'none'; });
+    }, 300);
+  });
+
+  document.addEventListener('click', function(e) {
+    var drop = document.getElementById('header-search-drop');
+    if (drop && drop.style.display === 'block' && !e.target.closest('.header-search')) {
+      drop.style.display = 'none';
     }
   });
 

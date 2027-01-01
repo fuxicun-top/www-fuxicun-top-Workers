@@ -224,7 +224,7 @@
           return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" loading="lazy">' : alt;
         })
         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
-          return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + text + '</a>' : text;
+          return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + text + '</a>' : text;
         })
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/~~(.+?)~~/g, '<del>$1</del>')

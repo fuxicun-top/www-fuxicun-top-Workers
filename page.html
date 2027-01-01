@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
   <title>页面 - 福溪村</title>
 
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/bundle-common.css?v=20261225-gallery2">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
   <link rel="stylesheet" href="/css/common/animations.css?v=20261224-4">
-  <link rel="stylesheet" href="/css/components/header.css?v=20261225-topbar2">
+  <link rel="stylesheet" href="/css/components/header.css?v=20270102-search2">
   <link rel="stylesheet" href="/css/components/footer.css?v=20261225-layout1">
   <link rel="stylesheet" href="/css/components/breadcrumb.css?v=20261225-layout1">
   <link rel="stylesheet" href="/css/pages/content-page.css?v=20261224-4">
@@ -44,7 +45,7 @@
   <footer class="site-footer" id="site-footer"></footer>
 
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/components/header.js?v=20261225-topbar2"></script>
+  <script defer src="/js/components/header.js?v=20270102-polish1"></script>
   <script defer src="/js/components/footer.js?v=20261225-layout1"></script>
   <script>
     (function() {
@@ -94,8 +95,8 @@
           .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
           .replace(/\*(.+?)\*/g, '<em>$1</em>')
           .replace(/`([^`]+)`/g, '<code>$1</code>')
-          .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;border-radius:4px;">')
-          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--color-primary);">$1</a>')
+          .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;border-radius:4px;" loading="lazy" decoding="async">')
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">$1</a>')
           .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
           .replace(/^---$/gm, '<hr style="border:none;border-top:1px solid #ddd;margin:16px 0;">')
           .replace(/^[\-\*] (.+)$/gm, '<li>$1</li>')

@@ -60,7 +60,7 @@
         '<td><strong>' + Utils.escapeHtml(page.title) + '</strong></td>' +
         '<td><code>' + Utils.escapeHtml(page.slug) + '</code></td>' +
         '<td>' + (page.status === 'published' ? '<span style="color:var(--color-success);">已发布</span>' : '<span style="color:var(--color-text-secondary);">草稿</span>') + '</td>' +
-        '<td><a href="' + Utils.escapeHtml(pageUrl) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + Utils.escapeHtml(pageUrl) + '</a></td>' +
+        '<td><a href="' + Utils.escapeHtml(pageUrl) + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + Utils.escapeHtml(pageUrl) + '</a></td>' +
         '<td>' + date + '</td>' +
         '<td>' + actions + '</td>' +
       '</tr>';

@@ -59,3 +59,33 @@ table {
   border-collapse: collapse;
   border-spacing: 0;
 }
+
+/* 移动端点击反馈：去掉浏览器默认直角高亮，圆角按钮/标签/卡片不再露直角阴影 */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+a, button, [role="button"], summary, label {
+  -webkit-tap-highlight-color: transparent;
+}
+a:focus, button:focus, [role="button"]:focus, summary:focus {
+  outline: none;
+}
+/* 键盘无障碍焦点保留可见描边，现代浏览器描边跟随圆角 */
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--color-primary, #2d6a4f);
+  outline-offset: 2px;
+}
+button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+
+/* 全站细节优化 2027-01-02 */
+::selection { background: rgba(45,106,79,.22); }
+img, video { height: auto; }
+button:disabled, .btn:disabled, [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+a { overflow-wrap: break-word; }
+@media (max-width: 768px) {
+  /* 输入框字号<16px时iOS聚焦自动放大页面，移动端统一16px防跳动 */
+  input, select, textarea { font-size: 16px !important; }
+}

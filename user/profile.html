@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
   <meta name="robots" content="noindex, nofollow">
   <title>个人资料 - 福溪村用户中心</title>
   <link rel="icon" href="/images/favicon.ico">
-  <link rel="stylesheet" href="/css/bundle-common.css?v=20261225-gallery2">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
   <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
   <link rel="stylesheet" href="/css/components/user-panel.css?v=20261225-panelcard8">
   <link rel="stylesheet" href="/css/pages/user-center.css?v=20261224-5">
@@ -26,7 +27,7 @@
           <div class="panel-avatar-row">
             <div id="avatar-preview" class="avatar-fu" style="width:80px;height:80px;font-size:32px;">
               <span class="avatar-fu__text" id="avatar-initial">福</span>
-              <img id="avatar-img" class="avatar-fu__img" alt="" style="display:none;">
+              <img id="avatar-img" class="avatar-fu__img" alt="" style="display:none;" loading="lazy" decoding="async">
             </div>
             <div class="panel-avatar-row__info">
               <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;">
@@ -50,11 +51,11 @@
             </div>
             <div class="form-group">
               <label class="form-label">手机号</label>
-              <input type="tel" name="phone" class="form-input" disabled>
+              <input type="tel" inputmode="tel" name="phone" class="form-input" disabled>
             </div>
             <div class="form-group">
               <label class="form-label">邮箱</label>
-              <input type="email" name="email" class="form-input" placeholder="请输入邮箱">
+              <input type="email" inputmode="email" name="email" class="form-input" placeholder="请输入邮箱">
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="btn-save-profile">保存修改</button>
@@ -66,7 +67,7 @@
   </div>
 
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/components/user-panel.js?v=20261225-panelcard8"></script>
+  <script defer src="/js/components/user-panel.js?v=20270102-userdocs1"></script>
   <script defer src="/js/pages/user-profile.js?v=20261224-5"></script>
 </body>
 </html>

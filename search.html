@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
+  <meta name="description" content="福溪村官网全站搜索 - 搜索文章、图片、视频与分类">
+  <meta name="robots" content="noindex,follow">
+  <title>全站搜索 - 福溪村</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
+  <link rel="stylesheet" href="/css/common/animations.css?v=20261224-4">
+  <link rel="stylesheet" href="/css/components/header.css?v=20270102-search2">
+  <link rel="stylesheet" href="/css/components/footer.css?v=20261225-layout1">
+  <link rel="stylesheet" href="/css/components/breadcrumb.css?v=20261225-layout1">
+  <link rel="stylesheet" href="/css/pages/search.css?v=20270102-search8">
+  <script src="/js/common/theme-loader.js?v=20261225-perf2"></script>
+</head>
+<body>
+  <header class="site-header" id="site-header"></header>
+
+  <main class="main-content">
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">首页</a>
+        <span class="breadcrumb__sep">/</span>
+        <span class="breadcrumb__current">全站搜索</span>
+      </nav>
+
+      <section class="search-hero">
+        <h1 class="search-page__title">全站搜索</h1>
+        <p class="search-page__sub">搜索文章、图片、视频、分类与页面，模糊匹配全站公开内容</p>
+        <form class="search-page__form" role="search" id="search-form">
+          <input type="search" enterkeyhint="search" id="search-input" placeholder="输入关键词，如：百柱庙、火把节、潇贺古道" aria-label="搜索关键词" autocomplete="off">
+          <button type="submit">搜索</button>
+        </form>
+        <div class="search-page__hot" id="search-hot"></div>
+      </section>
+      <p class="search-page__status" id="search-status"></p>
+      <div id="search-results"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
+  <script defer src="/js/components/header.js?v=20270102-polish1"></script>
+  <script defer src="/js/components/footer.js?v=20261225-layout1"></script>
+  <script defer src="/js/pages/search.js?v=20270102-search8"></script>
+</body>
+</html>

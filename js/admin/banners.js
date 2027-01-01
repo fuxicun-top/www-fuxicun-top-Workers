@@ -67,7 +67,7 @@
         '<td><img src="' + Utils.escapeHtml(Utils.safeUrl(b.image_url, '/cdn/images/default/article.webp')) + '" style="width:120px;height:60px;object-fit:cover;border-radius:4px;" onerror="this.src=\'/cdn/images/default/article.webp\'"></td>' +
         '<td>' + Utils.escapeHtml(b.title) + '</td>' +
         '<td>' + Utils.escapeHtml(Utils.truncate(b.subtitle || '-', 20)) + '</td>' +
-        '<td>' + (b.link_url && Utils.safeUrl(b.link_url) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(b.link_url)) + '" target="_blank" rel="noopener" style="color:var(--color-primary);">查看</a>' : '-') + '</td>' +
+        '<td>' + (b.link_url && Utils.safeUrl(b.link_url) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(b.link_url)) + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">查看</a>' : '-') + '</td>' +
         '<td><span class="status-badge status-badge--' + (b.status === 'active' ? 'published' : 'draft') + '">' + (b.status === 'active' ? '启用' : '禁用') + '</span></td>' +
         '<td class="actions">' +
           '<button onclick="showEditModal(' + JSON.stringify(b).replace(/"/g, '&quot;') + ')">编辑</button>' +

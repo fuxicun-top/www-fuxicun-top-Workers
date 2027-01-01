@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
+  <meta name="description" content="福溪村官网 API 开发者文档：公开只读 API 与个人 API 密钥接入说明，智能体与开发者可直接调用查询全站公开内容。">
+  <link rel="canonical" href="https://www.fuxicun.top/api-docs.html">
+<title>API 开发者文档（普通用户版）- 福溪村官网</title>
+<link rel="icon" href="/images/favicon.ico">
+<style>
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:#1f2937;max-width:980px;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:28px}h2{font-size:21px;margin-top:36px;border-bottom:2px solid #e5e7eb;padding-bottom:6px}h3{font-size:17px;margin-top:24px}
+code{background:#f3f4f6;padding:1px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+pre{background:#0f172a;color:#e2e8f0;padding:16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.6}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid #e5e7eb;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f8fafc}
+a{color:#2456a6} .top{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+*{-webkit-tap-highlight-color:transparent}a:focus,button:focus{outline:none}a:focus-visible,button:focus-visible{outline:2px solid #2d6a4f;outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="top"><a href="/">← 返回福溪村官网首页</a><a href="/user/api-keys.html">个人中心 API 密钥</a><a href="/api/v1/openapi.json">OpenAPI 描述</a><a href="/llms.txt">AI 入口 llms.txt</a><a href="/api/public/v1/">公开只读 API</a></div>
+<h1>福溪村官网 API 开发者文档（普通用户版 v1）</h1>
+<p>面向平台登录用户的 API 教程：登录后在个人中心新建自己的 API Key，即可调用你权限范围内的接口（文章、媒体、评论等）。网页版文档：<code>/api-docs.html</code>；OpenAPI 描述：<code>GET /api/v1/openapi.json</code>。</p>
+<h2>1. 基础约定</h2>
+<ul>
+<li>正式地址：<code>https://www.fuxicun.top/api/v1</code></li>
+<li>预览地址：<code>https://yl.fuxicun.top/api/v1</code>（与正式站共用 D1/KV/R2，<strong>预览禁止真发布与真 IndexNow</strong>，只允许草稿与 dry-run 联调；测试数据用完清理）</li>
+<li>请求：JSON 用 <code>Content-Type: application/json</code>；上传用 <code>multipart/form-data</code>，文件字段名 <code>file</code></li>
+<li>响应统一：<code>{ &quot;success&quot;: true, &quot;data&quot;: ..., &quot;message&quot;: &quot;操作成功&quot; }</code>；列表 <code>data: { list, total, page, pageSize, totalPages }</code></li>
+<li>错误码：400 参数错误、401 Key 缺失/无效/已吊销、403 无权限（含越角色、预览真发布拦截）、404 不存在、409 slug/幂等/唯一键冲突、429 限流、500 服务端错误</li>
+<li>现有页面登录与旧 <code>/api/*</code> 接口不变；新接入一律用 <code>/api/v1/*</code> + API Key</li>
+</ul>
+<h2>2. API Key（每用户、一面板一 Key）</h2>
+<ul>
+<li>登录后在个人中心「API 密钥」页自助新建：起名、勾权限，即可使用；也可改名、查看明文、轮换、吊销、删除自己的 Key。</li>
+<li>Key <strong>永久有效，默认不过期</strong>（可选用 <code>expires_at</code> 设过期），不走人机验证，与网页登录 24 小时 JWT 完全分开，机器可长期调用。</li>
+<li>明文<strong>加密存储，可多次查看</strong>：个人中心点「查看明文」并重新验证登录密码即可再次查看并复制，查看记审计日志。忘记不用重建。</li>
+<li>泄露处理：吊销或轮换后旧 Key <strong>立即失效</strong>；轮换生成新明文，调用方换新配置即可。</li>
+<li>一个应用一 Key：每个应用/脚本独立建 Key、独立权限、独立审计，互不影响；每账号最多 20 个有效 Key。</li>
+<li>权限范围：只能勾选你账号角色允许的权限，不能越角色开通；新建默认最小权限（只读文章+分类），按需勾选。需要更高权限请联系管理员。</li>
+<li>明文仅本人可查看，他人无法查看你的 Key 明文。</li>
+<li>调用方式（二选一）：请求头 <code>X-API-Key: fxk_...</code> 或 <code>Authorization: Bearer fxk_...</code>。Key 只放服务端（后端/环境变量），不要放前端 JS、不要进 git、不要发聊天。</li>
+<li>限流：每 Key 每小时 1200 次。</li>
+</ul>
+<h3>权限范围（scopes）</h3>
+<div class="tbl"><table><thead><tr><th>scope</th><th>说明</th><th>可开通角色</th><th>开通人</th></tr></thead><tbody>
+<tr><td>articles:read</td><td>读取文章</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>articles:write</td><td>创建/编辑文章（普通用户仅自己）</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>articles:delete</td><td>删除文章（普通用户仅自己）</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>categories:read</td><td>读取分类</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>media:read</td><td>读取媒体</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>media:upload</td><td>上传媒体到 R2</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>comments:read</td><td>读取评论</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>comments:write</td><td>发表评论</td><td>user/editor/admin</td><td>本人</td></tr>
+<tr><td>site:read</td><td>读取站点结构</td><td>user/editor/admin</td><td>本人</td></tr>
+</tbody></table></div>
+<h3>Key 管理接口</h3>
+<p>页面登录（JWT）或机器自助（API Key + 登录密码）均可管理自己的 Key：</p>
+<div class="tbl"><table><thead><tr><th>方法与路径</th><th>说明</th></tr></thead><tbody>
+<tr><td>GET /api/user/api-keys</td><td>我的 Key 列表（掩码）</td></tr>
+<tr><td>POST /api/user/api-keys</td><td>新建 {name, scopes[], expires_at?}，返回明文</td></tr>
+<tr><td>GET /api/user/api-keys/scopes</td><td>权限目录（含可勾选状态）</td></tr>
+<tr><td>POST /api/user/api-keys/:id/view</td><td>查看明文 {password}，记审计</td></tr>
+<tr><td>PUT /api/user/api-keys/:id</td><td>改名/改权限 {name, scopes}</td></tr>
+<tr><td>POST /api/user/api-keys/:id/rotate</td><td>轮换 {password}，旧 Key 立即失效</td></tr>
+<tr><td>POST /api/user/api-keys/:id/revoke</td><td>吊销 {password}，立即失效</td></tr>
+<tr><td>DELETE /api/user/api-keys/:id</td><td>删除 {password}，审计保留</td></tr>
+</tbody></table></div>
+<h2>3. 文章接口</h2>
+<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
+<tr><td>GET /api/v1/articles?status&amp;page&amp;pageSize&amp;category&amp;keyword</td><td>articles:read（已发布可公开读）</td><td>列表；非已发布普通用户仅看自己</td></tr>
+<tr><td>GET /api/v1/articles/:idOrSlug</td><td>articles:read</td><td>详情</td></tr>
+<tr><td>POST /api/v1/articles</td><td>articles:write</td><td>创建，支持指定 slug/幂等/dry-run</td></tr>
+<tr><td>POST /api/v1/articles/validate</td><td>articles:write</td><td>dry-run 校验报告，不落库</td></tr>
+<tr><td>PUT /api/v1/articles/:idOrSlug</td><td>articles:write</td><td>更新</td></tr>
+<tr><td>DELETE /api/v1/articles/:idOrSlug</td><td>articles:delete</td><td>删除（可 dry-run）</td></tr>
+</tbody></table></div>
+<p>创建入参：</p>
+<pre>{
+  &quot;title&quot;: &quot;富川福溪村百柱庙：120根木柱的看点&quot;,
+  &quot;slug&quot;: &quot;fuchuan-fuxicun-baizhumiao&quot;,
+  &quot;content&quot;: &quot;正文（Markdown/HTML 混排，服务端清理危险标签）&quot;,
+  &quot;excerpt&quot;: &quot;摘要&quot;,
+  &quot;cover_image&quot;: &quot;https://assets.fuxicun.top/images/articles/xxx-cover.jpg&quot;,
+  &quot;category_slug&quot;: &quot;architecture&quot;,
+  &quot;status&quot;: &quot;draft&quot;,
+  &quot;is_top&quot;: false,
+  &quot;comment_policy&quot;: &quot;open&quot;,
+  &quot;dry_run&quot;: false,
+  &quot;indexnow&quot;: true,
+  &quot;source_draft_id&quot;: 13
+}</pre>
+<p>规则：</p>
+<ul>
+<li><strong>指定 slug</strong>：小写字母/数字/连字符，≤80 字，非纯数字、非保留词；不传则按标题生成（机器发布建议必传英文 slug）。</li>
+<li><strong>分类</strong>：<code>category_slug</code> 或 <code>category_id</code> 二选一，传错直接 400，不静默无分类。</li>
+<li><strong>幂等查重 409</strong>：请求头 <code>Idempotency-Key: fx-draft-&lt;草稿id&gt;-&lt;内容哈希&gt;</code>。同幂等键同内容返回已有文章 <code>idempotent:true</code> 不重复建；同幂等键不同内容 409。同 slug 同内容幂等返回；同 slug 不同内容 409 并返回占用文章信息。</li>
+<li><strong>dry-run</strong>：<code>dry_run:true</code> 或 <code>?dry_run=1</code> 只校验不落库，返回 errors/warnings/规范化字段/外链图清单/slug 冲突。</li>
+<li>文章以草稿创建，发布由站方审核处理；普通用户 Key 不能直接发布。</li>
+<li><strong>预览防污染</strong>：yl 域名请求 published 返回 403 <code>preview_publish_blocked</code>，IndexNow 只返回 would_push 不真推送。</li>
+</ul>
+<h2>4. 分类 / 媒体 / 评论</h2>
+<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
+<tr><td>GET /api/v1/categories</td><td>categories:read</td><td>分类列表含文章数</td></tr>
+<tr><td>GET /api/v1/media?type&amp;page</td><td>media:read</td><td>媒体列表（普通用户仅自己上传）</td></tr>
+<tr><td>POST /api/v1/media/upload</td><td>media:upload</td><td>multipart file + 可选 filename_hint（如 <code>&lt;slug&gt;-cover</code>）、dry_run；图片 JPG/PNG/WebP/GIF ≤5MB，视频 MP4/WebM ≤100MB，校验文件头，返回官网 R2 地址</td></tr>
+<tr><td>GET /api/v1/comments?status&amp;article_id</td><td>comments:read</td><td>评论列表（无审核权限仅自己）</td></tr>
+<tr><td>GET/POST /api/v1/articles/:idOrSlug/comments</td><td>comments:read/write</td><td>文章评论列表/发表</td></tr>
+</tbody></table></div>
+<h2>5. 账号与公开接口</h2>
+<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
+<tr><td>GET /api/v1/me</td><td>任意 Key</td><td>当前 Key 与账号、权限</td></tr>
+<tr><td>GET /api/v1/bootstrap</td><td>公开</td><td>配置/分类/导航/轮播合并</td></tr>
+<tr><td>GET /api/v1/health</td><td>公开</td><td>健康检查</td></tr>
+</tbody></table></div>
+<p>写接口普遍支持 dry-run（<code>dry_run:true</code> 或 <code>?dry_run=1</code>，上传用表单字段 <code>dry_run=1</code>）：只校验并返回 would_create/would_update/would_delete，不落库。</p>
+
+<h2>6. 公开只读 API（无需密钥，任意智能体可直接调用）</h2>
+<p>只想查公开内容、做搜索/问答/宣传抓取，不需要注册、不需要 Key，直接调用公开只读接口。严格只读，只返回<strong>已发布</strong>公开内容，草稿与账号信息永不返回。转载/引用请注明来源「福溪村官网」并附原文链接。限流每 IP 每小时 600 次，每页最多 50 条，支持跨域（CORS）。</p>
+<div class="tbl"><table><thead><tr><th>方法与路径</th><th>说明</th></tr></thead><tbody>
+<tr><td>GET /api/public/v1/articles?page&amp;pageSize&amp;category&amp;keyword&amp;sort</td><td>已发布文章列表/搜索（sort=latest/views/likes）</td></tr>
+<tr><td>GET /api/public/v1/articles/:slug</td><td>文章详情 JSON，含 content_html 与 content_markdown</td></tr>
+<tr><td>GET /api/public/v1/articles/:slug.md</td><td>文章 Markdown 纯文本，智能体抓取最方便（或详情加 ?format=markdown）</td></tr>
+<tr><td>GET /api/public/v1/search?q=火把节</td><td>全站搜索已发布文章（标题/摘要/正文）</td></tr>
+<tr><td>GET /api/public/v1/categories</td><td>分类列表含已发布文章数</td></tr>
+<tr><td>GET /api/public/v1/site</td><td>站点信息（名称/简介/联系方式/文章总数）</td></tr>
+<tr><td>GET /api/public/v1/sitemap</td><td>公开页面与文章 URL 清单（JSON，含每篇 Markdown 地址）</td></tr>
+<tr><td>GET /api/public/v1/openapi.json</td><td>公开版 OpenAPI 描述，可直接导入智能体/工具平台</td></tr>
+<tr><td>GET /llms.txt</td><td>AI 入口说明：站点简介、公开 API、主要页面与最新文章</td></tr>
+</tbody></table></div>
+<pre># 无需密钥，直接查
+curl "https://www.fuxicun.top/api/public/v1/search?q=百柱庙"
+curl "https://www.fuxicun.top/api/public/v1/articles?pageSize=5"
+curl "https://www.fuxicun.top/llms.txt"</pre>
+<p>需要写文章、上传、评论等操作时，再按上面第 2 节在个人中心新建 API Key 调用 <code>/api/v1/*</code>。</p>
+<h2>7. 示例</h2>
+<pre># 校验（dry-run）
+curl -X POST https://yl.fuxicun.top/api/v1/articles/validate \
+  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;title&quot;:&quot;测试草稿&quot;,&quot;slug&quot;:&quot;test-draft-example&quot;,&quot;content&quot;:&quot;正文&quot;,&quot;category_slug&quot;:&quot;travel-guide&quot;,&quot;status&quot;:&quot;draft&quot;}&#x27;
+
+# 建草稿（幂等）
+curl -X POST https://yl.fuxicun.top/api/v1/articles \
+  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -H &quot;Idempotency-Key: fx-draft-13-abc123&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &#x27;{&quot;title&quot;:&quot;测试草稿&quot;,&quot;slug&quot;:&quot;test-draft-example&quot;,&quot;content&quot;:&quot;正文&quot;,&quot;category_slug&quot;:&quot;travel-guide&quot;,&quot;status&quot;:&quot;draft&quot;}&#x27;
+
+# 传图
+curl -X POST https://www.fuxicun.top/api/v1/media/upload \
+  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -F file=@cover.jpg -F filename_hint=test-draft-example-cover
+
+</pre>
+<h2>8. 安全说明</h2>
+<ul>
+<li>Key 哈希校验 + 明文加密存储；轮换 Key 即可生成新明文。</li>
+<li>每次建/看/改/轮换/吊销/删 Key 与 API 写操作都记审计日志。</li>
+<li>账号被禁用或降权后，Key 对应权限立即按最新角色判定，不等过期。</li>
+<li>正文经服务端清理危险标签与脚本链接；上传校验类型、大小与文件头。</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2d6a4f">
+  <meta name="robots" content="noindex, nofollow">
+  <title>API 密钥管理 - 福溪村后台</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
+  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20261225-panelcard8">
+  <style>
+    .key-row{border:1px solid var(--color-border,#e5e7eb);border-radius:12px;padding:16px;margin-bottom:12px;background:#fff}
+    .key-row__head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+    .key-masked{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+    .scope-tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef4ff;color:#2456a6;font-size:12px;margin:2px 4px 2px 0}
+    .scope-check{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--color-border,#e5e7eb);border-radius:8px}
+    .scope-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:12px 0}
+    .key-plain{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:#f6f8fa;border-radius:8px;padding:12px;margin:10px 0}
+    .key-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .status-active{color:#137333;font-weight:600}.status-revoked{color:#b3261e;font-weight:600}
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="admin-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-header" id="admin-header"></header>
+      <main class="admin-content">
+        <h2 class="panel-page-title">API 密钥管理（全站）</h2>
+        <div class="panel-card">
+          <h3 class="panel-card__title">说明</h3>
+          <p>一面板一 Key、独立权限与审计。发布/后台权限仅管理员可开通，且不能超出目标账号角色。Key 明文仅本人可凭登录密码在个人中心查看，管理员只能吊销/轮换/删除。调用方法见<a href="/admin/api-docs.html">API 管理员开发者文档</a>。</p>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="panel-card__title">为用户开通 Key</h3>
+          <form id="create-form" class="panel-form">
+            <div class="form-group">
+              <label class="form-label">目标用户 ID（留空为自己；用户 ID 见用户管理页）</label>
+              <input type="number" id="target-user-id" class="form-input" min="1" placeholder="留空 = 自己">
+            </div>
+            <div class="form-group">
+              <label class="form-label">名称（按面板命名，如：飞牛面板）</label>
+              <input type="text" id="key-name" class="form-input" maxlength="60" placeholder="例如：飞牛面板" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">权限范围</label>
+              <div style="display:flex;gap:8px;margin:6px 0">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-scope-toggle">全选</button>
+              </div>
+              <div id="scope-grid" class="scope-grid">加载权限目录中…</div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-create">创建 Key</button>
+            <div id="create-result"></div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="panel-card__title">全站 Key 列表</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <input type="text" id="filter-keyword" class="form-input" placeholder="搜索名称/用户名/前缀" style="max-width:260px">
+            <select id="filter-status" class="form-input" style="max-width:160px">
+              <option value="">全部状态</option><option value="active">有效</option><option value="revoked">已吊销</option>
+            </select>
+            <button type="button" class="btn btn-outline" id="btn-filter">筛选</button>
+          </div>
+          <div id="key-list">加载中…</div>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="panel-card__title">最近审计</h3>
+          <div id="audit-list">加载中…</div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
+  <script defer src="/js/admin/admin.js?v=20270102-polish1"></script>
+  <script defer src="/js/admin/api-keys.js?v=20270101-apikeys3"></script>
+</body>
+</html>

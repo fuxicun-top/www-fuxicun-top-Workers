@@ -7,8 +7,13 @@ Allow: /
 # 禁止抓取管理后台和用户中心
 Disallow: /admin/
 Disallow: /user/
+Allow: /api/public/
+Allow: /llms.txt
 Disallow: /api/
 Disallow: /install.html
 
 # 站点地图
 Sitemap: https://www.fuxicun.top/sitemap.xml
+
+# AI 智能体入口（公开只读 API，无需密钥）
+# llms.txt: https://www.fuxicun.top/llms.txt
