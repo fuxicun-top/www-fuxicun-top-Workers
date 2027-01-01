@@ -2171,3 +2171,46 @@ body .media-upload-area:hover { background: var(--color-primary-bg); }
 .admin-user__name,
 .user-panel-user__name { display: none !important; }
 .admin-role-badge { display: inline-block; }
+
+
+/* ========================================
+ * sidebar-dvh-fix 2027-01-02 左栏固定全高（用户截图反馈）
+ * 现象：快速上下滑动时左栏底部跟着上滑、下面留白，约1秒恢复。
+ * 根因：侧栏靠 top:0+bottom:0 撑高（布局视口），手机地址栏伸缩时
+ * 固定元素重绘滞后；且用户中心整栏 overflow-y:auto，栏底入口会随
+ * 菜单滚动。改：栏高 100vh 回退 100dvh 跟随动态视口，栏本身不滚动，
+ * 只有中间菜单区独立滚动（阻断滚动链），访问前台+栏底小字钉栏底。
+ * ======================================== */
+.admin-sidebar,
+.user-panel-sidebar {
+  height: 100vh;
+  height: 100dvh;
+  bottom: auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.sidebar-logo,
+.user-panel-logo {
+  flex-shrink: 0;
+}
+.sidebar-menu,
+.user-panel-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sidebar-front-link,
+.user-panel-front-link {
+  flex-shrink: 0;
+}
+.sidebar-footer,
+.user-panel-footer {
+  flex-shrink: 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.user-panel-footer {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}

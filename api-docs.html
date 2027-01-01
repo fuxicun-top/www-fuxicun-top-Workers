@@ -4,160 +4,1019 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#2d6a4f">
-  <meta name="description" content="福溪村官网 API 开发者文档：公开只读 API 与个人 API 密钥接入说明，智能体与开发者可直接调用查询全站公开内容。">
+  <meta name="description" content="福溪村官网公开 API 文档：免密钥查询全站已发布文章、搜索、分类与 Markdown 纯文本，含每接口参数表、返回示例与 curl/PHP/Python/JavaScript 示例，智能体可直接调用。">
   <link rel="canonical" href="https://www.fuxicun.top/api-docs.html">
-<title>API 开发者文档（普通用户版）- 福溪村官网</title>
+<title>公开 API 文档 - 福溪村官网</title>
 <link rel="icon" href="/images/favicon.ico">
-<style>
-body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;color:#1f2937;max-width:980px;margin:0 auto;padding:24px 18px 64px}
-h1{font-size:28px}h2{font-size:21px;margin-top:36px;border-bottom:2px solid #e5e7eb;padding-bottom:6px}h3{font-size:17px;margin-top:24px}
-code{background:#f3f4f6;padding:1px 6px;border-radius:6px;font-size:13px;word-break:break-all}
-pre{background:#0f172a;color:#e2e8f0;padding:16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.6}
-.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
-th,td{border:1px solid #e5e7eb;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f8fafc}
-a{color:#2456a6} .top{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
-*{-webkit-tap-highlight-color:transparent}a:focus,button:focus{outline:none}a:focus-visible,button:focus-visible{outline:2px solid #2d6a4f;outline-offset:2px}
-</style>
+<style>body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:0;background:#fff}</style>
 </head>
 <body>
-<div class="top"><a href="/">← 返回福溪村官网首页</a><a href="/user/api-keys.html">个人中心 API 密钥</a><a href="/api/v1/openapi.json">OpenAPI 描述</a><a href="/llms.txt">AI 入口 llms.txt</a><a href="/api/public/v1/">公开只读 API</a></div>
-<h1>福溪村官网 API 开发者文档（普通用户版 v1）</h1>
-<p>面向平台登录用户的 API 教程：登录后在个人中心新建自己的 API Key，即可调用你权限范围内的接口（文章、媒体、评论等）。网页版文档：<code>/api-docs.html</code>；OpenAPI 描述：<code>GET /api/v1/openapi.json</code>。</p>
-<h2>1. 基础约定</h2>
-<ul>
-<li>正式地址：<code>https://www.fuxicun.top/api/v1</code></li>
-<li>预览地址：<code>https://yl.fuxicun.top/api/v1</code>（与正式站共用 D1/KV/R2，<strong>预览禁止真发布与真 IndexNow</strong>，只允许草稿与 dry-run 联调；测试数据用完清理）</li>
-<li>请求：JSON 用 <code>Content-Type: application/json</code>；上传用 <code>multipart/form-data</code>，文件字段名 <code>file</code></li>
-<li>响应统一：<code>{ &quot;success&quot;: true, &quot;data&quot;: ..., &quot;message&quot;: &quot;操作成功&quot; }</code>；列表 <code>data: { list, total, page, pageSize, totalPages }</code></li>
-<li>错误码：400 参数错误、401 Key 缺失/无效/已吊销、403 无权限（含越角色、预览真发布拦截）、404 不存在、409 slug/幂等/唯一键冲突、429 限流、500 服务端错误</li>
-<li>现有页面登录与旧 <code>/api/*</code> 接口不变；新接入一律用 <code>/api/v1/*</code> + API Key</li>
-</ul>
-<h2>2. API Key（每用户、一面板一 Key）</h2>
-<ul>
-<li>登录后在个人中心「API 密钥」页自助新建：起名、勾权限，即可使用；也可改名、查看明文、轮换、吊销、删除自己的 Key。</li>
-<li>Key <strong>永久有效，默认不过期</strong>（可选用 <code>expires_at</code> 设过期），不走人机验证，与网页登录 24 小时 JWT 完全分开，机器可长期调用。</li>
-<li>明文<strong>加密存储，可多次查看</strong>：个人中心点「查看明文」并重新验证登录密码即可再次查看并复制，查看记审计日志。忘记不用重建。</li>
-<li>泄露处理：吊销或轮换后旧 Key <strong>立即失效</strong>；轮换生成新明文，调用方换新配置即可。</li>
-<li>一个应用一 Key：每个应用/脚本独立建 Key、独立权限、独立审计，互不影响；每账号最多 20 个有效 Key。</li>
-<li>权限范围：只能勾选你账号角色允许的权限，不能越角色开通；新建默认最小权限（只读文章+分类），按需勾选。需要更高权限请联系管理员。</li>
-<li>明文仅本人可查看，他人无法查看你的 Key 明文。</li>
-<li>调用方式（二选一）：请求头 <code>X-API-Key: fxk_...</code> 或 <code>Authorization: Bearer fxk_...</code>。Key 只放服务端（后端/环境变量），不要放前端 JS、不要进 git、不要发聊天。</li>
-<li>限流：每 Key 每小时 1200 次。</li>
-</ul>
-<h3>权限范围（scopes）</h3>
-<div class="tbl"><table><thead><tr><th>scope</th><th>说明</th><th>可开通角色</th><th>开通人</th></tr></thead><tbody>
-<tr><td>articles:read</td><td>读取文章</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>articles:write</td><td>创建/编辑文章（普通用户仅自己）</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>articles:delete</td><td>删除文章（普通用户仅自己）</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>categories:read</td><td>读取分类</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>media:read</td><td>读取媒体</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>media:upload</td><td>上传媒体到 R2</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>comments:read</td><td>读取评论</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>comments:write</td><td>发表评论</td><td>user/editor/admin</td><td>本人</td></tr>
-<tr><td>site:read</td><td>读取站点结构</td><td>user/editor/admin</td><td>本人</td></tr>
-</tbody></table></div>
-<h3>Key 管理接口</h3>
-<p>页面登录（JWT）或机器自助（API Key + 登录密码）均可管理自己的 Key：</p>
-<div class="tbl"><table><thead><tr><th>方法与路径</th><th>说明</th></tr></thead><tbody>
-<tr><td>GET /api/user/api-keys</td><td>我的 Key 列表（掩码）</td></tr>
-<tr><td>POST /api/user/api-keys</td><td>新建 {name, scopes[], expires_at?}，返回明文</td></tr>
-<tr><td>GET /api/user/api-keys/scopes</td><td>权限目录（含可勾选状态）</td></tr>
-<tr><td>POST /api/user/api-keys/:id/view</td><td>查看明文 {password}，记审计</td></tr>
-<tr><td>PUT /api/user/api-keys/:id</td><td>改名/改权限 {name, scopes}</td></tr>
-<tr><td>POST /api/user/api-keys/:id/rotate</td><td>轮换 {password}，旧 Key 立即失效</td></tr>
-<tr><td>POST /api/user/api-keys/:id/revoke</td><td>吊销 {password}，立即失效</td></tr>
-<tr><td>DELETE /api/user/api-keys/:id</td><td>删除 {password}，审计保留</td></tr>
-</tbody></table></div>
-<h2>3. 文章接口</h2>
-<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
-<tr><td>GET /api/v1/articles?status&amp;page&amp;pageSize&amp;category&amp;keyword</td><td>articles:read（已发布可公开读）</td><td>列表；非已发布普通用户仅看自己</td></tr>
-<tr><td>GET /api/v1/articles/:idOrSlug</td><td>articles:read</td><td>详情</td></tr>
-<tr><td>POST /api/v1/articles</td><td>articles:write</td><td>创建，支持指定 slug/幂等/dry-run</td></tr>
-<tr><td>POST /api/v1/articles/validate</td><td>articles:write</td><td>dry-run 校验报告，不落库</td></tr>
-<tr><td>PUT /api/v1/articles/:idOrSlug</td><td>articles:write</td><td>更新</td></tr>
-<tr><td>DELETE /api/v1/articles/:idOrSlug</td><td>articles:delete</td><td>删除（可 dry-run）</td></tr>
-</tbody></table></div>
-<p>创建入参：</p>
-<pre>{
-  &quot;title&quot;: &quot;富川福溪村百柱庙：120根木柱的看点&quot;,
-  &quot;slug&quot;: &quot;fuchuan-fuxicun-baizhumiao&quot;,
-  &quot;content&quot;: &quot;正文（Markdown/HTML 混排，服务端清理危险标签）&quot;,
-  &quot;excerpt&quot;: &quot;摘要&quot;,
-  &quot;cover_image&quot;: &quot;https://assets.fuxicun.top/images/articles/xxx-cover.jpg&quot;,
-  &quot;category_slug&quot;: &quot;architecture&quot;,
-  &quot;status&quot;: &quot;draft&quot;,
-  &quot;is_top&quot;: false,
-  &quot;comment_policy&quot;: &quot;open&quot;,
-  &quot;dry_run&quot;: false,
-  &quot;indexnow&quot;: true,
-  &quot;source_draft_id&quot;: 13
-}</pre>
-<p>规则：</p>
-<ul>
-<li><strong>指定 slug</strong>：小写字母/数字/连字符，≤80 字，非纯数字、非保留词；不传则按标题生成（机器发布建议必传英文 slug）。</li>
-<li><strong>分类</strong>：<code>category_slug</code> 或 <code>category_id</code> 二选一，传错直接 400，不静默无分类。</li>
-<li><strong>幂等查重 409</strong>：请求头 <code>Idempotency-Key: fx-draft-&lt;草稿id&gt;-&lt;内容哈希&gt;</code>。同幂等键同内容返回已有文章 <code>idempotent:true</code> 不重复建；同幂等键不同内容 409。同 slug 同内容幂等返回；同 slug 不同内容 409 并返回占用文章信息。</li>
-<li><strong>dry-run</strong>：<code>dry_run:true</code> 或 <code>?dry_run=1</code> 只校验不落库，返回 errors/warnings/规范化字段/外链图清单/slug 冲突。</li>
-<li>文章以草稿创建，发布由站方审核处理；普通用户 Key 不能直接发布。</li>
-<li><strong>预览防污染</strong>：yl 域名请求 published 返回 403 <code>preview_publish_blocked</code>，IndexNow 只返回 would_push 不真推送。</li>
-</ul>
-<h2>4. 分类 / 媒体 / 评论</h2>
-<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
-<tr><td>GET /api/v1/categories</td><td>categories:read</td><td>分类列表含文章数</td></tr>
-<tr><td>GET /api/v1/media?type&amp;page</td><td>media:read</td><td>媒体列表（普通用户仅自己上传）</td></tr>
-<tr><td>POST /api/v1/media/upload</td><td>media:upload</td><td>multipart file + 可选 filename_hint（如 <code>&lt;slug&gt;-cover</code>）、dry_run；图片 JPG/PNG/WebP/GIF ≤5MB，视频 MP4/WebM ≤100MB，校验文件头，返回官网 R2 地址</td></tr>
-<tr><td>GET /api/v1/comments?status&amp;article_id</td><td>comments:read</td><td>评论列表（无审核权限仅自己）</td></tr>
-<tr><td>GET/POST /api/v1/articles/:idOrSlug/comments</td><td>comments:read/write</td><td>文章评论列表/发表</td></tr>
-</tbody></table></div>
-<h2>5. 账号与公开接口</h2>
-<div class="tbl"><table><thead><tr><th>方法与路径</th><th>权限</th><th>说明</th></tr></thead><tbody>
-<tr><td>GET /api/v1/me</td><td>任意 Key</td><td>当前 Key 与账号、权限</td></tr>
-<tr><td>GET /api/v1/bootstrap</td><td>公开</td><td>配置/分类/导航/轮播合并</td></tr>
-<tr><td>GET /api/v1/health</td><td>公开</td><td>健康检查</td></tr>
-</tbody></table></div>
-<p>写接口普遍支持 dry-run（<code>dry_run:true</code> 或 <code>?dry_run=1</code>，上传用表单字段 <code>dry_run=1</code>）：只校验并返回 would_create/would_update/would_delete，不落库。</p>
+<style>
+.fxdoc{--green:#2d6a4f;--ink:#1f2937;--mut:#64748b;--line:#e5e7eb;--bg:#f8fafc;color:var(--ink);line-height:1.75;font-size:15px;overflow-wrap:break-word}
+.fxdoc *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.fxdoc a{color:#2456a6;text-decoration:none}.fxdoc a:hover{text-decoration:underline}
+.fxdoc .top{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.fxdoc h1{font-size:28px;line-height:1.3;margin:8px 0}
+.fxdoc h2{font-size:22px;margin:38px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+.fxdoc h3{font-size:17px;margin:22px 0 8px}
+.fxdoc code{background:#f1f5f9;padding:1px 6px;border-radius:6px;font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc .layout{display:flex;gap:0;align-items:stretch;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.fxdoc .toc{position:sticky;top:0;flex:0 0 264px;max-height:100vh;overflow:auto;background:var(--bg);border-right:1px solid var(--line);padding:14px 10px;font-size:13.5px;align-self:flex-start}
+.fxdoc .toc .toc-title{font-weight:700;padding:2px 10px 10px;color:var(--green)}
+.fxdoc .toc-group{border-top:1px solid var(--line)}
+.fxdoc .toc-group>button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:none;padding:11px 10px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
+.fxdoc .toc-group>button .chev{transition:transform .2s;color:var(--mut);font-size:12px}
+.fxdoc .toc-group.open>button .chev{transform:rotate(90deg)}
+.fxdoc .toc-items{display:none;padding:0 0 8px}
+.fxdoc .toc-group.open .toc-items{display:block}
+.fxdoc .toc-items a{display:block;padding:6px 10px 6px 18px;color:var(--mut);border-radius:8px;font-size:13px}
+.fxdoc .toc-items a:hover{background:#eef4f0;text-decoration:none}
+.fxdoc .toc-items a.on{background:#e6f2ea;color:var(--green);font-weight:700}
+.fxdoc .toc-items .mm{font-size:10.5px;font-weight:700;margin-right:6px}
+.fxdoc .main{flex:1;min-width:0;padding:6px 26px 30px}
+.fxdoc .panel{display:none}.fxdoc .panel.on{display:block}
+.fxdoc .panel>h2{margin-top:18px}
+.fxdoc .drawer-btn{display:none;margin:10px 0;background:var(--green);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-size:14px;cursor:pointer}
+.fxdoc .scrim{display:none}
+.fxdoc .card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0;background:#fff}
+.fxdoc .card h3{margin-top:0}
+.fxdoc .req{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+.fxdoc .m{font-weight:700;border-radius:6px;padding:1px 9px;color:#fff;font-size:12.5px;letter-spacing:.4px}
+.fxdoc .m-get{background:#1d7a4f}.fxdoc .m-post{background:#2456a6}.fxdoc .m-put{background:#b45309}.fxdoc .m-delete{background:#b91c1c}.fxdoc .m-patch{background:#7c3aed}
+.fxdoc .auth{display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:999px;padding:1px 11px;font-size:13px;margin:10px 0 2px}
+.fxdoc .tbl{overflow-x:auto}.fxdoc table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0}
+.fxdoc th,.fxdoc td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.fxdoc th{background:var(--bg);white-space:nowrap}
+.fxdoc .req-y{color:#b91c1c;font-weight:700}.fxdoc .req-n{color:var(--mut)}
+.fxdoc .codewrap{position:relative;margin:10px 0}
+.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc pre code{background:none;color:inherit;padding:0;font-size:13px;word-break:normal}
+.fxdoc .copybtn{position:absolute;top:8px;right:8px;background:#d8f3dc;color:#1b4332;border:1px solid #95d5b2;border-radius:8px;padding:3px 12px;font-size:12.5px;font-weight:600;cursor:pointer;z-index:2}
+.fxdoc .copybtn:hover{background:#2d6a4f;color:#fff;border-color:#2d6a4f}
+.fxdoc .langtabs{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap}
+.fxdoc .langtabs button{background:#d8f3dc;border:1px solid #95d5b2;border-bottom:none;border-radius:9px 9px 0 0;padding:5px 16px;font-size:13.5px;cursor:pointer;color:#1b4332;font-weight:600}
+.fxdoc .langtabs button:hover{background:#b7e4c7}
+.fxdoc .langtabs button.on{background:#2d6a4f;color:#fff;border-color:#2d6a4f;font-weight:700}
+.fxdoc .langpane{display:none}.fxdoc .langpane.on{display:block}
+.fxdoc .langpane .codewrap{margin-top:0}.fxdoc .langpane pre{border-radius:0 12px 12px 12px}
+.fxdoc .note{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin:12px 0}
+.fxdoc .tip{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;margin:12px 0}
+.fxdoc .steps li{margin:8px 0}
+.fxdoc .idx{font-size:13.5px}.fxdoc .idx td:first-child{white-space:nowrap}
+.fxdoc a:focus,.fxdoc button:focus{outline:none}.fxdoc a:focus-visible,.fxdoc button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 
-<h2>6. 公开只读 API（无需密钥，任意智能体可直接调用）</h2>
-<p>只想查公开内容、做搜索/问答/宣传抓取，不需要注册、不需要 Key，直接调用公开只读接口。严格只读，只返回<strong>已发布</strong>公开内容，草稿与账号信息永不返回。转载/引用请注明来源「福溪村官网」并附原文链接。限流每 IP 每小时 600 次，每页最多 50 条，支持跨域（CORS）。</p>
-<div class="tbl"><table><thead><tr><th>方法与路径</th><th>说明</th></tr></thead><tbody>
-<tr><td>GET /api/public/v1/articles?page&amp;pageSize&amp;category&amp;keyword&amp;sort</td><td>已发布文章列表/搜索（sort=latest/views/likes）</td></tr>
-<tr><td>GET /api/public/v1/articles/:slug</td><td>文章详情 JSON，含 content_html 与 content_markdown</td></tr>
-<tr><td>GET /api/public/v1/articles/:slug.md</td><td>文章 Markdown 纯文本，智能体抓取最方便（或详情加 ?format=markdown）</td></tr>
-<tr><td>GET /api/public/v1/search?q=火把节</td><td>全站搜索已发布文章（标题/摘要/正文）</td></tr>
-<tr><td>GET /api/public/v1/categories</td><td>分类列表含已发布文章数</td></tr>
-<tr><td>GET /api/public/v1/site</td><td>站点信息（名称/简介/联系方式/文章总数）</td></tr>
-<tr><td>GET /api/public/v1/sitemap</td><td>公开页面与文章 URL 清单（JSON，含每篇 Markdown 地址）</td></tr>
-<tr><td>GET /api/public/v1/openapi.json</td><td>公开版 OpenAPI 描述，可直接导入智能体/工具平台</td></tr>
-<tr><td>GET /llms.txt</td><td>AI 入口说明：站点简介、公开 API、主要页面与最新文章</td></tr>
-</tbody></table></div>
-<pre># 无需密钥，直接查
-curl "https://www.fuxicun.top/api/public/v1/search?q=百柱庙"
-curl "https://www.fuxicun.top/api/public/v1/articles?pageSize=5"
-curl "https://www.fuxicun.top/llms.txt"</pre>
-<p>需要写文章、上传、评论等操作时，再按上面第 2 节在个人中心新建 API Key 调用 <code>/api/v1/*</code>。</p>
-<h2>7. 示例</h2>
-<pre># 校验（dry-run）
-curl -X POST https://yl.fuxicun.top/api/v1/articles/validate \
-  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -H &quot;Content-Type: application/json&quot; \
-  -d &#x27;{&quot;title&quot;:&quot;测试草稿&quot;,&quot;slug&quot;:&quot;test-draft-example&quot;,&quot;content&quot;:&quot;正文&quot;,&quot;category_slug&quot;:&quot;travel-guide&quot;,&quot;status&quot;:&quot;draft&quot;}&#x27;
-
-# 建草稿（幂等）
-curl -X POST https://yl.fuxicun.top/api/v1/articles \
-  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -H &quot;Idempotency-Key: fx-draft-13-abc123&quot; \
-  -H &quot;Content-Type: application/json&quot; \
-  -d &#x27;{&quot;title&quot;:&quot;测试草稿&quot;,&quot;slug&quot;:&quot;test-draft-example&quot;,&quot;content&quot;:&quot;正文&quot;,&quot;category_slug&quot;:&quot;travel-guide&quot;,&quot;status&quot;:&quot;draft&quot;}&#x27;
-
-# 传图
-curl -X POST https://www.fuxicun.top/api/v1/media/upload \
-  -H &quot;X-API-Key: &lt;你的Key&gt;&quot; -F file=@cover.jpg -F filename_hint=test-draft-example-cover
-
-</pre>
-<h2>8. 安全说明</h2>
+.fxdoc .top{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding-bottom:2px}
+.fxdoc .top::-webkit-scrollbar{display:none}
+.fxdoc .top a{flex:0 0 auto;background:#eef4f0;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;color:var(--green)}
+.fxdoc .layout{border:none;border-radius:0;background:transparent}
+.fxdoc .card{border:none;border-radius:0;padding:0;margin:0;background:transparent}
+.fxdoc-public{margin:-24px -18px -64px}
+.fxdoc-public .layout{min-height:100vh}
+.fxdoc-public .toc{flex-basis:264px;background:linear-gradient(180deg,#2d6a4f,#1b4332);color:#fff;border-right:none;padding:0 0 18px;position:sticky;top:0;height:100vh}
+.fxdoc-public .toc-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.16)}
+.fxdoc-public .toc-brand b{display:block;font-size:18px;letter-spacing:.5px}
+.fxdoc-public .toc-brand span{font-size:12.5px;color:rgba(255,255,255,.72)}
+.fxdoc-public .toc-title{color:rgba(255,255,255,.55);font-size:12px;letter-spacing:2px;padding:16px 18px 6px}
+.fxdoc-public .toc-group{border-top:none}
+.fxdoc-public .toc-group>button{color:#fff;padding:12px 18px;border-left:3px solid transparent}
+.fxdoc-public .toc-group>button:hover{background:rgba(255,255,255,.1)}
+.fxdoc-public .toc-group.open>button{background:rgba(255,255,255,.14);border-left-color:#fff}
+.fxdoc-public .toc-group>button .chev{color:rgba(255,255,255,.7)}
+.fxdoc-public .toc-items{padding:2px 8px 10px}
+.fxdoc-public .toc-items a{color:rgba(255,255,255,.82);padding:7px 10px 7px 22px}
+.fxdoc-public .toc-items a:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public .toc-items a.on{background:rgba(255,255,255,.18);color:#fff}
+.fxdoc-public .toc-foot{margin-top:10px}
+.fxdoc-public .toc-front-link{display:flex;align-items:center;gap:10px;min-height:48px;margin:4px 10px 10px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden}
+.fxdoc-public .toc-front-link:hover{background:rgba(255,255,255,.12);text-decoration:none}
+.fxdoc-public .toc-foot-note{padding:16px;font-size:12px;color:rgba(255,255,255,.4);text-align:center;border-top:1px solid rgba(255,255,255,.1);white-space:nowrap}
+.fxdoc-public .main{padding:0 34px 48px;background:#fff;max-width:980px}
+.fxdoc-public .doc-head{position:sticky;top:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:16px 0 10px;border-bottom:1px solid var(--line);z-index:50;margin-bottom:6px}
+.fxdoc-public h1{font-size:24px;margin:6px 0 4px}
+.fxdoc-public .doc-head p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.6}
+.fxdoc .collapse-btn{display:none}
+@media(min-width:981px){.fxdoc-public .collapse-btn{display:inline-block;background:none;border:1px solid var(--line);border-radius:8px;padding:3px 12px;cursor:pointer;color:var(--green);font-size:13px}.fxdoc-public.toc-collapsed .toc{display:none}}
+@media(max-width:980px){.fxdoc-public{margin:-24px -18px -64px}.fxdoc-public .toc{width:272px;background:linear-gradient(180deg,#2d6a4f,#1b4332)}.fxdoc-public .main{padding:0 16px 40px}.fxdoc-public h1{font-size:20px}.fxdoc .top{font-size:12.5px;gap:8px}.fxdoc .top a{padding:2px 10px}}
+@media(max-width:980px){.fxdoc .drawer-btn{display:inline-block}.fxdoc .toc{position:fixed;left:0;top:0;bottom:0;width:280px;max-height:none;z-index:300;transform:translateX(-105%);transition:transform .25s;box-shadow:2px 0 18px rgba(0,0,0,.18);background:#fff}.fxdoc .toc.open{transform:none}.fxdoc .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:290}.fxdoc .scrim.on{display:block}.fxdoc .main{padding:6px 16px 26px}.fxdoc h1{font-size:23px}.fxdoc .card{padding:14px}}
+/* docs7 深绿目录侧栏仅公开页（用户中心/管理员嵌入文档保持浅色抽屉+目录按钮，用户2027-01-02纠正）。
+   必须排在上面通用抽屉 background:#fff 之后且选择器权重更高，否则手机抽屉被白底覆盖、白字不可见（只剩绿色「目录」二字）。 */
+.fxdoc-public .layout>.toc{background:#2d6a4f;color:#fff;border-right:none;padding:0 0 18px}
+.fxdoc-public .layout>.toc .toc-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.15)}
+.fxdoc-public .layout>.toc .toc-brand b{display:block;font-size:18px;letter-spacing:.5px;color:#fff}
+.fxdoc-public .layout>.toc .toc-brand span{font-size:12.5px;color:rgba(255,255,255,.72)}
+.fxdoc-public .layout>.toc .toc-title{color:rgba(255,255,255,.5);font-size:12px;letter-spacing:2px;padding:16px 18px 6px}
+.fxdoc-public .layout>.toc .toc-group{border-top:none}
+.fxdoc-public .layout>.toc .toc-group>button{color:rgba(255,255,255,.92);padding:12px 18px;border-left:3px solid transparent}
+.fxdoc-public .layout>.toc .toc-group>button:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public .layout>.toc .toc-group.open>button{background:rgba(255,255,255,.15);border-left-color:#fff;color:#fff}
+.fxdoc-public .layout>.toc .toc-group>button .chev{color:rgba(255,255,255,.7)}
+.fxdoc-public .layout>.toc .toc-items{padding:2px 8px 10px}
+.fxdoc-public .layout>.toc .toc-items a{color:rgba(255,255,255,.8);padding:7px 10px 7px 22px}
+.fxdoc-public .layout>.toc .toc-items a:hover{background:rgba(255,255,255,.1);color:#fff;text-decoration:none}
+.fxdoc-public .layout>.toc .toc-items a.on{background:rgba(255,255,255,.18);color:#fff;font-weight:700}
+.fxdoc-public .layout>.toc .toc-items .mm{color:#a7f3d0!important}
+@media(max-width:980px){.fxdoc-public .layout>.toc{background:#2d6a4f;color:#fff;width:272px;height:100dvh;overflow-y:auto;padding:0 0 18px}}
+/* docs6/docs7 公开页与用户中心同款框架：顶部状态栏（☰+标题+右侧logo）+左侧绿色导航栏（目录），
+   桌面侧栏常驻、顶栏在侧栏右侧，☰折叠侧栏；手机侧栏抽屉、顶栏通栏，☰展开。 */
+.fxdoc-public{margin:0}
+.fxdoc-public .pub-topbar{position:fixed;top:0;left:240px;right:0;height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;z-index:400;transition:left .25s}
+.fxdoc-public .pub-topbar__left{display:flex;align-items:center;gap:16px;min-width:0}
+.fxdoc-public .pub-toggle{background:none;border:none;font-size:20px;cursor:pointer;padding:4px 8px;border-radius:8px;color:var(--ink);line-height:1}
+.fxdoc-public .pub-toggle:hover{background:#eef4f0}
+.fxdoc-public .pub-topbar__title{font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
+.fxdoc-public .pub-topbar__logo{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--line);display:block}
+.fxdoc-public .layout{display:block;min-height:100vh}
+.fxdoc-public .layout>.toc{position:fixed;top:0;left:0;bottom:0;width:240px;height:100dvh;overflow-y:auto;overflow-x:hidden;z-index:500;transition:transform .25s}
+.fxdoc-public .layout>.toc .toc-brand{display:flex;align-items:center;gap:10px;padding:20px 16px}
+.fxdoc-public .layout>.toc .toc-brand img{width:28px;height:28px;border-radius:50%;flex:0 0 auto}
+.fxdoc-public .layout>.toc .toc-brand b{font-size:18px}
+.fxdoc-public .main{margin-left:240px;padding:88px 34px 48px;background:#fff;max-width:none;transition:margin-left .25s}
+.fxdoc-public .doc-head{top:64px}
+.fxdoc-public.toc-collapsed .layout>.toc{transform:translateX(-105%)}
+.fxdoc-public.toc-collapsed .main{margin-left:0}
+.fxdoc-public.toc-collapsed .pub-topbar{left:0}
+@media(max-width:980px){
+.fxdoc-public .pub-topbar{left:0;padding:0 16px}
+.fxdoc-public .layout>.toc{width:272px;transform:translateX(-105%);box-shadow:2px 0 18px rgba(0,0,0,.18)}
+.fxdoc-public .layout>.toc.open{transform:none}
+.fxdoc-public .main{margin-left:0;padding:80px 16px 40px}
+.fxdoc-public .scrim{z-index:490}
+}
+/* docs8 左栏固定全高+目录独立滚动+访问前台钉栏底（用户2027-01-02截图：访问前台跑上面、
+   快速滑动左栏底部上滑留白）。根因：公开页整栏 overflow-y:auto 且 toc-foot 跟在目录后流式排版；
+   手机地址栏伸缩时 100vh/固定栏重绘滞后。改：栏高 100vh 回退 100dvh、栏本身不滚动，
+   品牌/标题/栏底固定，中间 .toc-scroll 独立滚动并阻断滚动链。 */
+.fxdoc .toc-scroll{min-height:0}
+.fxdoc-public .layout>.toc{display:flex;flex-direction:column;height:100vh;height:100dvh;bottom:auto;overflow:hidden;overscroll-behavior:contain;padding:0}
+.fxdoc-public .layout>.toc .toc-brand,.fxdoc-public .layout>.toc .toc-title{flex-shrink:0}
+.fxdoc-public .layout>.toc .toc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.fxdoc-public .layout>.toc .toc-foot{flex-shrink:0;margin-top:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:980px){
+.fxdoc .toc{height:100vh;height:100dvh;bottom:auto;overscroll-behavior:contain}
+.fxdoc-public .layout>.toc{height:100vh;height:100dvh;overflow:hidden;padding:0}
+}
+/* docs9 公开页推挤式侧栏（用户2027-01-02截图：像用户中心嵌入式，电脑默认显示侧栏、
+   收起留小边条提示，展开/收起内容跟着动；不要完全隐藏+展开遮挡内容）。
+   桌面展开240px↔收起64px小边条（logo+›展开提示+🌐），内容margin与顶栏left同步动画；
+   手机展开240px推挤内容右移（无遮罩不遮挡）↔收起48px小边条，默认收起小边条。
+   用户中心/管理员嵌入文档不动（.fxdoc-public 限定）。底部访问前台钉底保留。 */
+.fxdoc-public .scrim{display:none!important}
+.fxdoc-public .layout>.toc{width:240px;transform:none!important;box-shadow:none;transition:width .25s ease}
+.fxdoc-public .main{margin-left:240px;min-width:0;transition:margin-left .25s ease}
+.fxdoc-public .pub-topbar{left:240px;transition:left .25s ease}
+.fxdoc-public .toc-rail{display:none}
+.fxdoc-public.toc-collapsed .layout>.toc{width:64px;cursor:pointer}
+.fxdoc-public.toc-collapsed .main{margin-left:64px}
+.fxdoc-public.toc-collapsed .pub-topbar{left:64px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand{justify-content:center;padding:20px 0 16px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand div,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-title,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-foot-note,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link span{display:none}
+.fxdoc-public.toc-collapsed .toc-rail{flex:1 1 auto;display:flex;align-items:center;justify-content:center;background:none;border:none;color:rgba(255,255,255,.85);font-size:30px;cursor:pointer;padding:0;width:100%}
+.fxdoc-public.toc-collapsed .toc-rail:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{justify-content:center;margin:4px 8px 12px;padding:0;gap:0}
+@media(max-width:980px){
+.fxdoc-public .layout>.toc{width:240px;transform:none!important;box-shadow:none}
+.fxdoc-public .main{margin-left:240px;padding:80px 16px 40px}
+.fxdoc-public .pub-topbar{left:240px;padding:0 16px}
+.fxdoc-public.toc-collapsed .layout>.toc{width:48px}
+.fxdoc-public.toc-collapsed .main{margin-left:48px}
+.fxdoc-public.toc-collapsed .pub-topbar{left:48px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand img{width:24px;height:24px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{margin:4px 5px 12px;min-height:42px}
+}
+/* docs10 用户中心/管理员文档目录抽屉高度自适应（用户2027-01-02截图：展开框全高白框太长）。
+   仅非公开页：抽屉高度 fit-content 随展开/收起一级菜单动态增减，不再 top+bottom 撑满全屏；
+   最大高度限在屏内（100dvh-24px），超出内部滚动；圆角+阴影。公开页侧栏不动。 */
+@media(max-width:980px){
+.fxdoc:not(.fxdoc-public) .toc{top:12px;bottom:auto;height:fit-content;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(15,23,42,.22);padding:12px 10px}
+}
+/* docs11 公开页手机端浮层抽屉（用户2027-01-02截图纠正）：模拟用户中心手机样式——
+   侧栏默认完全隐藏，顶部☰滑出绿色目录浮在内容上面+遮罩，选项目自动收起；
+   内容全宽自适应不被推挤变窄。桌面(>980px)推挤常驻↔64px小边条保留不变。 */
+@media(max-width:980px){
+.fxdoc-public .layout>.toc{width:min(280px,84vw);transform:translateX(-105%)!important;transition:transform .25s ease;box-shadow:2px 0 18px rgba(0,0,0,.22);z-index:500}
+.fxdoc-public.toc-open-mobile .layout>.toc{transform:none!important}
+.fxdoc-public .main,.fxdoc-public.toc-collapsed .main{margin-left:0;padding:80px 16px 40px}
+.fxdoc-public .pub-topbar,.fxdoc-public.toc-collapsed .pub-topbar{left:0;padding:0 16px}
+.fxdoc-public .scrim{display:none!important;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:490}
+.fxdoc-public.toc-open-mobile .scrim{display:block!important}
+.fxdoc-public .toc-rail{display:none!important}
+.fxdoc-public.toc-collapsed .layout>.toc{width:min(280px,84vw)}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand{justify-content:flex-start;padding:20px 16px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand div,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-title,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-foot-note,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link span{display:block}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll{display:block}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{justify-content:flex-start;margin:4px 10px 10px;padding:0 12px;gap:10px;min-height:48px}
+}
+</style>
+<div class="fxdoc fxdoc-public">
+<header class="pub-topbar"><div class="pub-topbar__left"><button type="button" class="pub-toggle" aria-label="展开或收起目录">☰</button><span class="pub-topbar__title">公开 API 文档</span></div><a href="/" title="返回福溪村官网首页"><img class="pub-topbar__logo" src="/images/logo/logo-icon.svg" alt="福溪村官网"></a></header>
+<div class="scrim"></div>
+<div class="layout">
+<nav class="toc">
+<div class="toc-brand"><img src="/images/logo/logo-icon.svg" alt=""><div><b>福溪村官网</b><span>公开 API 文档</span></div></div>
+<div class="toc-title">目录</div>
+<button type="button" class="toc-rail" aria-label="展开目录" title="展开目录">›</button>
+<div class="toc-scroll">
+<div class="toc-group open" data-group="开始使用"><button type="button">开始使用<span class="chev">›</span></button><div class="toc-items">
+<a href="#quickstart" data-panel="quickstart" class="on">快速上手</a>
+<a href="#base" data-panel="base">基础约定</a>
+<a href="#troubleshoot" data-panel="troubleshoot">常见报错排查</a>
+</div></div>
+<div class="toc-group" data-group="公开只读 API（免 Key）"><button type="button">公开只读 API（免 Key）<span class="chev">›</span></button><div class="toc-items">
+<a href="#ep-get-api-public-v1" data-panel="ep-get-api-public-v1"><span class="mm" style="color:#1d7a4f">GET</span>公开 API 入口索引</a>
+<a href="#ep-get-api-public-v1-site" data-panel="ep-get-api-public-v1-site"><span class="mm" style="color:#1d7a4f">GET</span>站点信息</a>
+<a href="#ep-get-api-public-v1-categories" data-panel="ep-get-api-public-v1-categories"><span class="mm" style="color:#1d7a4f">GET</span>分类列表（公开）</a>
+<a href="#ep-get-api-public-v1-articles" data-panel="ep-get-api-public-v1-articles"><span class="mm" style="color:#1d7a4f">GET</span>已发布文章列表 / 关键词搜索</a>
+<a href="#ep-get-api-public-v1-articles-slug" data-panel="ep-get-api-public-v1-articles-slug"><span class="mm" style="color:#1d7a4f">GET</span>文章详情（JSON）</a>
+<a href="#ep-get-api-public-v1-articles-slug-md" data-panel="ep-get-api-public-v1-articles-slug-md"><span class="mm" style="color:#1d7a4f">GET</span>文章 Markdown 纯文本</a>
+<a href="#ep-get-api-public-v1-search" data-panel="ep-get-api-public-v1-search"><span class="mm" style="color:#1d7a4f">GET</span>全站搜索已发布文章</a>
+<a href="#ep-get-api-public-v1-search-all" data-panel="ep-get-api-public-v1-search-all"><span class="mm" style="color:#1d7a4f">GET</span>全站分组搜索（文章/图片/视频/分类/页面）</a>
+<a href="#ep-get-api-public-v1-sitemap" data-panel="ep-get-api-public-v1-sitemap"><span class="mm" style="color:#1d7a4f">GET</span>公开 URL 清单（JSON sitemap）</a>
+<a href="#ep-get-api-public-v1-openapi-json" data-panel="ep-get-api-public-v1-openapi-json"><span class="mm" style="color:#1d7a4f">GET</span>公开版 OpenAPI 描述</a>
+<a href="#ep-get-llms-txt" data-panel="ep-get-llms-txt"><span class="mm" style="color:#1d7a4f">GET</span>AI 入口说明 llms.txt</a>
+</div></div>
+</div>
+<div class="toc-foot"><a href="/" class="toc-front-link" title="打开前台首页">🌐<span>访问前台</span></a><div class="toc-foot-note">福溪村公开 API 文档</div></div>
+</nav>
+<div class="main">
+<div class="doc-head"><div class="top"><a href="/">← 返回福溪村官网首页</a><a href="/llms.txt">AI 入口 llms.txt</a><a href="/api/public/v1/openapi.json">OpenAPI 描述</a><a href="/api/public/v1/">公开 API 入口</a></div><h1>公开 API 文档</h1><p>面向智能体与开发者：全站已发布公开内容免 Key 直接查（文章、搜索、分类、站点、Markdown 纯文本），支持跨域。左侧选分类、点接口，右侧只显示该接口的说明与 curl/PHP/Python/JavaScript 示例。转载引用请注明来源「福溪村官网」并附原文链接。</p></div>
+<div class="panel on" data-panel="quickstart" data-group="开始使用">
+<h2>快速上手（免 Key）</h2>
+<p>公开 API <strong>不用注册、不用 Key</strong>，任何智能体与程序直接调用，支持跨域。先搜一下试试：</p>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/search?q=%E7%99%BE%E6%9F%B1%E5%BA%99"</code></pre></div>
+<p>返回已发布文章列表。查全文用文章详情接口，或打开 <code>.md</code> 纯文本版方便智能体抓取；站点 AI 入口是 <a href="/llms.txt">/llms.txt</a>，机器可读描述是 <a href="/api/public/v1/openapi.json">OpenAPI</a>。转载引用请注明来源「福溪村官网」并附原文链接。需要发草稿、传图等写操作，请登录后到个人中心开发者文档用自己的 Key 调用。</p>
+</div>
+<div class="panel" data-panel="base" data-group="开始使用">
+<h2 id="base">基础约定</h2>
 <ul>
-<li>Key 哈希校验 + 明文加密存储；轮换 Key 即可生成新明文。</li>
-<li>每次建/看/改/轮换/吊销/删 Key 与 API 写操作都记审计日志。</li>
-<li>账号被禁用或降权后，Key 对应权限立即按最新角色判定，不等过期。</li>
-<li>正文经服务端清理危险标签与脚本链接；上传校验类型、大小与文件头。</li>
+<li>正式地址：<code>https://www.fuxicun.top</code>（本文示例全部用正式域名）；预览地址：<code>https://yl.fuxicun.top</code>，路径相同。yl 与正式<strong>共用同一数据库/存储</strong>，预览禁止真发布，只允许草稿与 dry-run 联调，测试数据用完清理。</li>
+<li>请求：JSON 用 <code>Content-Type: application/json</code>；上传用 <code>multipart/form-data</code>，文件字段名 <code>file</code>，不要手动写 boundary。</li>
+<li>响应外壳（公开 OpenAPI 与 Markdown/llms.txt 纯文本除外）：<code>{"success": true, "data": …, "message": "操作成功"}</code>；失败 <code>success:false</code>、<code>data</code> 多为 null 或含 <code>code</code>/<code>errors</code> 详情、<code>message</code> 是中文原因。列表 <code>data: {list, total, page, pageSize, totalPages}</code>。</li>
+<li>鉴权：带 Key 的接口在请求头放 <code>X-API-Key: fxk_你的Key</code>，或 <code>Authorization: Bearer fxk_你的Key</code>，二选一。Key 只放服务端，不要放前端 JS（公开只读 API 才支持浏览器跨域直调）。</li>
+<li>限流：每 Key 每小时 1200 次；公开只读 API 每 IP 每小时 600 次、每页最多 50 条，响应头 <code>X-RateLimit-*</code> 给剩余额度。</li>
+<li>分页：<code>page</code> 从 1 开始；Key 接口 <code>pageSize</code> 默认 20 最大 100，公开接口默认 10 最大 50。</li>
+<li>dry-run：写接口普遍支持 <code>"dry_run": true</code> 或 query <code>?dry_run=1</code>（上传用表单字段 <code>dry_run=1</code>），只校验返回 would_create/would_update/would_delete，不落库。联调先 dry-run。</li>
+<li>幂等：建文章带请求头 <code>Idempotency-Key</code> 防重复提交；同键同内容返回已有文章，同键不同内容 409。</li>
+
 </ul>
-</body>
+<p>公开 API 全部免 Key、只读、仅返回已发布公开内容，写方法返回 405。</p>
+<h3>通用错误码</h3>
+<div class="tbl"><table><thead><tr><th>状态码</th><th>含义</th><th>先查什么</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功（校验类接口不通过也可能 200，看 data.valid/errors）</td><td>—</td></tr><tr><td><code>400</code></td><td>参数错误</td><td>message 与 data.errors 逐条对照参数表</td></tr><tr><td><code>401</code></td><td>Key 缺失/格式错/无效/已吊销/已过期，或未登录</td><td>请求头名 X-API-Key、占位符是否换成真 Key、Key 是否被吊销</td></tr><tr><td><code>403</code></td><td>无权限：scope 未开通、越角色、预览真发布、敏感项拒绝</td><td>先调 /api/v1/me 看 scopes，再回个人中心补勾权限</td></tr><tr><td><code>404</code></td><td>资源不存在（未发布文章在公开接口也 404）</td><td>id/slug 是否写对、文章是否已发布</td></tr><tr><td><code>405</code></td><td>公开 API 用了写方法</td><td>公开 API 只支持 GET/HEAD/OPTIONS</td></tr><tr><td><code>409</code></td><td>冲突：slug/幂等键/唯一键占用、已吊销查看明文等</td><td>看 data.code 与 data.existing</td></tr><tr><td><code>429</code></td><td>限流</td><td>降低频率；公开接口看 Retry-After 等待</td></tr><tr><td><code>500</code></td><td>服务端错误</td><td>稍后重试；持续出现把时间与接口反馈给站方</td></tr></tbody></table></div>
+</div>
+<div class="panel" data-panel="ep-get-api-public-v1" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1">
+<h3>公开 API 入口索引</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>返回公开只读 API 的名称、文档地址、OpenAPI 地址与全部端点清单，第一次接入先调它确认地址没写错。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "name": "福溪村官网公开只读 API",
+    "version": "v1",
+    "auth": "无需密钥",
+    "docs": "https://www.fuxicun.top/api-docs.html",
+    "openapi": "https://www.fuxicun.top/api/public/v1/openapi.json",
+    "llms_txt": "https://www.fuxicun.top/llms.txt",
+    "endpoints": [
+      "https://www.fuxicun.top/api/public/v1/site",
+      "https://www.fuxicun.top/api/public/v1/articles"
+    ],
+    "rate_limit": "每 IP 每小时 600 次",
+    "license": "转载/引用请注明来源「福溪村官网」并附原文链接"
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-site" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-site">
+<h3>站点信息</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/site</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>站点名称、简介、关键词、联系方式、已发布文章总数。只返回白名单配置项，敏感配置永不返回。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "name": "福溪村",
+    "description": "福溪村位于广西贺州市富川瑶族自治县朝东镇……",
+    "keywords": "福溪村,百柱庙,潇贺古道",
+    "url": "https://www.fuxicun.top",
+    "contact": {
+      "email": "www@fuxicun.top",
+      "phone": null,
+      "address": "广西贺州市富川瑶族自治县朝东镇福溪村"
+    },
+    "icp_number": null,
+    "copyright": "© 2026 福溪村 All Rights Reserved.",
+    "published_articles": 22,
+    "api": "https://www.fuxicun.top/api/public/v1",
+    "llms_txt": "https://www.fuxicun.top/llms.txt",
+    "sitemap": "https://www.fuxicun.top/sitemap.xml"
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/site"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/site';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/site"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/site";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-categories" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-categories">
+<h3>分类列表（公开）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/categories</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>全部分类及各自已发布文章数，每项带该分类文章列表的直达地址 articles_url。拿 category slug 去筛文章列表。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": [
+    {
+      "id": 2,
+      "name": "古建筑",
+      "slug": "architecture",
+      "description": "",
+      "article_count": 4,
+      "articles_url": "https://www.fuxicun.top/api/public/v1/articles?category=architecture"
+    }
+  ],
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/categories"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/categories';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/categories"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/categories";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-articles" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles">
+<h3>已发布文章列表 / 关键词搜索</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>只返回已发布文章摘要（不含正文）。keyword 同时匹配标题/摘要/正文；category 按分类 slug 筛选；sort 控制排序。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1（最大 1000）</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 10，最大 50</td></tr><tr><td><code>category</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>分类 slug，如 architecture（先调分类列表拿）</td></tr><tr><td><code>keyword</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>关键词，匹配标题/摘要/正文，最长 100 字；别名 q 也可</td></tr><tr><td><code>q</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>keyword 的别名，二者传一个即可</td></tr><tr><td><code>sort</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>latest 最新（默认，置顶优先）/ views 浏览量 / likes 点赞量；传其它值按 latest 处理</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 22,
+        "title": "富川福溪村新动态：潇贺古道成文旅大会观摩线路，通关文牒怎么玩",
+        "slug": "fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "excerpt": "摘要……",
+        "cover_image": "https://www.fuxicun.top/cdn/images/articles/xxx-cover.jpg",
+        "category": {
+          "name": "村内新闻",
+          "slug": "village-news"
+        },
+        "author": "福溪村",
+        "views": 128,
+        "likes": 3,
+        "is_top": false,
+        "published_at": "2027-01-01 21:33:40",
+        "updated_at": "2027-01-01 21:33:40",
+        "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "api_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "markdown_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md"
+      }
+    ],
+    "total": 6,
+    "page": 1,
+    "pageSize": 5,
+    "totalPages": 2
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<div class="note">中文关键词放进 URL 前要做 URL 编码（示例里「百柱庙」已编码）；用 requests/fetch 传 params 时库会自动编码。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/articles?page=1&amp;pageSize=5&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/articles?page=1&amp;pageSize=5&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/articles?page=1&amp;pageSize=5&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/articles?page=1&amp;pageSize=5&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-articles-slug" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles-slug">
+<h3>文章详情（JSON）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles/:slug</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>已发布文章详情：摘要字段 + content_html（清理过的 HTML 正文）+ content_markdown（Markdown 正文）。:slug 也可传数字文章 id。草稿/待审文章一律 404，与不存在无区别。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>slug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 slug（列表接口每项的 slug 字段）；纯数字时按文章 id 查</td></tr><tr><td><code>format</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>json（默认）/ markdown；传 markdown 时直接返回 Markdown 纯文本，等同 .md 接口</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>404</code></td><td>文章不存在或未发布（草稿也返回 404）</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 22,
+    "title": "富川福溪村新动态：潇贺古道成文旅大会观摩线路，通关文牒怎么玩",
+    "slug": "fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+    "excerpt": "摘要……",
+    "cover_image": "https://www.fuxicun.top/cdn/images/articles/xxx-cover.jpg",
+    "category": {
+      "name": "村内新闻",
+      "slug": "village-news"
+    },
+    "author": "福溪村",
+    "views": 128,
+    "likes": 3,
+    "is_top": false,
+    "published_at": "2027-01-01 21:33:40",
+    "updated_at": "2027-01-01 21:33:40",
+    "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+    "api_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+    "markdown_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md",
+    "content_html": "&lt;p&gt;正文 HTML……&lt;/p&gt;",
+    "content_markdown": "正文 Markdown……"
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-articles-slug-md" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles-slug-md">
+<h3>文章 Markdown 纯文本</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles/:slug.md</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>返回 text/markdown 纯文本：标题、摘要、来源/分类/作者/时间、封面图、正文、转载注明。给智能体抓取、喂知识库最方便。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>slug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 slug，后面固定加 .md</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>404</code></td><td>文章不存在或未发布</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code># 富川福溪村新动态：潇贺古道成文旅大会观摩线路，通关文牒怎么玩
+
+&gt; 摘要……
+
+- 来源：福溪村官网 https://www.fuxicun.top/articles/…
+- 分类：村内新闻
+
+正文 Markdown……
+
+---
+本文来自福溪村官网，转载/引用请注明来源并附原文链接。</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.text());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-search" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-search">
+<h3>全站搜索已发布文章</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/search</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>按关键词搜已发布文章（标题/摘要/正文），返回结构与文章列表相同。q 必填，缺了返回 400。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>q</code></td><td>query</td><td>string</td><td><span class="req-y">必填</span></td><td>搜索关键词，最长 100 字；别名 keyword 也可</td></tr><tr><td><code>keyword</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>q 的别名，二者传一个即可</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1（最大 1000）</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 10，最大 50</td></tr><tr><td><code>category</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>再按分类 slug 缩小范围</td></tr><tr><td><code>sort</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>latest（默认）/ views / likes</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>缺少搜索关键词 q</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 22,
+        "title": "富川福溪村新动态：潇贺古道成文旅大会观摩线路，通关文牒怎么玩",
+        "slug": "fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "excerpt": "摘要……",
+        "cover_image": "https://www.fuxicun.top/cdn/images/articles/xxx-cover.jpg",
+        "category": {
+          "name": "村内新闻",
+          "slug": "village-news"
+        },
+        "author": "福溪村",
+        "views": 128,
+        "likes": 3,
+        "is_top": false,
+        "published_at": "2027-01-01 21:33:40",
+        "updated_at": "2027-01-01 21:33:40",
+        "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "api_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+        "markdown_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md"
+      }
+    ],
+    "total": 10,
+    "page": 1,
+    "pageSize": 10,
+    "totalPages": 1
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/search?q=%E7%81%AB%E6%8A%9C%E8%8A%82&amp;page=1&amp;pageSize=10"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/search?q=%E7%81%AB%E6%8A%9C%E8%8A%82&amp;page=1&amp;pageSize=10';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/search?q=%E7%81%AB%E6%8A%9C%E8%8A%82&amp;page=1&amp;pageSize=10"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/search?q=%E7%81%AB%E6%8A%9C%E8%8A%82&amp;page=1&amp;pageSize=10";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-search-all" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-search-all">
+<h3>全站分组搜索（文章/图片/视频/分类/页面）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/search/all</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>站内搜索框同款接口：一次返回文章、图片、视频、分类、页面五组结果，只含已发布公开内容。图片靠图注/alt/所属文章匹配，视频靠媒体库文件名/正文视频/所属文章匹配（无字幕索引）。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>q</code></td><td>query</td><td>string</td><td><span class="req-y">必填</span></td><td>搜索关键词，可空格分多个词（最多取前 5 个词，任一命中即返回）；别名 keyword</td></tr><tr><td><code>keyword</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>q 的别名</td></tr><tr><td><code>limit</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每组最多返回条数，默认 10，最大 20</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>缺少搜索关键词 q</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "keyword": "百柱庙",
+    "total": 18,
+    "groups": {
+      "articles": [
+        {
+          "id": 22,
+          "title": "富川福溪村新动态：潇贺古道成文旅大会观摩线路，通关文牒怎么玩",
+          "slug": "fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+          "excerpt": "摘要……",
+          "cover_image": "https://www.fuxicun.top/cdn/images/articles/xxx-cover.jpg",
+          "category": {
+            "name": "村内新闻",
+            "slug": "village-news"
+          },
+          "author": "福溪村",
+          "views": 128,
+          "likes": 3,
+          "is_top": false,
+          "published_at": "2027-01-01 21:33:40",
+          "updated_at": "2027-01-01 21:33:40",
+          "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+          "api_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie",
+          "markdown_url": "https://www.fuxicun.top/api/public/v1/articles/fuchuan-fuxicun-xiaohe-gudao-guanmo-xianlu-tongguan-wendie.md",
+          "snippet": "……百柱庙……"
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://assets.fuxicun.top/images/articles/xxx.jpg",
+          "caption": "百柱庙",
+          "article_title": "……",
+          "url": "https://www.fuxicun.top/articles/…"
+        }
+      ],
+      "videos": [
+        {
+          "video_url": "https://assets.fuxicun.top/videos/xxx.mp4",
+          "title": "……",
+          "article_title": null,
+          "url": "https://www.fuxicun.top/articles/…"
+        }
+      ],
+      "categories": [
+        {
+          "name": "古建筑",
+          "slug": "architecture",
+          "description": "",
+          "article_count": 4,
+          "url": "https://www.fuxicun.top/articles?category=architecture"
+        }
+      ],
+      "pages": [
+        {
+          "title": "古村风貌",
+          "url": "https://www.fuxicun.top/scenery",
+          "snippet": "古村风貌 百柱庙 门楼……"
+        }
+      ]
+    },
+    "counts": {
+      "articles": 6,
+      "images": 10,
+      "videos": 0,
+      "categories": 0,
+      "pages": 2
+    }
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<div class="note">counts.articles 是命中文章总数（最多统计 60 篇），groups.articles 只截取 limit 条；其余组 counts 与返回条数一致。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/search/all?q=%E7%99%BE%E6%9F%B1%E5%BA%99&amp;limit=10"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/search/all?q=%E7%99%BE%E6%9F%B1%E5%BA%99&amp;limit=10';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/search/all?q=%E7%99%BE%E6%9F%B1%E5%BA%99&amp;limit=10"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/search/all?q=%E7%99%BE%E6%9F%B1%E5%BA%99&amp;limit=10";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-sitemap" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-sitemap">
+<h3>公开 URL 清单（JSON sitemap）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/sitemap</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>主要页面 + 全部已发布文章（最多 500 篇）的 URL 清单，每篇带 Markdown 地址。做全站抓取/建索引先调它。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "total": 33,
+    "list": [
+      {
+        "url": "https://www.fuxicun.top/",
+        "type": "page"
+      },
+      {
+        "url": "https://www.fuxicun.top/articles/…",
+        "title": "文章标题",
+        "type": "article",
+        "published_at": "2027-01-01 21:33:40",
+        "updated_at": "2027-01-01 21:33:40",
+        "markdown_url": "https://www.fuxicun.top/api/public/v1/articles/….md"
+      }
+    ]
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/sitemap"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/sitemap';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/sitemap"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/sitemap";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-public-v1-openapi-json" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-openapi-json">
+<h3>公开版 OpenAPI 描述</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/openapi.json</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>OpenAPI 3.0.3 描述（裸 JSON，不带 success/data 外壳），可直接导入智能体/工具平台生成调用。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "福溪村官网公开只读 API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://www.fuxicun.top/api/public/v1"
+    }
+  ],
+  "paths": {
+    "/articles": {
+      "get": {
+        "summary": "已发布文章列表/搜索"
+      }
+    }
+  }
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/openapi.json"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/public/v1/openapi.json';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/public/v1/openapi.json"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/public/v1/openapi.json";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-llms-txt" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-llms-txt">
+<h3>AI 入口说明 llms.txt</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/llms.txt</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>纯文本：站点简介、公开 API 清单、主要页面、分类与最新文章（最多 50 篇，含 Markdown 地址）。智能体冷启动先读它。别名地址 /api/public/v1/llms.txt 内容相同。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>405</code></td><td>公开 API 只读，仅支持 GET/HEAD/OPTIONS，用 POST/PUT/DELETE 会返回 405</td></tr><tr><td><code>429</code></td><td>每 IP 每小时超过 600 次；响应头 X-RateLimit-* 给出剩余额度，Retry-After 给出重试等待秒数</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code># 福溪村官网
+
+&gt; 广西贺州市富川瑶族自治县朝东镇福溪村官方网站……
+
+## 公开只读 API（无需密钥，任意智能体可直接调用）
+
+- 文章列表/搜索：GET https://www.fuxicun.top/api/public/v1/articles?page=1&amp;pageSize=10&amp;keyword=百柱庙
+- …</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/llms.txt"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/llms.txt';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/llms.txt"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/llms.txt";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.text());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="troubleshoot" data-group="开始使用"><h2 id="troubleshoot">常见报错排查</h2><div class="tbl"><table><thead><tr><th>现象</th><th>原因与处理</th></tr></thead><tbody><tr><td>401 缺少 API Key</td><td>请求头没带或名字写错。正确：<code>X-API-Key: fxk_你的Key</code>；用 Bearer 时值也要以 fxk_ 开头。</td></tr><tr><td>401 Key 格式不正确/无效/已吊销/已过期</td><td>占位符没换、复制少了字符、Key 已被吊销/轮换/过期。回个人中心核对状态，必要时查看明文或轮换。</td></tr><tr><td>403 未开通权限 xxx</td><td>这个 Key 没勾该 scope。调 /api/v1/me 确认，再到个人中心给这个 Key 补勾（立即生效）。</td></tr><tr><td>400 参数校验失败</td><td>看 data.errors 逐条改：常见是 slug 含中文/大写、category_slug 不存在（先调分类列表）、标题或正文为空。</td></tr><tr><td>409 slug 已被占用</td><td>换 slug，或更新已有文章（data.existing 给了占用文章 id/slug）。同内容重提带相同 Idempotency-Key 会幂等返回，不报错。</td></tr><tr><td>404 文章不存在</td><td>slug/id 写错，或文章还没发布（公开接口对草稿一律 404）。先用列表接口确认 slug。</td></tr><tr><td>429 太频繁</td><td>Key 每小时 1200 次、公开接口每 IP 每小时 600 次。加缓存、降频率，不要连环重试。</td></tr><tr><td>浏览器跨域报错（CORS）</td><td>只有公开只读 API 支持跨域。带 Key 的接口请在服务端调用，顺便也避免 Key 泄露到前端。</td></tr><tr><td>中文关键词搜不到/乱码</td><td>URL 里的中文要编码：curl 手写用 %E7%99%BE… 形式，Python requests 传 params=、JS 用 URLSearchParams 会自动编码。</td></tr><tr><td>上传 400 类型不符</td><td>扩展名与文件真实内容不一致会被文件头校验拒绝；确认是 JPG/PNG/WebP/GIF（≤5MB）或 MP4/WebM（≤100MB），字段名是 file。</td></tr><tr><td>yl 预览发布 403</td><td>预览域名硬拦真发布（preview_publish_blocked），这是防污染设计：预览只建草稿/dry-run，正式发布切 www 域名。</td></tr></tbody></table></div></div>
+</div>
+</div>
+</div>
+<script>
+(function(){
+  function bind(root){
+    root.querySelectorAll('.copybtn').forEach(function(btn){
+      if(btn.dataset.bound)return;btn.dataset.bound='1';
+      btn.addEventListener('click',function(){
+        var pre=btn.parentElement.querySelector('pre');if(!pre)return;
+        var text=pre.innerText;
+        function done(){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制';},1600);}
+        if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(function(){fallback();});}
+        else fallback();
+        function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();done();}
+      });
+    });
+    root.querySelectorAll('.langtabs').forEach(function(tabs){
+      if(tabs.dataset.bound)return;tabs.dataset.bound='1';
+      var wrap=tabs.parentElement;
+      tabs.querySelectorAll('button').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          tabs.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===btn);});
+          wrap.querySelectorAll('.langpane').forEach(function(p){p.classList.toggle('on',p.dataset.lang===btn.dataset.lang);});
+        });
+      });
+    });
+    root.querySelectorAll('.fxdoc').forEach(function(doc){
+      if(doc.dataset.navbound)return;doc.dataset.navbound='1';
+      var toc=doc.querySelector('.toc'),scrim=doc.querySelector('.scrim');
+      var isPublic=doc.classList.contains('fxdoc-public');
+      function closeDrawer(){
+        if(isPublic){doc.classList.remove('toc-open-mobile');if(scrim)scrim.classList.remove('on');var t=doc.querySelector('.pub-toggle');if(t&&window.innerWidth<=980)t.setAttribute('aria-expanded','false');return;}
+        if(toc)toc.classList.remove('open');if(scrim)scrim.classList.remove('on');
+      }
+      var cb=doc.querySelector('.collapse-btn');
+      if(cb)cb.addEventListener('click',function(){var c=doc.classList.toggle('toc-collapsed');cb.textContent=c?'展开目录':'收起目录';});
+      var db=doc.querySelector('.drawer-btn');
+      if(db)db.addEventListener('click',function(){toc.classList.add('open');if(scrim)scrim.classList.add('on');});
+      var pt=doc.querySelector('.pub-toggle');
+      if(pt)pt.addEventListener('click',function(){
+        if(window.innerWidth<=980){
+          var open=doc.classList.toggle('toc-open-mobile');
+          if(scrim)scrim.classList.toggle('on',open);
+          pt.setAttribute('aria-expanded',open?'true':'false');
+        }else{
+          var c=doc.classList.toggle('toc-collapsed');
+          pt.setAttribute('aria-expanded',c?'false':'true');
+        }
+      });
+      var rail=doc.querySelector('.toc-rail');
+      if(rail)rail.addEventListener('click',function(){doc.classList.remove('toc-collapsed');if(pt)pt.setAttribute('aria-expanded','true');});
+      if(isPublic&&toc)toc.addEventListener('click',function(ev){
+        if(window.innerWidth>980&&doc.classList.contains('toc-collapsed')&&!ev.target.closest('.toc-front-link')){
+          doc.classList.remove('toc-collapsed');if(pt)pt.setAttribute('aria-expanded','true');
+        }
+      });
+      if(scrim)scrim.addEventListener('click',closeDrawer);
+      function show(id){
+        var panel=doc.querySelector('.panel[data-panel="'+id+'"]');if(!panel)return false;
+        doc.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('on',p===panel);});
+        doc.querySelectorAll('.toc-items a').forEach(function(a){a.classList.toggle('on',a.dataset.panel===id);});
+        var grp=panel.dataset.group;
+        doc.querySelectorAll('.toc-group').forEach(function(g){g.classList.toggle('open',g.dataset.group===grp);});
+        closeDrawer();window.scrollTo({top:0});
+        try{history.replaceState(null,'','#'+id);}catch(e){}
+        return true;
+      }
+      doc.querySelectorAll('.toc-group>button').forEach(function(btn){
+        btn.addEventListener('click',function(){
+          var g=btn.parentElement,was=g.classList.contains('open');
+          doc.querySelectorAll('.toc-group').forEach(function(x){x.classList.remove('open');});
+          if(!was)g.classList.add('open');
+        });
+      });
+      doc.querySelectorAll('.toc-items a').forEach(function(a){
+        a.addEventListener('click',function(ev){ev.preventDefault();show(a.dataset.panel);});
+      });
+      var h=(location.hash||'').slice(1);
+      if(!h||!show(h)){var first=doc.querySelector('.panel');if(first)show(first.dataset.panel);}
+    });
+  }
+  window.FxApiDocsBind=bind;
+  document.addEventListener('DOMContentLoaded',function(){bind(document);});
+})();
+</script>
+<script defer src="/js/common/site-content-apply.js?v=20270102-content1" data-kind="public"></script></body>
 </html>

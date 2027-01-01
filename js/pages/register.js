@@ -14,10 +14,60 @@
 
     // Turnstile 由统一组件 js/components/turnstile.js 初始化
 
+    initPolicyModal();
+
     document.getElementById('register-form').onsubmit = function(e) {
       e.preventDefault();
       handleRegister();
     };
+  }
+
+
+  // 协议卡片弹窗：点用户协议/隐私政策在当前页弹窗阅读，不跳转
+  var policyCache = {};
+  function initPolicyModal() {
+    var modal = document.getElementById('policy-modal');
+    if (!modal) return;
+    var titleEl = document.getElementById('policy-modal-title');
+    var bodyEl = document.getElementById('policy-modal-body');
+    var titles = { terms: '用户协议', privacy: '隐私政策' };
+    var urls = { terms: '/terms.html', privacy: '/privacy.html' };
+    function close() {
+      modal.hidden = true;
+      document.body.classList.remove('policy-open');
+    }
+    function open(kind) {
+      titleEl.textContent = titles[kind] || '协议';
+      modal.hidden = false;
+      document.body.classList.add('policy-open');
+      bodyEl.scrollTop = 0;
+      if (policyCache[kind]) { bodyEl.innerHTML = policyCache[kind]; return; }
+      bodyEl.textContent = '加载中…';
+      fetch(urls[kind]).then(function(r) { return r.text(); }).then(function(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var article = doc.querySelector('article.content-section') || doc.querySelector('main');
+        var content = article ? article.innerHTML : '';
+        if (!content) throw new Error('empty');
+        policyCache[kind] = content;
+        bodyEl.innerHTML = content;
+        bodyEl.scrollTop = 0;
+      }).catch(function() {
+        bodyEl.innerHTML = '内容加载失败，请稍后重试，或<a href="' + urls[kind] + '" target="_blank" rel="noopener noreferrer">打开完整页面</a>阅读。';
+      });
+    }
+    document.querySelectorAll('[data-policy]').forEach(function(a) {
+      a.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        open(a.getAttribute('data-policy'));
+      });
+    });
+    modal.querySelectorAll('[data-policy-close]').forEach(function(el) {
+      el.addEventListener('click', close);
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && !modal.hidden) close();
+    });
   }
 
   async function handleRegister() {
@@ -74,7 +124,15 @@
           window.location.href = '/';
         }, 500);
       } else {
-        Toast.error(result.message || '注册失败');
+        // 重复项具体提示到对应输入框下方，并弹窗汇总
+        var msg = result.message || '注册失败';
+        var fieldErrors = {};
+        var dupNames = msg.indexOf('已存在') !== -1 ? msg.split('已存在')[0] : '';
+        if (dupNames.indexOf('用户名') !== -1) fieldErrors.username = '用户名已存在，请更换';
+        if (dupNames.indexOf('手机号') !== -1) fieldErrors.phone = '手机号已存在，请更换';
+        if (dupNames.indexOf('邮箱') !== -1) fieldErrors.email = '邮箱已存在，请更换';
+        if (Object.keys(fieldErrors).length > 0) Form.showErrors(fieldErrors);
+        Toast.error(msg);
         resetTurnstile();
       }
     } catch (e) {

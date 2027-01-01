@@ -2,10 +2,19 @@
 .turnstile-container {
   position: relative;
   min-height: 65px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 .turnstile-container iframe {
+  display: block;
+  width: 100%;
   max-width: 100%;
+}
+/* 自动验证无需点击：提示减少误触右侧 Cloudflare 标志链接（不遮挡验证框） */
+.turnstile-note {
+  margin-bottom: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  text-align: center;
 }
 /* 验证框 iframe 一出现，占位立即由 CSS 隐藏，不依赖 JS 加载时机；
    占位绝对定位覆盖容器，即使隐藏稍晚也不与验证框叠出两块高度 */
@@ -73,4 +82,16 @@
 }
 .turnstile-retry:hover {
   background: var(--color-primary-dark);
+}
+
+.turnstile-hint {
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: #e65100;
+  background: #fff3e0;
+  border: 1px solid #ffcc80;
+  border-radius: var(--radius-md);
+  text-align: center;
 }

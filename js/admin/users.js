@@ -71,14 +71,16 @@
       };
     }
 
-    // 根据角色隐藏批量删除按钮
+    // 编辑者：可查用户列表+为普通用户重置密码；批量启禁用/删除仅管理员，全部隐藏
     var user = Auth.getUser();
     var isAdmin = user && user.role === 'admin';
     if (!isAdmin) {
-      var batchDeleteBtn = document.getElementById('batch-delete');
-      if (batchDeleteBtn) {
-        batchDeleteBtn.style.display = 'none';
-      }
+      ['batch-enable', 'batch-disable', 'batch-delete'].forEach(function(id) {
+        var btn = document.getElementById(id);
+        if (btn) btn.style.display = 'none';
+      });
+      var selectAll = document.getElementById('select-all');
+      if (selectAll) selectAll.style.display = 'none';
     }
 
     // 批量操作按钮
@@ -171,9 +173,11 @@
       var isSelf = me && u.id === me.id;
       var isLastAdmin = u.role === 'admin' && u.status === 'active' && activeAdmins <= 1;
       var disableBlocked = isSelf || isLastAdmin;
-      var actionsHtml = '<button data-status="' + Utils.escapeHtml(u.status) + '" data-username="' + Utils.escapeHtml(u.username) + '"' +
-        (u.status === 'active' && disableBlocked ? ' disabled title="' + (isSelf ? '不能禁用自己' : '不能禁用最后一个管理员') + '"' : '') +
-        ' onclick="UsersPage.toggleStatus(' + u.id + ', this.dataset.status, this.dataset.username)">' + (u.status === 'active' ? '禁用' : '启用') + '</button>' +
+      var actionsHtml = (isAdmin
+        ? '<button data-status="' + Utils.escapeHtml(u.status) + '" data-username="' + Utils.escapeHtml(u.username) + '"' +
+          (u.status === 'active' && disableBlocked ? ' disabled title="' + (isSelf ? '不能禁用自己' : '不能禁用最后一个管理员') + '"' : '') +
+          ' onclick="UsersPage.toggleStatus(' + u.id + ', this.dataset.status, this.dataset.username)">' + (u.status === 'active' ? '禁用' : '启用') + '</button>'
+        : '') +
         '<button data-username="' + Utils.escapeHtml(u.username) + '" data-email="' + Utils.escapeHtml(u.email || '') + '" data-role="' + Utils.escapeHtml(u.role) + '" onclick="UsersPage.showResetPassword(' + u.id + ', this.dataset.username, this.dataset.email, this.dataset.role)">重置密码</button>';
 
       if (isAdmin && !isSelf && !isLastAdmin) {
@@ -182,16 +186,18 @@
       if (isSelf) actionsHtml += '<span style="font-size:12px;color:var(--color-text-secondary);">（我）</span>';
 
       return '<tr data-row-id="' + u.id + '">' +
-        '<td><input type="checkbox" class="row-checkbox" data-id="' + u.id + '" ' + (selectedIds.has(u.id) ? 'checked' : '') + (isSelf ? ' disabled title="不能批量操作自己"' : '') + ' onchange="UsersPage.toggleSelect(' + u.id + ',this.checked)"></td>' +
+        '<td>' + (isAdmin ? '<input type="checkbox" class="row-checkbox" data-id="' + u.id + '" ' + (selectedIds.has(u.id) ? 'checked' : '') + (isSelf ? ' disabled title="不能批量操作自己"' : '') + ' onchange="UsersPage.toggleSelect(' + u.id + ',this.checked)">' : '') + '</td>' +
         '<td>' + u.id + '</td>' +
         '<td>' + Utils.escapeHtml(u.username) + '</td>' +
         '<td>' + Utils.escapeHtml(u.display_name || u.username) + '</td>' +
         '<td>' + Utils.escapeHtml(u.phone || '-') + '</td>' +
-        '<td><select class="filter-select" data-current="' + u.role + '" data-username="' + Utils.escapeHtml(u.username) + '" onchange="UsersPage.changeRole(' + u.id + ', this.value, this)" style="padding:4px 8px;font-size:12px;">' +
-          '<option value="user"' + (u.role === 'user' ? ' selected' : '') + '>普通用户</option>' +
-          '<option value="editor"' + (u.role === 'editor' ? ' selected' : '') + '>编辑者</option>' +
-          '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>管理员</option>' +
-        '</select></td>' +
+        '<td>' + (isAdmin
+          ? '<select class="filter-select" data-current="' + u.role + '" data-username="' + Utils.escapeHtml(u.username) + '" onchange="UsersPage.changeRole(' + u.id + ', this.value, this)" style="padding:4px 8px;font-size:12px;">' +
+            '<option value="user"' + (u.role === 'user' ? ' selected' : '') + '>普通用户</option>' +
+            '<option value="editor"' + (u.role === 'editor' ? ' selected' : '') + '>编辑者</option>' +
+            '<option value="admin"' + (u.role === 'admin' ? ' selected' : '') + '>管理员</option>' +
+            '</select>'
+          : Utils.escapeHtml({ user: '普通用户', editor: '编辑者', admin: '管理员' }[u.role] || u.role)) + '</td>' +
         '<td><span class="status-badge status-badge--' + (u.status === 'active' ? 'published' : 'draft') + '">' + Utils.escapeHtml(statusMap[u.status] || u.status || '-') + '</span></td>' +
         '<td>' + Utils.formatDate(u.created_at) + '</td>' +
         '<td class="actions">' + actionsHtml + '</td>' +

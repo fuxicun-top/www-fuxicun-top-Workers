@@ -8,7 +8,7 @@ var CONFIG = {
   API_BASE: '/api',
 
   // Turnstile 站点密钥
-  TURNSTILE_SITE_KEY: '0x4AAAAAADSdNszTnxh_YMYy',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAHM3vd8RsNE6y5hE',
 
   // 分页默认值
   PAGE_SIZE: 12,

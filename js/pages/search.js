@@ -18,6 +18,7 @@
   }
 
   function renderHot() {
+    if(!renderHot._loaded){renderHot._loaded=true;fetch('/api/bootstrap').then(function(r){return r.json();}).then(function(r){var w=r&&r.data&&r.data.config&&r.data.config.search_hot_words;if(w){HOT=w.split(/[,，]/).map(function(x){return x.trim();}).filter(Boolean).slice(0,8);renderHot();}}).catch(function(){});}
     var hist = [];
     try { hist = JSON.parse(localStorage.getItem('fx-search-history') || '[]'); } catch (e) {}
     function row(label, words) {

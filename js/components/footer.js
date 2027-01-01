@@ -14,7 +14,7 @@
     contact_phone: '',
     contact_address: '广西贺州市富川瑶族自治县朝东镇福溪村',
     icp_number: '',
-    copyright_text: ''
+    copyright_text: '', footer_text:'', footer_links:''
   };
 
   function initFooter() {
@@ -40,6 +40,11 @@
     });
   }
 
+  function footerLinksHtml(config){
+    var lines=String(config.footer_links||'').split(/\n/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!lines.length) return '<a href="/about">走进福溪</a><a href="/culture">理学文化</a><a href="/scenery">古村风貌</a><a href="/travel">旅游指南</a>';
+    return lines.slice(0,10).map(function(l){var p=l.split('|');return '<a href="'+Utils.escapeHtml(Utils.safeUrl((p[1]||'#').trim(),'#'))+'">'+Utils.escapeHtml(p[0].trim())+'</a>';}).join('');
+  }
   function renderFooter(config) {
     var footer = document.getElementById('site-footer');
     if (!footer) return;
@@ -67,10 +72,7 @@
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">快速导航</h4>' +
         '<div class="footer-links">' +
-          '<a href="/about">走进福溪</a>' +
-          '<a href="/culture">理学文化</a>' +
-          '<a href="/scenery">古村风貌</a>' +
-          '<a href="/travel">旅游指南</a>' +
+          footerLinksHtml(config) +
         '</div>' +
       '</div>' +
       '<div class="footer-section">' +
@@ -92,9 +94,9 @@
       '</div>' +
     '</div>' +
     '<div class="footer-bottom">' +
-      '<span>' + Utils.escapeHtml(copyright) + '</span>' +
+      '<span>' + Utils.escapeHtml(copyright) + '</span>' + (config.footer_text ? '<span>'+Utils.escapeHtml(config.footer_text)+'</span>' : '') +
       (config.icp_number ? '<span>' + Utils.escapeHtml(config.icp_number) + '</span>' : '') +
-      '<span><a href="/terms.html" style="color:inherit;">用户协议</a> | <a href="/privacy.html" style="color:inherit;">隐私政策</a></span>' +
+      '<span><a href="/api-docs.html" style="color:inherit;">公开API</a> | <a href="/terms.html" style="color:inherit;">用户协议</a> | <a href="/privacy.html" style="color:inherit;">隐私政策</a></span>' +
     '</div>';
   }
 

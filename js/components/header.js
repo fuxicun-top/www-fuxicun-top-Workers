@@ -29,14 +29,26 @@
 
   function loadDynamicNav() {
     API.bootstrap().then(function(result) {
-      if (result.success && result.data && result.data.nav && result.data.nav.length > 0) {
-        renderNav(result.data.nav);
+      if (result.success && result.data) {
+        if (result.data.nav && result.data.nav.length > 0) renderNav(result.data.nav);
+        applySiteContent(result.data.config || {});
       }
     }).catch(function() {
       // 加载失败，保持默认导航
     });
   }
 
+  function applySiteContent(c) {
+    if (c.logo_text) { var el=document.querySelector('.header-logo__text'); if(el) el.textContent=c.logo_text; }
+    if (c.search_hot_words) { var hot=document.querySelector('.mobile-search__hot'); if(hot){ hot.innerHTML='热门：'+c.search_hot_words.split(/[,，]/).map(function(w){return w.trim();}).filter(Boolean).slice(0,8).map(function(w){return '<a href="/search.html?q='+encodeURIComponent(w)+'">'+Utils.escapeHtml(w)+'</a>';}).join(''); } }
+    if (c.announcement_enabled==='true' && c.announcement_text && !document.getElementById('site-announcement')) {
+      var bar=document.createElement('div'); bar.id='site-announcement';
+      bar.style.cssText='background:#2d6a4f;color:#fff;text-align:center;padding:8px 16px;font-size:14px;';
+      if (c.announcement_link) { var a=document.createElement('a'); a.href=c.announcement_link; a.textContent=c.announcement_text; a.style.color='#fff'; bar.appendChild(a); }
+      else bar.textContent=c.announcement_text;
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+  }
   function renderNav(items) {
     var header = document.getElementById('site-header');
     if (!header) return;
@@ -88,7 +100,7 @@
             Utils.avatarHtml('', 'header-user__avatar', '', true) +
           '</button>' +
           '<div class="header-user__dropdown" id="user-dropdown">' +
-            '<a href="/user/profile.html" class="header-user__dropdown-item">个人资料</a>' +
+            '<a href="/user/profile.html" class="header-user__dropdown-item">个人中心</a>' +
             '<a href="/admin/index.html" data-auth="admin" style="display:none" class="header-user__dropdown-item">后台管理</a>' +
             '<div class="header-user__dropdown-divider"></div>' +
             '<button class="header-user__dropdown-item header-user__dropdown-item--danger" onclick="Auth.logout()">退出登录</button>' +
@@ -110,7 +122,7 @@
         '<div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px;">' +
           Utils.avatarHtml('', 'header-user__avatar', 'width:32px;height:32px;', true) +
         '</div>' +
-        '<a href="/user/profile.html" class="mobile-nav__link">个人资料</a>' +
+        '<a href="/user/profile.html" class="mobile-nav__link">个人中心</a>' +
         '<a href="/admin/index.html" data-auth="admin" style="display:none" class="mobile-nav__link">后台管理</a>' +
         '<a href="#" onclick="Auth.logout();return false;" class="mobile-nav__link">退出登录</a>' +
       '</div>' +

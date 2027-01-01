@@ -72,10 +72,19 @@
     var form = document.getElementById('profile-form');
     var btn = document.getElementById('btn-save-profile');
     var email = form.email.value.trim();
+    var phone = form.phone.value.trim();
     var displayName = form.display_name.value.trim();
 
     if (displayName && (displayName.length < 2 || displayName.length > 20)) {
       Toast.error('显示名称长度为2-20个字符');
+      return;
+    }
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      Toast.error('请输入正确的11位手机号');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      Toast.error('请输入有效的邮箱地址');
       return;
     }
 
@@ -83,7 +92,7 @@
     btn.textContent = '保存中...';
 
     try {
-      var result = await API.put('/auth/profile', { email: email, display_name: displayName });
+      var result = await API.put('/auth/profile', { email: email, display_name: displayName, phone: phone });
       if (result.success) {
         // 更新 localStorage 中的用户信息
         var user = Auth.getUser();

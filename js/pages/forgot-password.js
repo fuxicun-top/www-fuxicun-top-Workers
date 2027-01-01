@@ -95,6 +95,10 @@ var ForgotPassword = (function() {
       Toast.error('请输入注册时的手机号');
       return;
     }
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      Toast.error('请输入正确的11位手机号');
+      return;
+    }
 
     var btn = document.getElementById('btn-verify');
     btn.disabled = true;

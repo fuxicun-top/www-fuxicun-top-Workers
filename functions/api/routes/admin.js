@@ -73,18 +73,19 @@ async function nextSortOrder(env, table) {
 
 /**
  * 后台管理路由分发
- * 权限分层：
- *   - admin-only：用户管理、网站设置、导航管理、自定义页面管理
- *   - editor-allowed：仪表盘、文章管理、评论管理、媒体管理、分类管理、轮播图、操作日志
+ * 权限分层（2027-01-02 用户定版）：
+ *   - admin-only：网站设置/网站内容管理、导航管理、自定义页面管理、数据库、API Key、管理员文档，
+ *     以及用户改角色/启禁用/删除（超级管理员权限不下放）
+ *   - editor-allowed：仪表盘、文章全管理（增删改查+上架下架）、评论管理、媒体管理、分类管理、轮播图、
+ *     查看用户列表、为普通用户重置密码（只发绑定邮箱）、查看操作日志
  * @param {Request} request - 请求对象
  * @param {Object} env - Cloudflare 环境变量
  * @param {string} path - 请求路径
  * @param {string} method - HTTP 方法
  */
 export async function handleAdmin(request, env, path, method) {
-  // 管理员专属路由（用户管理、网站设置、导航管理、自定义页面管理）
+  // 管理员专属路由（网站设置、导航管理、自定义页面管理等；用户列表不在此列，见下方 isUserAdminOnly）
   const adminOnlyPaths = [
-    '/admin/users',
     '/admin/config',
     '/admin/mail-config',
     '/admin/mail-test',
@@ -97,7 +98,9 @@ export async function handleAdmin(request, env, path, method) {
     '/admin/page-sections',
     '/admin/gallery'
   ];
-  const isAdminOnly = adminOnlyPaths.some(function(p) { return path.startsWith(p); });
+  // 用户列表/重置密码/日志编辑者可用；改角色/启禁用/删用户仍仅管理员
+  const isUserAdminOnly = /^\/admin\/users\/\d+(\/(role|status))?$/.test(path) && method !== 'GET';
+  const isAdminOnly = isUserAdminOnly || adminOnlyPaths.some(function(p) { return path.startsWith(p); });
 
   const auth = isAdminOnly
     ? await requireAdmin(request, env)
@@ -545,14 +548,10 @@ async function createCategory(request, env, user) {
   }
 
   // 检查唯一性
-  const existing = await dbQueryFirst(
-    env.FUXICUN_DB,
-    'SELECT id FROM categories WHERE name = ? OR slug = ?',
-    [name, slug]
-  );
-  if (existing) {
-    return errorResponse('分类名称或别名已存在');
-  }
+  const dupName = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id FROM categories WHERE name = ?', [String(name).trim()]);
+  if (dupName) return errorResponse('分类名称已存在，请更换名称', 409);
+  const dupSlug = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id FROM categories WHERE slug = ?', [String(slug).trim()]);
+  if (dupSlug) return errorResponse('分类别名（slug）已存在，请更换别名', 409);
 
   // 未填排序默认排到末尾，不窜到第一
   const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
@@ -583,11 +582,12 @@ async function updateCategory(request, env, path) {
   if (!isValidSlug(String(slug).trim())) {
     return errorResponse('别名（slug）只能用小写字母、数字和连字符，如 village-news');
   }
-  const dup = await dbQueryFirst(env.FUXICUN_DB,
-    'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND id != ?', [String(name).trim(), String(slug).trim(), id]);
-  if (dup) return errorResponse('分类名称或别名已存在');
   const existingCat = await dbQueryFirst(env.FUXICUN_DB, 'SELECT sort_order FROM categories WHERE id = ?', [id]);
   if (!existingCat) return errorResponse('分类不存在', 404);
+  const dupName2 = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id FROM categories WHERE name = ? AND id != ?', [String(name).trim(), id]);
+  if (dupName2) return errorResponse('分类名称已存在，请更换名称', 409);
+  const dupSlug2 = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id FROM categories WHERE slug = ? AND id != ?', [String(slug).trim(), id]);
+  if (dupSlug2) return errorResponse('分类别名（slug）已存在，请更换别名', 409);
   const sortOrder = (sort_order === undefined || sort_order === null || sort_order === '')
     ? existingCat.sort_order : parseInt(sort_order, 10) || 0;
 
@@ -792,7 +792,8 @@ async function updateConfig(request, env, user) {
     'home_featured', 'home_news',
     'rate_limit_exempt_ips',
     'comment_policy', 'comment_review', 'like_policy', 'sensitive_words',
-    'cache_enabled'
+    'cache_enabled',
+    'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','search_hot_words','footer_text','footer_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart'
   ];
 
   const data = await request.json();
@@ -811,7 +812,7 @@ async function updateConfig(request, env, user) {
 
   for (const [key, value] of Object.entries(data)) {
     if (!ALLOWED_CONFIG_KEYS.includes(key)) continue;
-    let strValue = String(value).substring(0, 10000);
+    let strValue = String(value).substring(0, ['privacy_content','terms_content'].includes(key) ? 60000 : 10000);
     // 纪念日清单校验：必须是条目数组，逐条清洗，防止脏数据让前台黑白判断失效
     if (key === 'theme_memorial_dates') {
       let list;

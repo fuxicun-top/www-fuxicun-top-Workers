@@ -10,13 +10,57 @@ window.TurnstileBox = (function() {
   'use strict';
 
   var LOAD_TIMEOUT_MS = 15000;
-  var VERIFY_TIMEOUT_MS = 30000;
+  var VERIFY_TIMEOUT_MS = 60000;
+  var MAX_AUTO_RETRY = 2;
   var container = null;
   var submitBtn = null;
   var token = '';
   var timer = null;
   var pollTimer = null;
-  var autoRetried = false;
+  var autoRetryCount = 0;
+  var lastErrorCode = '';
+  var cachedSiteKey = '';
+
+  // QQ浏览器（QQBrowser/MQQBrowser，含X5内核）：内核版本偏旧、自带广告拦截与
+  // 第三方Cookie/iframe存储限制，Turnstile挑战更易失败（300/600/200500）。
+  // 只做提示与重试策略，不绕过验证。
+  function isQQBrowser() {
+    return /QQBrowser|MQQBrowser/i.test(navigator.userAgent || '');
+  }
+
+  // 错误码前三位定性（Cloudflare官方错误码表）：给用户看得懂的指引+错误码，
+  // 方便反馈排查；配置类错误重试无用，直接说明。
+  function describeError(code) {
+    var c = String(code || '');
+    var fam = c.slice(0, 3);
+    var base;
+    if (c === '110200') base = '当前域名未在验证服务白名单，请联系网站管理员';
+    else if (fam === '110' && c !== '110600' && c !== '110620') base = '验证配置异常，请联系网站管理员';
+    else if (c === '110600' || c === '110620') base = '验证超时，请确认设备时间自动同步后重试';
+    else if (c === '200100') base = '设备时间或缓存异常，请开启自动校时、清缓存后重试';
+    else if (c === '200500') base = '验证框加载被拦截，请关闭广告拦截/隐私防护后重试';
+    else if (fam === '300' || fam === '600') base = '验证未通过（浏览器环境被判异常），请关闭广告拦截与代理/VPN后重试';
+    else if (fam === '400') base = '验证配置异常，请联系网站管理员';
+    else base = '人机验证加载失败，请重试';
+    if (isQQBrowser()) base += '；QQ浏览器兼容性较弱，反复失败建议换Chrome/Edge/火狐打开本站';
+    return base + (c ? '（错误码 ' + c + '）' : '');
+  }
+
+  function isRetryable(code) {
+    var c = String(code || ''), fam = c.slice(0, 3);
+    return fam === '300' || fam === '600' || c === '110600' || c === '110620' || c === '200500' || !c;
+  }
+
+  // 非破坏性提示：不销毁验证框（用户可能正在交互），只在框下加一行说明
+  function showHint(message) {
+    if (!container) return;
+    var old = container.querySelector('.turnstile-hint');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.className = 'turnstile-hint';
+    d.textContent = message;
+    container.appendChild(d);
+  }
 
   function isLocalDev() {
     var h = window.location.hostname;
@@ -28,7 +72,11 @@ window.TurnstileBox = (function() {
 
   function siteKey() {
     var el = container ? container.querySelector('.cf-turnstile') : null;
-    if (el && el.getAttribute('data-sitekey')) return el.getAttribute('data-sitekey');
+    if (el && el.getAttribute('data-sitekey')) cachedSiteKey = el.getAttribute('data-sitekey');
+    // showError/rebuild 会销毁原 .cf-turnstile 元素，必须用 init 时缓存的
+    // data-sitekey，绝不能回退到 bundle-common 里可能过期的 CONFIG 值，
+    // 否则重试生成的 token 与服务端 secret 不配对、登录必失败。
+    if (cachedSiteKey) return cachedSiteKey;
     if (window.CONFIG && CONFIG.TURNSTILE_SITE_KEY) return CONFIG.TURNSTILE_SITE_KEY;
     return '';
   }
@@ -96,7 +144,7 @@ window.TurnstileBox = (function() {
         '<button type="button" class="turnstile-retry" id="turnstile-retry-btn">重新加载验证</button>' +
       '</div>';
     document.getElementById('turnstile-retry-btn').onclick = function() {
-      autoRetried = false;
+      autoRetryCount = 0;
       retry();
     };
   }
@@ -108,9 +156,10 @@ window.TurnstileBox = (function() {
       if (!widgetShown()) {
         showError('人机验证加载超时，请检查网络后重试');
       } else {
-        // 验证框已出现但迟迟不出结果，再给一段时间，仍无 token 才提示重试
+        // 验证框已出现但迟迟不出结果：不销毁验证框（可能正在交互/慢网络），
+        // 只加一行提示，用户仍可继续点验证或手动刷新页面
         timer = setTimeout(function() {
-          if (!token) showError('人机验证超时，请重试');
+          if (!token) showHint(describeError(lastErrorCode || '110600'));
         }, VERIFY_TIMEOUT_MS - LOAD_TIMEOUT_MS);
       }
     }, LOAD_TIMEOUT_MS);
@@ -131,6 +180,12 @@ window.TurnstileBox = (function() {
       try {
         turnstile.render(el, {
           sitekey: key,
+          language: 'zh-CN',
+          size: 'flexible',
+          appearance: 'always',
+          retry: 'auto',
+          'retry-interval': 8000,
+          'refresh-expired': 'auto',
           callback: onCallback,
           'error-callback': onErrorCallback,
           'expired-callback': onExpiredCallback
@@ -142,6 +197,10 @@ window.TurnstileBox = (function() {
     el.setAttribute('data-callback', 'turnstileCallback');
     el.setAttribute('data-error-callback', 'turnstileErrorCallback');
     el.setAttribute('data-expired-callback', 'turnstileExpiredCallback');
+    el.setAttribute('data-language', 'zh-CN');
+    el.setAttribute('data-size', 'flexible');
+    el.setAttribute('data-retry', 'auto');
+    el.setAttribute('data-refresh-expired', 'auto');
     var s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     s.async = true;
@@ -163,11 +222,13 @@ window.TurnstileBox = (function() {
 
   function onErrorCallback(code) {
     if (window.console) console.warn('[turnstile] error-callback', code);
-    if (!autoRetried) {
-      autoRetried = true;
-      setTimeout(retry, 1000);
+    lastErrorCode = code || '';
+    if (isRetryable(code) && autoRetryCount < MAX_AUTO_RETRY) {
+      autoRetryCount++;
+      showHint('验证未通过，正在自动重试（第' + autoRetryCount + '次）…');
+      setTimeout(retry, 1000 * autoRetryCount);
     } else {
-      showError('人机验证加载失败，请重试');
+      showError(describeError(code));
     }
   }
 
@@ -185,6 +246,7 @@ window.TurnstileBox = (function() {
   function init() {
     container = document.getElementById('turnstile-container');
     if (!container) return;
+    siteKey(); // 缓存 data-sitekey，防重试重建后丢失
     var btnId = container.getAttribute('data-submit-btn');
     if (btnId) submitBtn = document.getElementById(btnId);
 
@@ -200,6 +262,9 @@ window.TurnstileBox = (function() {
       return;
     }
     syncButton();
+    if (isQQBrowser()) {
+      showHint('检测到QQ浏览器：若人机验证反复失败，请关闭广告拦截后重试，或换Chrome/Edge/火狐打开本站。');
+    }
     if (window.__turnstileApiError) { apiError(); return; }
     startTimeout();
     watchWidget();
@@ -218,7 +283,7 @@ window.TurnstileBox = (function() {
     syncButton: syncButton,
     reset: function() {
       if (!container || isLocalDev()) { setToken(''); syncButton(); return; }
-      autoRetried = false;
+      autoRetryCount = 0;
       rebuild();
     },
     _callback: onCallback,

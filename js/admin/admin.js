@@ -23,7 +23,8 @@ var Admin = (function() {
       { icon: '📝', text: '页面文章', href: '/admin/page-articles.html' },
       { icon: '🧭', text: '导航管理', href: '/admin/nav.html' },
       { icon: '📄', text: '页面管理', href: '/admin/pages.html' },
-      { icon: '⚙️', text: '网站设置', href: '/admin/settings.html' }
+      { icon: '⚙️', text: '网站设置', href: '/admin/settings.html' },
+      { icon: '🧩', text: '网站内容管理', href: '/admin/site-content.html' }
     ]},
     { group: '系统', items: [
       { icon: '👥', text: '用户管理', href: '/admin/users.html' },
@@ -58,7 +59,7 @@ var Admin = (function() {
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
     var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
-      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html', '/admin/gallery.html', '/admin/api-keys.html', '/admin/api-docs.html'];
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/gallery.html', '/admin/api-keys.html', '/admin/api-docs.html', '/admin/site-content.html'];
     if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
       var main = document.querySelector('.admin-content');
       if (main) {
@@ -136,7 +137,7 @@ var Admin = (function() {
       var filteredItems = group.items.filter(function(item) {
         if (!isAdmin) {
           // editor 无法访问的菜单
-          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html'];
+          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html','/admin/gallery.html','/admin/api-keys.html','/admin/api-docs.html','/admin/site-content.html'];
           return adminOnly.indexOf(item.href) === -1;
         }
         return true;
@@ -172,7 +173,7 @@ var Admin = (function() {
       '</div>' +
       '<div class="admin-header__right">' +
         '<div class="admin-user">' +
-'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            '<a href="/admin/index.html" role="menuitem">后台管理</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'admin-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人中心</a>' +            '<a href="/admin/index.html" role="menuitem">后台管理</a>' +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
           '<span class="admin-role-badge" title="当前账号角色" style="font-size:11px;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
             (isAdmin ? 'background:#fff3e0;color:#e65100;' : 'background:#e3f2fd;color:#1565c0;') + '">' +
             (isAdmin ? '管理员' : '编辑者') + '</span>' +

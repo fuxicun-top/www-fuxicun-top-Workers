@@ -68,7 +68,7 @@ var UserPanel = (function() {
       '</div>' +
       '<div class="user-panel-header__right">' +
         '<div class="user-panel-user">' +
-'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人资料</a>' +            ((user && (user.role === 'admin' || user.role === 'editor')) ? '<a href="/admin/index.html" role="menuitem">后台管理</a>' : '') +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
+'<span class="panel-user-menu">' +          '<button type="button" class="panel-avatar-btn" title="账号菜单" aria-label="账号菜单" aria-haspopup="menu" onclick="event.stopPropagation();this.parentNode.classList.toggle(\'is-open\')">' + Utils.avatarHtml(avatarSrc, 'user-panel-user__avatar') + '</button>' +          '<span class="panel-user-dropdown" role="menu">' +            '<a href="/user/profile.html" role="menuitem">个人中心</a>' +            ((user && (user.role === 'admin' || user.role === 'editor')) ? '<a href="/admin/index.html" role="menuitem">后台管理</a>' : '') +            '<button type="button" role="menuitem" onclick="Auth.logout()">退出登录</button>' +          '</span>' +        '</span>' +
         '</div>' +
       '</div>';
     }

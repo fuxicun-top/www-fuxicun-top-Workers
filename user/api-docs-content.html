@@ -1,0 +1,2152 @@
+<style>
+.fxdoc{--green:#2d6a4f;--ink:#1f2937;--mut:#64748b;--line:#e5e7eb;--bg:#f8fafc;color:var(--ink);line-height:1.75;font-size:15px;overflow-wrap:break-word}
+.fxdoc *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.fxdoc a{color:#2456a6;text-decoration:none}.fxdoc a:hover{text-decoration:underline}
+.fxdoc .top{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.fxdoc h1{font-size:28px;line-height:1.3;margin:8px 0}
+.fxdoc h2{font-size:22px;margin:38px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+.fxdoc h3{font-size:17px;margin:22px 0 8px}
+.fxdoc code{background:#f1f5f9;padding:1px 6px;border-radius:6px;font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc .layout{display:flex;gap:0;align-items:stretch;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.fxdoc .toc{position:sticky;top:0;flex:0 0 264px;max-height:100vh;overflow:auto;background:var(--bg);border-right:1px solid var(--line);padding:14px 10px;font-size:13.5px;align-self:flex-start}
+.fxdoc .toc .toc-title{font-weight:700;padding:2px 10px 10px;color:var(--green)}
+.fxdoc .toc-group{border-top:1px solid var(--line)}
+.fxdoc .toc-group>button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:none;padding:11px 10px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
+.fxdoc .toc-group>button .chev{transition:transform .2s;color:var(--mut);font-size:12px}
+.fxdoc .toc-group.open>button .chev{transform:rotate(90deg)}
+.fxdoc .toc-items{display:none;padding:0 0 8px}
+.fxdoc .toc-group.open .toc-items{display:block}
+.fxdoc .toc-items a{display:block;padding:6px 10px 6px 18px;color:var(--mut);border-radius:8px;font-size:13px}
+.fxdoc .toc-items a:hover{background:#eef4f0;text-decoration:none}
+.fxdoc .toc-items a.on{background:#e6f2ea;color:var(--green);font-weight:700}
+.fxdoc .toc-items .mm{font-size:10.5px;font-weight:700;margin-right:6px}
+.fxdoc .main{flex:1;min-width:0;padding:6px 26px 30px}
+.fxdoc .panel{display:none}.fxdoc .panel.on{display:block}
+.fxdoc .panel>h2{margin-top:18px}
+.fxdoc .drawer-btn{display:none;margin:10px 0;background:var(--green);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-size:14px;cursor:pointer}
+.fxdoc .scrim{display:none}
+.fxdoc .card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0;background:#fff}
+.fxdoc .card h3{margin-top:0}
+.fxdoc .req{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+.fxdoc .m{font-weight:700;border-radius:6px;padding:1px 9px;color:#fff;font-size:12.5px;letter-spacing:.4px}
+.fxdoc .m-get{background:#1d7a4f}.fxdoc .m-post{background:#2456a6}.fxdoc .m-put{background:#b45309}.fxdoc .m-delete{background:#b91c1c}.fxdoc .m-patch{background:#7c3aed}
+.fxdoc .auth{display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:999px;padding:1px 11px;font-size:13px;margin:10px 0 2px}
+.fxdoc .tbl{overflow-x:auto}.fxdoc table{border-collapse:collapse;width:100%;font-size:13.5px;margin:10px 0}
+.fxdoc th,.fxdoc td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.fxdoc th{background:var(--bg);white-space:nowrap}
+.fxdoc .req-y{color:#b91c1c;font-weight:700}.fxdoc .req-n{color:var(--mut)}
+.fxdoc .codewrap{position:relative;margin:10px 0}
+.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc pre code{background:none;color:inherit;padding:0;font-size:13px;word-break:normal}
+.fxdoc .copybtn{position:absolute;top:8px;right:8px;background:#d8f3dc;color:#1b4332;border:1px solid #95d5b2;border-radius:8px;padding:3px 12px;font-size:12.5px;font-weight:600;cursor:pointer;z-index:2}
+.fxdoc .copybtn:hover{background:#2d6a4f;color:#fff;border-color:#2d6a4f}
+.fxdoc .langtabs{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap}
+.fxdoc .langtabs button{background:#d8f3dc;border:1px solid #95d5b2;border-bottom:none;border-radius:9px 9px 0 0;padding:5px 16px;font-size:13.5px;cursor:pointer;color:#1b4332;font-weight:600}
+.fxdoc .langtabs button:hover{background:#b7e4c7}
+.fxdoc .langtabs button.on{background:#2d6a4f;color:#fff;border-color:#2d6a4f;font-weight:700}
+.fxdoc .langpane{display:none}.fxdoc .langpane.on{display:block}
+.fxdoc .langpane .codewrap{margin-top:0}.fxdoc .langpane pre{border-radius:0 12px 12px 12px}
+.fxdoc .note{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin:12px 0}
+.fxdoc .tip{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;margin:12px 0}
+.fxdoc .steps li{margin:8px 0}
+.fxdoc .idx{font-size:13.5px}.fxdoc .idx td:first-child{white-space:nowrap}
+.fxdoc a:focus,.fxdoc button:focus{outline:none}.fxdoc a:focus-visible,.fxdoc button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+.fxdoc .top{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding-bottom:2px}
+.fxdoc .top::-webkit-scrollbar{display:none}
+.fxdoc .top a{flex:0 0 auto;background:#eef4f0;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px;color:var(--green)}
+.fxdoc .layout{border:none;border-radius:0;background:transparent}
+.fxdoc .card{border:none;border-radius:0;padding:0;margin:0;background:transparent}
+.fxdoc-public{margin:-24px -18px -64px}
+.fxdoc-public .layout{min-height:100vh}
+.fxdoc-public .toc{flex-basis:264px;background:linear-gradient(180deg,#2d6a4f,#1b4332);color:#fff;border-right:none;padding:0 0 18px;position:sticky;top:0;height:100vh}
+.fxdoc-public .toc-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.16)}
+.fxdoc-public .toc-brand b{display:block;font-size:18px;letter-spacing:.5px}
+.fxdoc-public .toc-brand span{font-size:12.5px;color:rgba(255,255,255,.72)}
+.fxdoc-public .toc-title{color:rgba(255,255,255,.55);font-size:12px;letter-spacing:2px;padding:16px 18px 6px}
+.fxdoc-public .toc-group{border-top:none}
+.fxdoc-public .toc-group>button{color:#fff;padding:12px 18px;border-left:3px solid transparent}
+.fxdoc-public .toc-group>button:hover{background:rgba(255,255,255,.1)}
+.fxdoc-public .toc-group.open>button{background:rgba(255,255,255,.14);border-left-color:#fff}
+.fxdoc-public .toc-group>button .chev{color:rgba(255,255,255,.7)}
+.fxdoc-public .toc-items{padding:2px 8px 10px}
+.fxdoc-public .toc-items a{color:rgba(255,255,255,.82);padding:7px 10px 7px 22px}
+.fxdoc-public .toc-items a:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public .toc-items a.on{background:rgba(255,255,255,.18);color:#fff}
+.fxdoc-public .toc-foot{margin-top:10px}
+.fxdoc-public .toc-front-link{display:flex;align-items:center;gap:10px;min-height:48px;margin:4px 10px 10px;padding:0 12px;border:1px solid rgba(255,255,255,.22);border-radius:10px;color:#fff;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden}
+.fxdoc-public .toc-front-link:hover{background:rgba(255,255,255,.12);text-decoration:none}
+.fxdoc-public .toc-foot-note{padding:16px;font-size:12px;color:rgba(255,255,255,.4);text-align:center;border-top:1px solid rgba(255,255,255,.1);white-space:nowrap}
+.fxdoc-public .main{padding:0 34px 48px;background:#fff;max-width:980px}
+.fxdoc-public .doc-head{position:sticky;top:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:16px 0 10px;border-bottom:1px solid var(--line);z-index:50;margin-bottom:6px}
+.fxdoc-public h1{font-size:24px;margin:6px 0 4px}
+.fxdoc-public .doc-head p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.6}
+.fxdoc .collapse-btn{display:none}
+@media(min-width:981px){.fxdoc-public .collapse-btn{display:inline-block;background:none;border:1px solid var(--line);border-radius:8px;padding:3px 12px;cursor:pointer;color:var(--green);font-size:13px}.fxdoc-public.toc-collapsed .toc{display:none}}
+@media(max-width:980px){.fxdoc-public{margin:-24px -18px -64px}.fxdoc-public .toc{width:272px;background:linear-gradient(180deg,#2d6a4f,#1b4332)}.fxdoc-public .main{padding:0 16px 40px}.fxdoc-public h1{font-size:20px}.fxdoc .top{font-size:12.5px;gap:8px}.fxdoc .top a{padding:2px 10px}}
+@media(max-width:980px){.fxdoc .drawer-btn{display:inline-block}.fxdoc .toc{position:fixed;left:0;top:0;bottom:0;width:280px;max-height:none;z-index:300;transform:translateX(-105%);transition:transform .25s;box-shadow:2px 0 18px rgba(0,0,0,.18);background:#fff}.fxdoc .toc.open{transform:none}.fxdoc .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:290}.fxdoc .scrim.on{display:block}.fxdoc .main{padding:6px 16px 26px}.fxdoc h1{font-size:23px}.fxdoc .card{padding:14px}}
+/* docs7 深绿目录侧栏仅公开页（用户中心/管理员嵌入文档保持浅色抽屉+目录按钮，用户2027-01-02纠正）。
+   必须排在上面通用抽屉 background:#fff 之后且选择器权重更高，否则手机抽屉被白底覆盖、白字不可见（只剩绿色「目录」二字）。 */
+.fxdoc-public .layout>.toc{background:#2d6a4f;color:#fff;border-right:none;padding:0 0 18px}
+.fxdoc-public .layout>.toc .toc-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.15)}
+.fxdoc-public .layout>.toc .toc-brand b{display:block;font-size:18px;letter-spacing:.5px;color:#fff}
+.fxdoc-public .layout>.toc .toc-brand span{font-size:12.5px;color:rgba(255,255,255,.72)}
+.fxdoc-public .layout>.toc .toc-title{color:rgba(255,255,255,.5);font-size:12px;letter-spacing:2px;padding:16px 18px 6px}
+.fxdoc-public .layout>.toc .toc-group{border-top:none}
+.fxdoc-public .layout>.toc .toc-group>button{color:rgba(255,255,255,.92);padding:12px 18px;border-left:3px solid transparent}
+.fxdoc-public .layout>.toc .toc-group>button:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public .layout>.toc .toc-group.open>button{background:rgba(255,255,255,.15);border-left-color:#fff;color:#fff}
+.fxdoc-public .layout>.toc .toc-group>button .chev{color:rgba(255,255,255,.7)}
+.fxdoc-public .layout>.toc .toc-items{padding:2px 8px 10px}
+.fxdoc-public .layout>.toc .toc-items a{color:rgba(255,255,255,.8);padding:7px 10px 7px 22px}
+.fxdoc-public .layout>.toc .toc-items a:hover{background:rgba(255,255,255,.1);color:#fff;text-decoration:none}
+.fxdoc-public .layout>.toc .toc-items a.on{background:rgba(255,255,255,.18);color:#fff;font-weight:700}
+.fxdoc-public .layout>.toc .toc-items .mm{color:#a7f3d0!important}
+@media(max-width:980px){.fxdoc-public .layout>.toc{background:#2d6a4f;color:#fff;width:272px;height:100dvh;overflow-y:auto;padding:0 0 18px}}
+/* docs6/docs7 公开页与用户中心同款框架：顶部状态栏（☰+标题+右侧logo）+左侧绿色导航栏（目录），
+   桌面侧栏常驻、顶栏在侧栏右侧，☰折叠侧栏；手机侧栏抽屉、顶栏通栏，☰展开。 */
+.fxdoc-public{margin:0}
+.fxdoc-public .pub-topbar{position:fixed;top:0;left:240px;right:0;height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;z-index:400;transition:left .25s}
+.fxdoc-public .pub-topbar__left{display:flex;align-items:center;gap:16px;min-width:0}
+.fxdoc-public .pub-toggle{background:none;border:none;font-size:20px;cursor:pointer;padding:4px 8px;border-radius:8px;color:var(--ink);line-height:1}
+.fxdoc-public .pub-toggle:hover{background:#eef4f0}
+.fxdoc-public .pub-topbar__title{font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
+.fxdoc-public .pub-topbar__logo{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--line);display:block}
+.fxdoc-public .layout{display:block;min-height:100vh}
+.fxdoc-public .layout>.toc{position:fixed;top:0;left:0;bottom:0;width:240px;height:100dvh;overflow-y:auto;overflow-x:hidden;z-index:500;transition:transform .25s}
+.fxdoc-public .layout>.toc .toc-brand{display:flex;align-items:center;gap:10px;padding:20px 16px}
+.fxdoc-public .layout>.toc .toc-brand img{width:28px;height:28px;border-radius:50%;flex:0 0 auto}
+.fxdoc-public .layout>.toc .toc-brand b{font-size:18px}
+.fxdoc-public .main{margin-left:240px;padding:88px 34px 48px;background:#fff;max-width:none;transition:margin-left .25s}
+.fxdoc-public .doc-head{top:64px}
+.fxdoc-public.toc-collapsed .layout>.toc{transform:translateX(-105%)}
+.fxdoc-public.toc-collapsed .main{margin-left:0}
+.fxdoc-public.toc-collapsed .pub-topbar{left:0}
+@media(max-width:980px){
+.fxdoc-public .pub-topbar{left:0;padding:0 16px}
+.fxdoc-public .layout>.toc{width:272px;transform:translateX(-105%);box-shadow:2px 0 18px rgba(0,0,0,.18)}
+.fxdoc-public .layout>.toc.open{transform:none}
+.fxdoc-public .main{margin-left:0;padding:80px 16px 40px}
+.fxdoc-public .scrim{z-index:490}
+}
+/* docs8 左栏固定全高+目录独立滚动+访问前台钉栏底（用户2027-01-02截图：访问前台跑上面、
+   快速滑动左栏底部上滑留白）。根因：公开页整栏 overflow-y:auto 且 toc-foot 跟在目录后流式排版；
+   手机地址栏伸缩时 100vh/固定栏重绘滞后。改：栏高 100vh 回退 100dvh、栏本身不滚动，
+   品牌/标题/栏底固定，中间 .toc-scroll 独立滚动并阻断滚动链。 */
+.fxdoc .toc-scroll{min-height:0}
+.fxdoc-public .layout>.toc{display:flex;flex-direction:column;height:100vh;height:100dvh;bottom:auto;overflow:hidden;overscroll-behavior:contain;padding:0}
+.fxdoc-public .layout>.toc .toc-brand,.fxdoc-public .layout>.toc .toc-title{flex-shrink:0}
+.fxdoc-public .layout>.toc .toc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.fxdoc-public .layout>.toc .toc-foot{flex-shrink:0;margin-top:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:980px){
+.fxdoc .toc{height:100vh;height:100dvh;bottom:auto;overscroll-behavior:contain}
+.fxdoc-public .layout>.toc{height:100vh;height:100dvh;overflow:hidden;padding:0}
+}
+/* docs9 公开页推挤式侧栏（用户2027-01-02截图：像用户中心嵌入式，电脑默认显示侧栏、
+   收起留小边条提示，展开/收起内容跟着动；不要完全隐藏+展开遮挡内容）。
+   桌面展开240px↔收起64px小边条（logo+›展开提示+🌐），内容margin与顶栏left同步动画；
+   手机展开240px推挤内容右移（无遮罩不遮挡）↔收起48px小边条，默认收起小边条。
+   用户中心/管理员嵌入文档不动（.fxdoc-public 限定）。底部访问前台钉底保留。 */
+.fxdoc-public .scrim{display:none!important}
+.fxdoc-public .layout>.toc{width:240px;transform:none!important;box-shadow:none;transition:width .25s ease}
+.fxdoc-public .main{margin-left:240px;min-width:0;transition:margin-left .25s ease}
+.fxdoc-public .pub-topbar{left:240px;transition:left .25s ease}
+.fxdoc-public .toc-rail{display:none}
+.fxdoc-public.toc-collapsed .layout>.toc{width:64px;cursor:pointer}
+.fxdoc-public.toc-collapsed .main{margin-left:64px}
+.fxdoc-public.toc-collapsed .pub-topbar{left:64px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand{justify-content:center;padding:20px 0 16px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand div,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-title,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-foot-note,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link span{display:none}
+.fxdoc-public.toc-collapsed .toc-rail{flex:1 1 auto;display:flex;align-items:center;justify-content:center;background:none;border:none;color:rgba(255,255,255,.85);font-size:30px;cursor:pointer;padding:0;width:100%}
+.fxdoc-public.toc-collapsed .toc-rail:hover{background:rgba(255,255,255,.1);color:#fff}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{justify-content:center;margin:4px 8px 12px;padding:0;gap:0}
+@media(max-width:980px){
+.fxdoc-public .layout>.toc{width:240px;transform:none!important;box-shadow:none}
+.fxdoc-public .main{margin-left:240px;padding:80px 16px 40px}
+.fxdoc-public .pub-topbar{left:240px;padding:0 16px}
+.fxdoc-public.toc-collapsed .layout>.toc{width:48px}
+.fxdoc-public.toc-collapsed .main{margin-left:48px}
+.fxdoc-public.toc-collapsed .pub-topbar{left:48px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand img{width:24px;height:24px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{margin:4px 5px 12px;min-height:42px}
+}
+/* docs10 用户中心/管理员文档目录抽屉高度自适应（用户2027-01-02截图：展开框全高白框太长）。
+   仅非公开页：抽屉高度 fit-content 随展开/收起一级菜单动态增减，不再 top+bottom 撑满全屏；
+   最大高度限在屏内（100dvh-24px），超出内部滚动；圆角+阴影。公开页侧栏不动。 */
+@media(max-width:980px){
+.fxdoc:not(.fxdoc-public) .toc{top:12px;bottom:auto;height:fit-content;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(15,23,42,.22);padding:12px 10px}
+}
+/* docs11 公开页手机端浮层抽屉（用户2027-01-02截图纠正）：模拟用户中心手机样式——
+   侧栏默认完全隐藏，顶部☰滑出绿色目录浮在内容上面+遮罩，选项目自动收起；
+   内容全宽自适应不被推挤变窄。桌面(>980px)推挤常驻↔64px小边条保留不变。 */
+@media(max-width:980px){
+.fxdoc-public .layout>.toc{width:min(280px,84vw);transform:translateX(-105%)!important;transition:transform .25s ease;box-shadow:2px 0 18px rgba(0,0,0,.22);z-index:500}
+.fxdoc-public.toc-open-mobile .layout>.toc{transform:none!important}
+.fxdoc-public .main,.fxdoc-public.toc-collapsed .main{margin-left:0;padding:80px 16px 40px}
+.fxdoc-public .pub-topbar,.fxdoc-public.toc-collapsed .pub-topbar{left:0;padding:0 16px}
+.fxdoc-public .scrim{display:none!important;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:490}
+.fxdoc-public.toc-open-mobile .scrim{display:block!important}
+.fxdoc-public .toc-rail{display:none!important}
+.fxdoc-public.toc-collapsed .layout>.toc{width:min(280px,84vw)}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand{justify-content:flex-start;padding:20px 16px}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-brand div,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-title,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-foot-note,
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link span{display:block}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-scroll{display:block}
+.fxdoc-public.toc-collapsed .layout>.toc .toc-front-link{justify-content:flex-start;margin:4px 10px 10px;padding:0 12px;gap:10px;min-height:48px}
+}
+</style>
+<div class="fxdoc fxdoc-user">
+<div class="scrim"></div>
+<div class="layout">
+<nav class="toc">
+<div class="toc-title">目录</div>
+<div class="toc-scroll">
+<div class="toc-group open" data-group="开始使用"><button type="button">开始使用<span class="chev">›</span></button><div class="toc-items">
+<a href="#quickstart" data-panel="quickstart" class="on">快速上手</a>
+<a href="#base" data-panel="base">基础约定</a>
+<a href="#troubleshoot" data-panel="troubleshoot">常见报错排查</a>
+</div></div>
+<div class="toc-group" data-group="基础与账号"><button type="button">基础与账号<span class="chev">›</span></button><div class="toc-items">
+<a href="#ep-get-api-v1-health" data-panel="ep-get-api-v1-health"><span class="mm" style="color:#1d7a4f">GET</span>健康检查</a>
+<a href="#ep-get-api-v1-scopes" data-panel="ep-get-api-v1-scopes"><span class="mm" style="color:#1d7a4f">GET</span>权限范围目录（scopes）</a>
+<a href="#ep-get-api-v1-openapi-json" data-panel="ep-get-api-v1-openapi-json"><span class="mm" style="color:#1d7a4f">GET</span>OpenAPI 描述（Key 版）</a>
+<a href="#ep-get-api-v1-bootstrap" data-panel="ep-get-api-v1-bootstrap"><span class="mm" style="color:#1d7a4f">GET</span>站点公开数据合并（bootstrap）</a>
+<a href="#ep-get-api-v1-me" data-panel="ep-get-api-v1-me"><span class="mm" style="color:#1d7a4f">GET</span>当前 Key 与账号信息（me）</a>
+</div></div>
+<div class="toc-group" data-group="文章"><button type="button">文章<span class="chev">›</span></button><div class="toc-items">
+<a href="#ep-get-api-v1-articles" data-panel="ep-get-api-v1-articles"><span class="mm" style="color:#1d7a4f">GET</span>文章列表</a>
+<a href="#ep-get-api-v1-articles-idorslug" data-panel="ep-get-api-v1-articles-idorslug"><span class="mm" style="color:#1d7a4f">GET</span>文章详情</a>
+<a href="#ep-post-api-v1-articles" data-panel="ep-post-api-v1-articles"><span class="mm" style="color:#2456a6">POST</span>创建文章</a>
+<a href="#ep-post-api-v1-articles-validate" data-panel="ep-post-api-v1-articles-validate"><span class="mm" style="color:#2456a6">POST</span>文章校验（dry-run 报告）</a>
+<a href="#ep-put-api-v1-articles-idorslug" data-panel="ep-put-api-v1-articles-idorslug"><span class="mm" style="color:#b45309">PUT</span>更新文章</a>
+<a href="#ep-delete-api-v1-articles-idorslug" data-panel="ep-delete-api-v1-articles-idorslug"><span class="mm" style="color:#b91c1c">DELETE</span>删除文章</a>
+<a href="#ep-get-api-v1-articles-idorslug-comments" data-panel="ep-get-api-v1-articles-idorslug-comments"><span class="mm" style="color:#1d7a4f">GET</span>文章评论列表</a>
+<a href="#ep-post-api-v1-articles-idorslug-comments" data-panel="ep-post-api-v1-articles-idorslug-comments"><span class="mm" style="color:#2456a6">POST</span>发表评论</a>
+</div></div>
+<div class="toc-group" data-group="分类 / 媒体 / 评论"><button type="button">分类 / 媒体 / 评论<span class="chev">›</span></button><div class="toc-items">
+<a href="#ep-get-api-v1-categories" data-panel="ep-get-api-v1-categories"><span class="mm" style="color:#1d7a4f">GET</span>分类列表</a>
+<a href="#ep-get-api-v1-media" data-panel="ep-get-api-v1-media"><span class="mm" style="color:#1d7a4f">GET</span>媒体列表</a>
+<a href="#ep-post-api-v1-media-upload" data-panel="ep-post-api-v1-media-upload"><span class="mm" style="color:#2456a6">POST</span>上传图片 / 视频</a>
+<a href="#ep-get-api-v1-comments" data-panel="ep-get-api-v1-comments"><span class="mm" style="color:#1d7a4f">GET</span>我的评论列表</a>
+<a href="#ep-delete-api-v1-comments-id" data-panel="ep-delete-api-v1-comments-id"><span class="mm" style="color:#b91c1c">DELETE</span>删除自己的评论</a>
+</div></div>
+<div class="toc-group" data-group="API Key 管理（自己的 Key）"><button type="button">API Key 管理（自己的 Key）<span class="chev">›</span></button><div class="toc-items">
+<a href="#ep-get-api-user-api-keys" data-panel="ep-get-api-user-api-keys"><span class="mm" style="color:#1d7a4f">GET</span>我的 Key 列表</a>
+<a href="#ep-post-api-user-api-keys" data-panel="ep-post-api-user-api-keys"><span class="mm" style="color:#2456a6">POST</span>新建 Key</a>
+<a href="#ep-get-api-user-api-keys-scopes" data-panel="ep-get-api-user-api-keys-scopes"><span class="mm" style="color:#1d7a4f">GET</span>可勾选权限目录</a>
+<a href="#ep-get-api-user-api-keys-id" data-panel="ep-get-api-user-api-keys-id"><span class="mm" style="color:#1d7a4f">GET</span>Key 详情（掩码）</a>
+<a href="#ep-post-api-user-api-keys-id-view" data-panel="ep-post-api-user-api-keys-id-view"><span class="mm" style="color:#2456a6">POST</span>查看 Key 明文</a>
+<a href="#ep-put-api-user-api-keys-id" data-panel="ep-put-api-user-api-keys-id"><span class="mm" style="color:#b45309">PUT</span>改名 / 改权限</a>
+<a href="#ep-post-api-user-api-keys-id-rotate" data-panel="ep-post-api-user-api-keys-id-rotate"><span class="mm" style="color:#2456a6">POST</span>轮换 Key（换新明文）</a>
+<a href="#ep-post-api-user-api-keys-id-revoke" data-panel="ep-post-api-user-api-keys-id-revoke"><span class="mm" style="color:#2456a6">POST</span>吊销 Key</a>
+<a href="#ep-delete-api-user-api-keys-id" data-panel="ep-delete-api-user-api-keys-id"><span class="mm" style="color:#b91c1c">DELETE</span>删除 Key</a>
+</div></div>
+</div>
+</nav>
+<div class="main">
+<div class="doc-head"><div class="top"><a href="/user/api-keys.html">个人中心 API 密钥</a><a href="/api-docs.html">公开 API 文档</a><a href="/api/v1/openapi.json">OpenAPI 描述</a></div><h1>福溪村官网 API 开发者文档（个人中心）</h1><p>登录用户用自己的 API Key 调用权限范围内的接口（文章草稿、媒体、评论、自己的 Key 管理）。左侧选分类、点接口，右侧只显示该接口详情与四种语言可复制示例。公开内容免 Key 查询见公开 API 文档。</p><button type="button" class="drawer-btn">☰ 目录</button></div>
+<div class="panel on" data-panel="quickstart" data-group="开始使用">
+<h2 id="quickstart">小白快速上手（5 分钟）</h2>
+<p>只想查公开内容（文章/搜索）？<strong>不用注册、不用 Key</strong>，直接跳到下面第 3 步。想用程序发草稿、传图、评论，才需要第 1-2 步拿 Key。</p>
+<h3>第 1 步：注册登录，拿到自己的 Key</h3>
+<ol class="steps">
+<li>打开 <a href="/register.html">注册页</a> 注册账号（已有账号直接 <a href="/login.html">登录</a>）。网页登录有人机验证，程序调接口不要走登录，走 Key。</li>
+<li>登录后进个人中心「<a href="/user/api-keys.html">API 密钥</a>」页，点新建：起个名字（如「我的脚本」），勾选需要的权限（不确定就先勾默认的读取文章+分类；要建草稿再加 articles:write，要传图加 media:upload）。</li>
+<li>创建成功会显示明文，形如 <code>fxk_ab12cd34_xxxxxxxx</code>，复制保存到你程序的服务端配置/环境变量里。Key <strong>永久有效</strong>，忘记了回个人中心点「查看」输登录密码可再看；泄露了点「吊销」或「轮换」立即失效。</li>
+<li>一个应用建一个 Key，权限只勾用得上的，互不影响；每账号最多 20 个有效 Key。</li>
+</ol>
+<h3>第 2 步：第一次调用（先 health，再 me）</h3>
+<p>先打健康检查，确认地址和网络通（免 Key）：</p>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/health"</code></pre></div>
+<p>返回 <code>{"success":true,"data":{"status":"ok",…}}</code> 就通了。再带上你的 Key 查自己是谁、有哪些权限（把占位换成真 Key）：</p>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/me" -H "X-API-Key: fxk_你的Key"</code></pre></div>
+<p>200 且能看到你的用户名和 scopes，说明 Key 可用。401 是 Key 没带对/已吊销/已过期，先回个人中心核对；具体接口 403 是这个 Key 没勾对应权限，回去改权限即可，不用重建。</p>
+<h3>第 3 步：公开 API 免 Key 第一次调用</h3>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/public/v1/search?q=%E7%99%BE%E6%9F%B1%E5%BA%99"</code></pre></div>
+<p>这是搜「百柱庙」（中文在 URL 里要编码，代码库传 params 会自动编码）。返回已发布文章列表。更多公开接口见下面「公开只读 API」一节，全部免 Key、支持跨域，转载引用请注明来源「福溪村官网」并附原文链接。</p>
+<h3>第 4 步：建一篇草稿试试（先校验，后创建）</h3>
+<p>写接口都支持 dry-run 只校验不落库。先校验（需要 articles:write 权限）：</p>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/v1/articles/validate" \
+  -H "X-API-Key: fxk_你的Key" -H "Content-Type: application/json" \
+  -d '{"title":"我的第一篇草稿","slug":"my-first-draft","content":"&lt;p&gt;正文&lt;/p&gt;","category_slug":"architecture","status":"draft"}' </code></pre></div>
+<p>看返回 <code>data.valid</code> 为 true、<code>data.errors</code> 为空，再把地址换成 <code>/api/v1/articles</code> 真正创建。文章以草稿保存，发布由站方审核处理。</p>
+</div>
+<div class="panel" data-panel="base" data-group="开始使用">
+<h2 id="base">基础约定</h2>
+<ul>
+<li>正式地址：<code>https://www.fuxicun.top</code>（本文示例全部用正式域名）；预览地址：<code>https://yl.fuxicun.top</code>，路径相同。yl 与正式<strong>共用同一数据库/存储</strong>，预览禁止真发布，只允许草稿与 dry-run 联调，测试数据用完清理。</li>
+<li>请求：JSON 用 <code>Content-Type: application/json</code>；上传用 <code>multipart/form-data</code>，文件字段名 <code>file</code>，不要手动写 boundary。</li>
+<li>响应外壳（公开 OpenAPI 与 Markdown/llms.txt 纯文本除外）：<code>{"success": true, "data": …, "message": "操作成功"}</code>；失败 <code>success:false</code>、<code>data</code> 多为 null 或含 <code>code</code>/<code>errors</code> 详情、<code>message</code> 是中文原因。列表 <code>data: {list, total, page, pageSize, totalPages}</code>。</li>
+<li>鉴权：带 Key 的接口在请求头放 <code>X-API-Key: fxk_你的Key</code>，或 <code>Authorization: Bearer fxk_你的Key</code>，二选一。Key 只放服务端，不要放前端 JS（公开只读 API 才支持浏览器跨域直调）。</li>
+<li>限流：每 Key 每小时 1200 次；公开只读 API 每 IP 每小时 600 次、每页最多 50 条，响应头 <code>X-RateLimit-*</code> 给剩余额度。</li>
+<li>分页：<code>page</code> 从 1 开始；Key 接口 <code>pageSize</code> 默认 20 最大 100，公开接口默认 10 最大 50。</li>
+<li>dry-run：写接口普遍支持 <code>"dry_run": true</code> 或 query <code>?dry_run=1</code>（上传用表单字段 <code>dry_run=1</code>），只校验返回 would_create/would_update/would_delete，不落库。联调先 dry-run。</li>
+<li>幂等：建文章带请求头 <code>Idempotency-Key</code> 防重复提交；同键同内容返回已有文章，同键不同内容 409。</li>
+
+</ul>
+<h3>权限范围（scopes）</h3><p>每个接口都标了所需 scope。新建 Key 默认最小权限（articles:read + categories:read），按需勾选；改权限立即生效，不用换 Key。</p><div class="tbl"><table><thead><tr><th>scope</th><th>说明</th></tr></thead><tbody><tr><td><code>articles:read</code></td><td>读取文章</td></tr><tr><td><code>articles:write</code></td><td>创建/编辑文章（仅自己的）</td></tr><tr><td><code>articles:delete</code></td><td>删除文章（仅自己的）</td></tr><tr><td><code>categories:read</code></td><td>读取分类</td></tr><tr><td><code>media:read</code></td><td>读取媒体（仅自己上传的）</td></tr><tr><td><code>media:upload</code></td><td>上传图片/视频</td></tr><tr><td><code>comments:read</code></td><td>读取评论（自己的）</td></tr><tr><td><code>comments:write</code></td><td>发表评论</td></tr><tr><td><code>site:read</code></td><td>读取站点结构（轮播/导航等列表）</td></tr></tbody></table></div>
+<h3>通用错误码</h3>
+<div class="tbl"><table><thead><tr><th>状态码</th><th>含义</th><th>先查什么</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功（校验类接口不通过也可能 200，看 data.valid/errors）</td><td>—</td></tr><tr><td><code>400</code></td><td>参数错误</td><td>message 与 data.errors 逐条对照参数表</td></tr><tr><td><code>401</code></td><td>Key 缺失/格式错/无效/已吊销/已过期，或未登录</td><td>请求头名 X-API-Key、占位符是否换成真 Key、Key 是否被吊销</td></tr><tr><td><code>403</code></td><td>无权限：scope 未开通、越角色、预览真发布、敏感项拒绝</td><td>先调 /api/v1/me 看 scopes，再回个人中心补勾权限</td></tr><tr><td><code>404</code></td><td>资源不存在（未发布文章在公开接口也 404）</td><td>id/slug 是否写对、文章是否已发布</td></tr><tr><td><code>405</code></td><td>公开 API 用了写方法</td><td>公开 API 只支持 GET/HEAD/OPTIONS</td></tr><tr><td><code>409</code></td><td>冲突：slug/幂等键/唯一键占用、已吊销查看明文等</td><td>看 data.code 与 data.existing</td></tr><tr><td><code>429</code></td><td>限流</td><td>降低频率；公开接口看 Retry-After 等待</td></tr><tr><td><code>500</code></td><td>服务端错误</td><td>稍后重试；持续出现把时间与接口反馈给站方</td></tr></tbody></table></div>
+</div>
+<div class="panel" data-panel="ep-get-api-v1-health" data-group="基础与账号"><section class="card" id="ep-get-api-v1-health">
+<h3>健康检查</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/health</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>服务是否活着、是不是预览环境。第一次调用先打它：200 且 status=ok 说明地址与网络没问题。preview=true 表示当前是 yl 预览域名。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "status": "ok",
+    "version": "v1",
+    "preview": false,
+    "time": "2027-01-02T02:00:00.000Z"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/health"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/health';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/health"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/health";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-scopes" data-group="基础与账号"><section class="card" id="ep-get-api-v1-scopes">
+<h3>权限范围目录（scopes）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/scopes</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>全部权限范围目录：scope 名、中文说明、可开通角色、是否受限权限；default_scopes 是新建 Key 不勾选时的默认权限。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "scopes": [
+      {
+        "scope": "articles:read",
+        "label": "读取文章",
+        "roles": [
+          "user",
+          "editor",
+          "admin"
+        ],
+        "privileged": false
+      }
+    ],
+    "default_scopes": [
+      "articles:read",
+      "categories:read"
+    ]
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/scopes"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/scopes';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/scopes"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/scopes";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-openapi-json" data-group="基础与账号"><section class="card" id="ep-get-api-v1-openapi-json">
+<h3>OpenAPI 描述（Key 版）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/openapi.json</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>OpenAPI 3.0.3 描述，含 /api/v1 全部端点与所需权限说明（data 字段内）。导入工具平台时服务器地址填 https://www.fuxicun.top/api/v1，鉴权选请求头 X-API-Key。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "福溪村官网 API",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://www.fuxicun.top/api/v1"
+      },
+      {
+        "url": "https://yl.fuxicun.top/api/v1",
+        "description": "预览（共用正式库，禁止真发布）"
+      }
+    ],
+    "paths": {
+      "/articles": {
+        "get": {
+          "summary": "文章列表（非已发布需权限）"
+        }
+      }
+    }
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/openapi.json"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/openapi.json';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/openapi.json"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/openapi.json";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-bootstrap" data-group="基础与账号"><section class="card" id="ep-get-api-v1-bootstrap">
+<h3>站点公开数据合并（bootstrap）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/bootstrap</span></div>
+<div><span class="auth">鉴权：公开，免 Key</span></div>
+<p>一次拿分类、导航、轮播与非敏感站点配置，适合做小程序/镜像站首页初始化。敏感配置项自动过滤。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "categories": [
+      {
+        "id": 2,
+        "name": "古建筑",
+        "slug": "architecture",
+        "description": "",
+        "sort_order": 1
+      }
+    ],
+    "nav": [
+      {
+        "id": 1,
+        "name": "首页",
+        "url": "/",
+        "sort_order": 0,
+        "is_external": 0
+      }
+    ],
+    "banners": [
+      {
+        "id": 1,
+        "title": "福溪村",
+        "subtitle": "",
+        "image_url": "https://assets.fuxicun.top/images/xxx.jpg",
+        "link_url": "/",
+        "sort_order": 0
+      }
+    ],
+    "config": {
+      "site_name": "福溪村官网"
+    }
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s "https://www.fuxicun.top/api/v1/bootstrap"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/bootstrap';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/bootstrap"
+
+resp = requests.get(url, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/bootstrap";
+  const options = {
+    method: "GET",
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-me" data-group="基础与账号"><section class="card" id="ep-get-api-v1-me">
+<h3>当前 Key 与账号信息（me）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/me</span></div>
+<div><span class="auth">鉴权：任意有效 Key（无特定 scope 要求）</span></div>
+<p>验证 Key 是否可用、属于哪个账号、开通了哪些权限。拿到 Key 后第二次调用就打它；401 是 Key 问题，200 后再查具体接口的 scope。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>账号已被禁用，Key 不可用</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "user": {
+      "id": 5,
+      "username": "yourname",
+      "display_name": "你的昵称",
+      "role": "user"
+    },
+    "key": {
+      "id": 3,
+      "name": "我的脚本",
+      "scopes": [
+        "articles:read",
+        "categories:read"
+      ],
+      "prefix": "fxk_ab12cd34"
+    },
+    "preview": false
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/me" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/me';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/me"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/me";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-articles" data-group="文章"><section class="card" id="ep-get-api-v1-articles">
+<h3>文章列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles</span></div>
+<div><span class="auth">鉴权：已发布列表可免 Key 公开读；带 Key 时需 articles:read；查非已发布必须带 Key 且需 articles:read</span></div>
+<p>分页列表（不含正文）。status 默认 published；查 draft/pending 时普通用户只看到自己的。keyword 匹配标题/摘要。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>published 已发布（默认）/ draft 草稿 / pending 待审 / rejected 已驳回</td></tr><tr><td><code>category</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>分类 slug</td></tr><tr><td><code>keyword</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>标题/摘要关键词</td></tr><tr><td><code>author_id</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>按作者用户 id 筛选</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 20，最大 100</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>查非已发布状态未带 Key，或 Key 无效/已吊销</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 articles:read，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 23,
+        "title": "富川福溪村百柱庙：120根木柱的看点",
+        "slug": "fuchuan-fuxicun-baizhumiao",
+        "excerpt": "摘要",
+        "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+        "category_id": 2,
+        "author_id": 5,
+        "status": "draft",
+        "views": 0,
+        "likes": 0,
+        "is_top": 0,
+        "published_at": null,
+        "created_at": "2027-01-02 10:00:00",
+        "category_name": "古建筑",
+        "category_slug": "architecture",
+        "author_name": "福溪村",
+        "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-baizhumiao",
+        "summary": "摘要"
+      }
+    ],
+    "total": 22,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 2
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<div class="note">只查公开内容优先用公开只读 API（免 Key、每页上限 50）；本接口的优势是能查自己的草稿。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/articles?status=published&amp;page=1&amp;pageSize=20&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles?status=published&amp;page=1&amp;pageSize=20&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles?status=published&amp;page=1&amp;pageSize=20&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles?status=published&amp;page=1&amp;pageSize=20&amp;keyword=%E7%99%BE%E6%9F%B1%E5%BA%99";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-get-api-v1-articles-idorslug">
+<h3>文章详情</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div><span class="auth">鉴权：已发布可免 Key 公开读；带 Key 时需 articles:read；非已发布必须带 Key 且需 articles:read（普通用户仅自己）</span></div>
+<p>单篇文章完整字段（含正文 content）。:idOrSlug 传数字按 id 查，传文本按 slug 查。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>idOrSlug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 id（数字）或 slug</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>非已发布文章未带 Key</td></tr><tr><td><code>403</code></td><td>无权限查看该文章（不是自己的非已发布文章），或 Key 未开通 articles:read</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>429</code></td><td>限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 23,
+    "title": "富川福溪村百柱庙：120根木柱的看点",
+    "slug": "fuchuan-fuxicun-baizhumiao",
+    "excerpt": "摘要",
+    "summary": "摘要",
+    "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+    "category_id": 2,
+    "category_name": "古建筑",
+    "category_slug": "architecture",
+    "author_id": 5,
+    "author_name": "福溪村",
+    "status": "published",
+    "views": 0,
+    "likes": 0,
+    "is_top": 0,
+    "comment_policy": "open",
+    "published_at": "2027-01-01 21:33:40",
+    "created_at": "2027-01-02 10:00:00",
+    "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-baizhumiao",
+    "idempotent": false,
+    "warnings": [],
+    "content": "&lt;p&gt;正文 HTML……&lt;/p&gt;"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-v1-articles" data-group="文章"><section class="card" id="ep-post-api-v1-articles">
+<h3>创建文章</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles</span></div>
+<div><span class="auth">鉴权：Key 权限 articles:write</span></div>
+<p>新建文章，默认草稿。支持指定 slug、幂等键防重复、dry_run 只校验。普通用户 status 只能 draft/pending，发布由站方审核处理；直接传 published 会因无发布权限返回 403。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>title</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>标题，1-200 字</td></tr><tr><td><code>content</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>正文，Markdown/HTML 混排；服务端清理危险标签与脚本链接</td></tr><tr><td><code>slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>文章网址标识：小写字母/数字/连字符，≤80 字，非纯数字、非保留词（admin/api/login 等）；不传按标题生成，机器接入建议必传英文 slug</td></tr><tr><td><code>excerpt</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>摘要，最长保留 500 字；也可用别名字段 summary</td></tr><tr><td><code>summary</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>excerpt 的别名，二者传一个即可</td></tr><tr><td><code>cover_image</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>封面图地址，须为 http(s) 链接或站内路径（/ 开头）</td></tr><tr><td><code>category_slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>分类 slug，与 category_id 二选一；传错直接 400，不会静默无分类</td></tr><tr><td><code>category_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>分类 id，与 category_slug 二选一</td></tr><tr><td><code>status</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>draft 草稿（默认）/ pending 待审 / published 已发布 / rejected 已驳回；发布与驳回受权限限制，见各接口说明</td></tr><tr><td><code>is_top</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>是否置顶；普通用户账号传 true 会被忽略（保持不置顶）</td></tr><tr><td><code>comment_policy</code></td><td>body</td><td>string|null</td><td><span class="req-n">选填</span></td><td>open 开放评论 / login_required 需登录 / closed 关闭 / null 跟随站点默认</td></tr><tr><td><code>dry_run</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>true 时只校验不落库（也可传 query ?dry_run=1，或别名字段 dryRun）</td></tr><tr><td><code>source_draft_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>来源草稿 id，仅记入审计日志方便对账，不影响文章本身</td></tr><tr><td><code>idempotency_key</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>幂等键，也可放请求头 Idempotency-Key（推荐放请求头）</td></tr><tr><td><code>Idempotency-Key</code></td><td>header</td><td>string</td><td><span class="req-n">选填</span></td><td>幂等键，如 fx-draft-13-abc123：同键同内容返回已有文章 idempotent:true 不重复建；同键不同内容 409</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>参数校验失败，data.errors 逐条列出（如标题为空、slug 格式错、分类不存在）</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 articles:write，或账号角色已变更该权限不可用；账号被禁用也返回 403；status=published 但 Key 无发布权限；或在 yl 预览域名真发布（data.code=preview_publish_blocked）</td></tr><tr><td><code>409</code></td><td>slug 已被占用（data.code=slug_conflict，data.existing 是占用文章）或幂等键已用于不同内容（data.code=idempotency_conflict）</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 23,
+    "title": "富川福溪村百柱庙：120根木柱的看点",
+    "slug": "fuchuan-fuxicun-baizhumiao",
+    "excerpt": "摘要",
+    "summary": "摘要",
+    "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+    "category_id": 2,
+    "category_name": "古建筑",
+    "category_slug": "architecture",
+    "author_id": 5,
+    "author_name": "福溪村",
+    "status": "draft",
+    "views": 0,
+    "likes": 0,
+    "is_top": 0,
+    "comment_policy": "open",
+    "published_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-baizhumiao",
+    "idempotent": false,
+    "warnings": []
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<div class="note">同 slug + 同内容 + 同作者再次提交视为幂等成功，返回已有文章 idempotent:true，不报错。</div>
+<div class="note">yl 预览域名与正式站共用数据库：预览只建草稿/dry-run，测试文章用完删除。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/v1/articles" \
+  -H "X-API-Key: fxk_你的Key" \
+  -H "Idempotency-Key: fx-draft-13-abc123" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "富川福溪村百柱庙：120根木柱的看点", "slug": "fuchuan-fuxicun-baizhumiao", "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;", "excerpt": "摘要（最长保留 500 字）", "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg", "category_slug": "architecture", "status": "draft", "comment_policy": "open", "dry_run": false}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key', 'Idempotency-Key: fx-draft-13-abc123', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'title' =&gt; '富川福溪村百柱庙：120根木柱的看点',
+        'slug' =&gt; 'fuchuan-fuxicun-baizhumiao',
+        'content' =&gt; '&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;',
+        'excerpt' =&gt; '摘要（最长保留 500 字）',
+        'cover_image' =&gt; 'https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg',
+        'category_slug' =&gt; 'architecture',
+        'status' =&gt; 'draft',
+        'comment_policy' =&gt; 'open',
+        'dry_run' =&gt; false
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles"
+headers = {"X-API-Key": "fxk_你的Key", "Idempotency-Key": "fx-draft-13-abc123"}
+payload = {
+    "title": "富川福溪村百柱庙：120根木柱的看点",
+    "slug": "fuchuan-fuxicun-baizhumiao",
+    "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;",
+    "excerpt": "摘要（最长保留 500 字）",
+    "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+    "category_slug": "architecture",
+    "status": "draft",
+    "comment_policy": "open",
+    "dry_run": False
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles";
+  const options = {
+    method: "POST",
+    headers: { "X-API-Key": "fxk_你的Key", "Idempotency-Key": "fx-draft-13-abc123", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "title": "富川福溪村百柱庙：120根木柱的看点",
+        "slug": "fuchuan-fuxicun-baizhumiao",
+        "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;",
+        "excerpt": "摘要（最长保留 500 字）",
+        "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+        "category_slug": "architecture",
+        "status": "draft",
+        "comment_policy": "open",
+        "dry_run": false
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-v1-articles-validate" data-group="文章"><section class="card" id="ep-post-api-v1-articles-validate">
+<h3>文章校验（dry-run 报告）</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles/validate</span></div>
+<div><span class="auth">鉴权：Key 权限 articles:write</span></div>
+<p>只校验不落库：返回 valid、errors、warnings、规范化后的字段、外链图片清单、slug 冲突。正式创建前先调它，能一次看清所有问题。入参同创建文章。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>title</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>标题，1-200 字</td></tr><tr><td><code>content</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>正文，Markdown/HTML 混排；服务端清理危险标签与脚本链接</td></tr><tr><td><code>slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>文章网址标识：小写字母/数字/连字符，≤80 字，非纯数字、非保留词（admin/api/login 等）；不传按标题生成，机器接入建议必传英文 slug</td></tr><tr><td><code>excerpt</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>摘要，最长保留 500 字；也可用别名字段 summary</td></tr><tr><td><code>summary</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>excerpt 的别名，二者传一个即可</td></tr><tr><td><code>cover_image</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>封面图地址，须为 http(s) 链接或站内路径（/ 开头）</td></tr><tr><td><code>category_slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>分类 slug，与 category_id 二选一；传错直接 400，不会静默无分类</td></tr><tr><td><code>category_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>分类 id，与 category_slug 二选一</td></tr><tr><td><code>status</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>draft 草稿（默认）/ pending 待审 / published 已发布 / rejected 已驳回；发布与驳回受权限限制，见各接口说明</td></tr><tr><td><code>is_top</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>是否置顶；普通用户账号传 true 会被忽略（保持不置顶）</td></tr><tr><td><code>comment_policy</code></td><td>body</td><td>string|null</td><td><span class="req-n">选填</span></td><td>open 开放评论 / login_required 需登录 / closed 关闭 / null 跟随站点默认</td></tr><tr><td><code>dry_run</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>true 时只校验不落库（也可传 query ?dry_run=1，或别名字段 dryRun）</td></tr><tr><td><code>source_draft_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>来源草稿 id，仅记入审计日志方便对账，不影响文章本身</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>请求体不是合法 JSON 时按空对象校验，errors 会列出缺失项（接口本身仍返回 200 报告）</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 articles:write，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "dry_run": true,
+    "valid": true,
+    "errors": [],
+    "warnings": [
+      "未设置封面图"
+    ],
+    "normalized": {
+      "title": "富川福溪村百柱庙：120根木柱的看点",
+      "slug": "fuchuan-fuxicun-baizhumiao",
+      "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;",
+      "excerpt": "摘要（最长保留 500 字）",
+      "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+      "category_slug": "architecture",
+      "status": "draft",
+      "comment_policy": "open",
+      "category_id": 2,
+      "is_top": 0
+    },
+    "slug_conflict": null,
+    "images": [
+      "https://assets.fuxicun.top/images/articles/xxx.jpg"
+    ],
+    "external_images": [],
+    "preview_publish_blocked": false
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<div class="note">校验不通过也返回 HTTP 200，看 data.valid 与 data.errors 判断，不要只看状态码。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/v1/articles/validate" \
+  -H "X-API-Key: fxk_你的Key" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "富川福溪村百柱庙：120根木柱的看点", "slug": "fuchuan-fuxicun-baizhumiao", "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;", "excerpt": "摘要（最长保留 500 字）", "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg", "category_slug": "architecture", "status": "draft", "comment_policy": "open"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/validate';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'title' =&gt; '富川福溪村百柱庙：120根木柱的看点',
+        'slug' =&gt; 'fuchuan-fuxicun-baizhumiao',
+        'content' =&gt; '&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;',
+        'excerpt' =&gt; '摘要（最长保留 500 字）',
+        'cover_image' =&gt; 'https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg',
+        'category_slug' =&gt; 'architecture',
+        'status' =&gt; 'draft',
+        'comment_policy' =&gt; 'open'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/validate"
+headers = {"X-API-Key": "fxk_你的Key"}
+payload = {
+    "title": "富川福溪村百柱庙：120根木柱的看点",
+    "slug": "fuchuan-fuxicun-baizhumiao",
+    "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;",
+    "excerpt": "摘要（最长保留 500 字）",
+    "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+    "category_slug": "architecture",
+    "status": "draft",
+    "comment_policy": "open"
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/validate";
+  const options = {
+    method: "POST",
+    headers: { "X-API-Key": "fxk_你的Key", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "title": "富川福溪村百柱庙：120根木柱的看点",
+        "slug": "fuchuan-fuxicun-baizhumiao",
+        "content": "&lt;p&gt;正文（Markdown/HTML 混排，服务端清理危险标签）&lt;/p&gt;",
+        "excerpt": "摘要（最长保留 500 字）",
+        "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+        "category_slug": "architecture",
+        "status": "draft",
+        "comment_policy": "open"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-put-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-put-api-v1-articles-idorslug">
+<h3>更新文章</h3>
+<div class="req"><span class="m m-put">PUT</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div><span class="auth">鉴权：Key 权限 articles:write（普通用户仅自己的文章）</span></div>
+<p>更新文章：只传要改的字段，没传的保持原值（分类没传保持原分类）。改 status 到 published 同样需要发布权限。支持 dry_run 预览 would_update。别名方法 PATCH 效果相同。</p>
+<p>别名：<code>PATCH 同路径效果相同</code></p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>idOrSlug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 id 或 slug</td></tr><tr><td><code>title</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>标题，1-200 字</td></tr><tr><td><code>content</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>正文，Markdown/HTML 混排；服务端清理危险标签与脚本链接</td></tr><tr><td><code>slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>文章网址标识：小写字母/数字/连字符，≤80 字，非纯数字、非保留词（admin/api/login 等）；不传按标题生成，机器接入建议必传英文 slug</td></tr><tr><td><code>excerpt</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>摘要，最长保留 500 字；也可用别名字段 summary</td></tr><tr><td><code>summary</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>excerpt 的别名，二者传一个即可</td></tr><tr><td><code>cover_image</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>封面图地址，须为 http(s) 链接或站内路径（/ 开头）</td></tr><tr><td><code>category_slug</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>分类 slug，与 category_id 二选一；传错直接 400，不会静默无分类</td></tr><tr><td><code>category_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>分类 id，与 category_slug 二选一</td></tr><tr><td><code>status</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>draft 草稿（默认）/ pending 待审 / published 已发布 / rejected 已驳回；发布与驳回受权限限制，见各接口说明</td></tr><tr><td><code>is_top</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>是否置顶；普通用户账号传 true 会被忽略（保持不置顶）</td></tr><tr><td><code>comment_policy</code></td><td>body</td><td>string|null</td><td><span class="req-n">选填</span></td><td>open 开放评论 / login_required 需登录 / closed 关闭 / null 跟随站点默认</td></tr><tr><td><code>dry_run</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>true 时只校验不落库（也可传 query ?dry_run=1，或别名字段 dryRun）</td></tr><tr><td><code>source_draft_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>来源草稿 id，仅记入审计日志方便对账，不影响文章本身</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>参数校验失败，data.errors 逐条列出</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>无权限编辑（不是自己的文章），或改到 published 无发布权限，或 yl 预览真发布；Key 未开通权限 articles:write，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>409</code></td><td>新 slug 已被其它文章占用（data.code=slug_conflict）</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 23,
+    "title": "富川福溪村百柱庙：120根木柱的看点",
+    "slug": "fuchuan-fuxicun-baizhumiao",
+    "excerpt": "摘要",
+    "summary": "摘要",
+    "cover_image": "https://assets.fuxicun.top/images/articles/baizhumiao-cover.jpg",
+    "category_id": 2,
+    "category_name": "古建筑",
+    "category_slug": "architecture",
+    "author_id": 5,
+    "author_name": "福溪村",
+    "status": "draft",
+    "views": 0,
+    "likes": 0,
+    "is_top": 0,
+    "comment_policy": "open",
+    "published_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "url": "https://www.fuxicun.top/articles/fuchuan-fuxicun-baizhumiao",
+    "idempotent": false,
+    "warnings": []
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X PUT "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao" \
+  -H "X-API-Key: fxk_你的Key" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "富川福溪村百柱庙：120根木柱的看点（修订）", "excerpt": "新摘要", "dry_run": false}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'PUT',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'title' =&gt; '富川福溪村百柱庙：120根木柱的看点（修订）',
+        'excerpt' =&gt; '新摘要',
+        'dry_run' =&gt; false
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao"
+headers = {"X-API-Key": "fxk_你的Key"}
+payload = {
+    "title": "富川福溪村百柱庙：120根木柱的看点（修订）",
+    "excerpt": "新摘要",
+    "dry_run": False
+}
+
+resp = requests.put(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao";
+  const options = {
+    method: "PUT",
+    headers: { "X-API-Key": "fxk_你的Key", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "title": "富川福溪村百柱庙：120根木柱的看点（修订）",
+        "excerpt": "新摘要",
+        "dry_run": false
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-delete-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-delete-api-v1-articles-idorslug">
+<h3>删除文章</h3>
+<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div><span class="auth">鉴权：Key 权限 articles:delete（普通用户仅自己的文章）</span></div>
+<p>删除文章及其评论、点赞、页面编排引用，不可恢复。示例带 dry_run=1 只预览 would_delete；真删去掉 query。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>idOrSlug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 id 或 slug</td></tr><tr><td><code>dry_run</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>传 1 或 true 只预览不删除；也可放 body {"dry_run": true}</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>普通用户只能删除自己的文章；Key 未开通权限 articles:delete，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "dry_run": true,
+    "would_delete": {
+      "id": 23,
+      "title": "富川福溪村百柱庙：120根木柱的看点",
+      "slug": "fuchuan-fuxicun-baizhumiao",
+      "status": "draft"
+    }
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X DELETE "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao?dry_run=1" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao?dry_run=1';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'DELETE',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao?dry_run=1"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.delete(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao?dry_run=1";
+  const options = {
+    method: "DELETE",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-articles-idorslug-comments" data-group="文章"><section class="card" id="ep-get-api-v1-articles-idorslug-comments">
+<h3>文章评论列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span></div>
+<div><span class="auth">鉴权：Key 权限 comments:read</span></div>
+<p>某篇文章已审核通过（approved）的评论分页列表，最新在前。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>idOrSlug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 id 或 slug</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 20，最大 100</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>无权限查看该文章评论（非已发布且不是自己的）；Key 未开通权限 comments:read，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 9,
+        "content": "百柱庙值得一去",
+        "article_id": 23,
+        "user_id": 5,
+        "parent_id": null,
+        "status": "approved",
+        "created_at": "2027-01-02 10:00:00",
+        "author_name": "你的昵称"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 2
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments?page=1&amp;pageSize=20" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments?page=1&amp;pageSize=20';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments?page=1&amp;pageSize=20"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments?page=1&amp;pageSize=20";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-v1-articles-idorslug-comments" data-group="文章"><section class="card" id="ep-post-api-v1-articles-idorslug-comments">
+<h3>发表评论</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span></div>
+<div><span class="auth">鉴权：Key 权限 comments:write</span></div>
+<p>以 Key 所属账号身份发表评论，直接 approved。content 1-1000 字，服务端清理危险标签。支持 dry_run。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>idOrSlug</code></td><td>path</td><td>string</td><td><span class="req-y">必填</span></td><td>文章 id 或 slug</td></tr><tr><td><code>content</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>评论内容，1-1000 字</td></tr><tr><td><code>parent_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>回复某条评论时传其 id，不传为一级评论</td></tr><tr><td><code>dry_run</code></td><td>body</td><td>boolean</td><td><span class="req-n">选填</span></td><td>true 只校验不落库</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>评论内容为空或超过 1000 字</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>无权限评论该文章；Key 未开通权限 comments:write，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 10,
+    "article_id": 23,
+    "content": "百柱庙的木柱保存得真好，周末去看看。",
+    "status": "approved"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments" \
+  -H "X-API-Key: fxk_你的Key" \
+  -H "Content-Type: application/json" \
+  -d '{"content": "百柱庙的木柱保存得真好，周末去看看。"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'content' =&gt; '百柱庙的木柱保存得真好，周末去看看。'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments"
+headers = {"X-API-Key": "fxk_你的Key"}
+payload = {
+    "content": "百柱庙的木柱保存得真好，周末去看看。"
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/articles/fuchuan-fuxicun-baizhumiao/comments";
+  const options = {
+    method: "POST",
+    headers: { "X-API-Key": "fxk_你的Key", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "content": "百柱庙的木柱保存得真好，周末去看看。"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-categories" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-categories">
+<h3>分类列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/categories</span></div>
+<div><span class="auth">鉴权：Key 权限 categories:read</span></div>
+<p>全部分类（含每类文章总数 article_count，含未发布）。建文章前先调它拿 category_slug。免 Key 查分类请用公开只读 API 的分类列表。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 categories:read，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 2,
+        "name": "古建筑",
+        "slug": "architecture",
+        "description": "",
+        "sort_order": 1,
+        "created_at": "2026-12-20 10:00:00",
+        "article_count": 6
+      }
+    ],
+    "total": 9
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/categories" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/categories';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/categories"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/categories";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-media" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-media">
+<h3>媒体列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/media</span></div>
+<div><span class="auth">鉴权：Key 权限 media:read</span></div>
+<p>媒体库分页列表，最新在前。普通用户只看到自己上传的。type 按 MIME 前缀过滤，如 image / video。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>type</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>类型前缀：image 只看图片，video 只看视频，不传看全部</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 20，最大 100</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 media:read，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 31,
+        "filename": "images/articles/baizhumiao-cover-1767225600000-ab12cd34.jpg",
+        "original_name": "cover.jpg",
+        "url": "https://assets.fuxicun.top/images/articles/baizhumiao-cover-1767225600000-ab12cd34.jpg",
+        "type": "image/jpeg",
+        "size": 204800,
+        "uploaded_by": 5,
+        "created_at": "2027-01-02 10:00:00",
+        "uploader": "yourname"
+      }
+    ],
+    "total": 31,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 2
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/media?type=image&amp;page=1&amp;pageSize=20" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/media?type=image&amp;page=1&amp;pageSize=20';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/media?type=image&amp;page=1&amp;pageSize=20"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/media?type=image&amp;page=1&amp;pageSize=20";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-v1-media-upload" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-post-api-v1-media-upload">
+<h3>上传图片 / 视频</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/media/upload</span></div>
+<div><span class="auth">鉴权：Key 权限 media:upload</span></div>
+<p>multipart/form-data 上传到官网 R2，返回官网地址 url，直接用作封面/正文图。图片 JPG/PNG/WebP/GIF ≤5MB，视频 MP4/WebM ≤100MB；校验文件头，改扩展名冒充会被拒绝。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>file</code></td><td>form</td><td>file</td><td><span class="req-y">必填</span></td><td>文件本身，字段名固定 file</td></tr><tr><td><code>filename_hint</code></td><td>form</td><td>string</td><td><span class="req-n">选填</span></td><td>文件名前缀建议，如 &lt;slug&gt;-cover / &lt;slug&gt;-1；只保留小写字母数字连字符，最长 60 字</td></tr><tr><td><code>dry_run</code></td><td>form</td><td>string</td><td><span class="req-n">选填</span></td><td>传 1 或 true 只返回 would_upload（预计地址/大小/类型），不真上传</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>没带 file / 类型不支持 / 图片超 5MB / 视频超 100MB / 文件内容与声明类型不符</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 media:upload，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 32,
+    "url": "https://assets.fuxicun.top/images/articles/baizhumiao-cover-1767225600000-ab12cd34.jpg",
+    "key": "images/articles/baizhumiao-cover-1767225600000-ab12cd34.jpg",
+    "size": 204800,
+    "type": "image/jpeg",
+    "original_name": "cover.jpg"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<div class="note">不要手动设 Content-Type: multipart/form-data 的 boundary，curl -F / requests files= / FormData 会自动生成。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/v1/media/upload" \
+  -H "X-API-Key: fxk_你的Key" \
+  -F file=@cover.jpg \
+  -F filename_hint=baizhumiao-cover</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/media/upload';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+    CURLOPT_POSTFIELDS =&gt; [
+        'file' =&gt; new CURLFile('cover.jpg'),
+        'filename_hint' =&gt; 'baizhumiao-cover'
+    ],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/media/upload"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.post(url, headers=headers, files={"file": open("cover.jpg", "rb"), "filename_hint": (None, "baizhumiao-cover")}, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/media/upload";
+  const form = new FormData();
+  form.append("file", document.querySelector("input[type=file]").files[0]); // 选中的文件，如 cover.jpg
+  form.append("filename_hint", "baizhumiao-cover");
+  const options = {
+    method: "POST",
+    headers: { "X-API-Key": "fxk_你的Key" },
+    body: form,
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-v1-comments" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-comments">
+<h3>我的评论列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/comments</span></div>
+<div><span class="auth">鉴权：Key 权限 comments:read</span></div>
+<p>评论分页列表。普通账号只返回自己发的评论；带 status / article_id 可筛选。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>status</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>pending 待审 / approved 已通过 / rejected 已驳回</td></tr><tr><td><code>article_id</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>只看某篇文章的评论</td></tr><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 20，最大 100</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>Key 未开通权限 comments:read，或账号角色已变更该权限不可用；账号被禁用也返回 403</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 10,
+        "content": "百柱庙的木柱保存得真好",
+        "article_id": 23,
+        "user_id": 5,
+        "status": "approved",
+        "created_at": "2027-01-02 10:00:00",
+        "article_title": "富川福溪村百柱庙",
+        "article_slug": "fuchuan-fuxicun-baizhumiao",
+        "author_name": "你的昵称"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 2
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/v1/comments?page=1&amp;pageSize=20" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/comments?page=1&amp;pageSize=20';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/comments?page=1&amp;pageSize=20"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/comments?page=1&amp;pageSize=20";
+  const options = {
+    method: "GET",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-delete-api-v1-comments-id" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-delete-api-v1-comments-id">
+<h3>删除自己的评论</h3>
+<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/v1/comments/:id</span></div>
+<div><span class="auth">鉴权：任意有效 Key（仅删自己的评论）</span></div>
+<p>删除自己发的一条评论。示例带 dry_run=1 只预览；真删去掉 query。删他人的评论需要评论审核权限，普通账号返回 403。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>评论 id</td></tr><tr><td><code>dry_run</code></td><td>query</td><td>string</td><td><span class="req-n">选填</span></td><td>传 1 或 true 只预览不删除；也可放 body {"dry_run": true}</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未带 Key / Key 格式错误 / 无效 / 已吊销 / 已过期</td></tr><tr><td><code>403</code></td><td>不是自己的评论且 Key 无评论审核权限</td></tr><tr><td><code>404</code></td><td>评论不存在</td></tr><tr><td><code>429</code></td><td>该 Key 每小时调用超过 1200 次</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "dry_run": true,
+    "would_delete": {
+      "id": 10,
+      "article_id": 23
+    }
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X DELETE "https://www.fuxicun.top/api/v1/comments/10?dry_run=1" \
+  -H "X-API-Key: fxk_你的Key"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/v1/comments/10?dry_run=1';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'DELETE',
+    CURLOPT_HTTPHEADER =&gt; ['X-API-Key: fxk_你的Key'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/v1/comments/10?dry_run=1"
+headers = {"X-API-Key": "fxk_你的Key"}
+
+resp = requests.delete(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/v1/comments/10?dry_run=1";
+  const options = {
+    method: "DELETE",
+    headers: { "X-API-Key": "fxk_你的Key" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-user-api-keys" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys">
+<h3>我的 Key 列表</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
+<p>自己全部 Key 的掩码列表（不含明文）：名称、权限、状态、是否永久、最近使用时间。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>page</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>页码，从 1 开始，默认 1</td></tr><tr><td><code>pageSize</code></td><td>query</td><td>integer</td><td><span class="req-n">选填</span></td><td>每页条数，默认 20，最大 100</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "list": [
+      {
+        "id": 3,
+        "user_id": 5,
+        "username": "yourname",
+        "name": "我的脚本",
+        "key_prefix": "fxk_ab12cd34",
+        "masked_key": "fxk_ab12cd34_••••••••••••••••",
+        "scopes": [
+          "articles:read",
+          "categories:read"
+        ],
+        "status": "active",
+        "expires_at": null,
+        "permanent": true,
+        "last_used_at": null,
+        "created_at": "2027-01-02 10:00:00",
+        "updated_at": "2027-01-02 10:00:00",
+        "revoked_at": null,
+        "rotated_at": null
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20,
+    "totalPages": 2
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/user/api-keys?page=1&amp;pageSize=20" \
+  -H "Authorization: Bearer 你的登录JWT"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys?page=1&amp;pageSize=20';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys?page=1&amp;pageSize=20"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys?page=1&amp;pageSize=20";
+  const options = {
+    method: "GET",
+    headers: { "Authorization": "Bearer 你的登录JWT" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-user-api-keys" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys">
+<h3>新建 Key</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一；用 Key 自助新建时必须另带 password</span></div>
+<p>新建一个 Key 并直接返回明文 api_key（只在本人新建时返回）。一个应用一个 Key；每账号最多 20 个有效 Key。scopes 不传默认只读文章+分类；只能勾自己角色允许的权限，越权返回 403。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>name</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>Key 名称 1-60 字，建议按用途命名，如「我的脚本」</td></tr><tr><td><code>scopes</code></td><td>body</td><td>string[]</td><td><span class="req-n">选填</span></td><td>权限范围数组，如 ["articles:read","articles:write"]；不传/空数组用默认最小权限</td></tr><tr><td><code>expires_at</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>过期时间（未来时间，ISO 格式）；不传永久有效</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>仅用 API Key 自助新建时必填（登录密码）；网页登录 JWT 新建可不传</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>名称为空/超 60 字、expires_at 不是未来时间、已有 20 个有效 Key</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>scopes 含未知权限或超出账号角色的权限；自助新建密码不正确</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "active",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": null,
+    "rotated_at": null,
+    "api_key": "fxk_你的Key",
+    "notice": "请妥善保存；忘记可在个人中心凭登录密码再次查看，泄露请立即吊销或轮换。"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<div class="note">小白推荐在个人中心页面点选新建（见快速上手），本接口给脚本自助扩 Key 用。</div>
+<div class="note">明文只放服务端环境变量，不要放前端 JS、不要进 git、不要发聊天。</div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/user/api-keys" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "我的脚本", "scopes": ["articles:read", "articles:write", "categories:read", "media:upload"]}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'name' =&gt; '我的脚本',
+        'scopes' =&gt; [
+            'articles:read',
+            'articles:write',
+            'categories:read',
+            'media:upload'
+        ]
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "name": "我的脚本",
+    "scopes": [
+        "articles:read",
+        "articles:write",
+        "categories:read",
+        "media:upload"
+    ]
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys";
+  const options = {
+    method: "POST",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "name": "我的脚本",
+        "scopes": [
+            "articles:read",
+            "articles:write",
+            "categories:read",
+            "media:upload"
+        ]
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-user-api-keys-scopes" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys-scopes">
+<h3>可勾选权限目录</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys/scopes</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
+<p>按当前账号角色返回每项权限能否勾选（allowed_for_role / grantable），个人中心勾选框同款数据源。</p>
+<h4>请求参数</h4>
+<p>无参数。</p>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "role": "user",
+    "scopes": [
+      {
+        "scope": "articles:read",
+        "label": "读取文章",
+        "privileged": false,
+        "allowed_for_role": true,
+        "grantable": true,
+        "note": ""
+      }
+    ],
+    "default_scopes": [
+      "articles:read",
+      "categories:read"
+    ]
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/user/api-keys/scopes" \
+  -H "Authorization: Bearer 你的登录JWT"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/scopes';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/scopes"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/scopes";
+  const options = {
+    method: "GET",
+    headers: { "Authorization": "Bearer 你的登录JWT" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys-id">
+<h3>Key 详情（掩码）</h3>
+<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
+<p>单个 Key 的掩码详情，只能查自己的。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id（列表接口的 id）</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>无权限操作他人的 Key</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "active",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": null,
+    "rotated_at": null
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/user/api-keys/3" \
+  -H "Authorization: Bearer 你的登录JWT"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3";
+  const options = {
+    method: "GET",
+    headers: { "Authorization": "Bearer 你的登录JWT" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-user-api-keys-id-view" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-view">
+<h3>查看 Key 明文</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/view</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
+<p>凭登录密码再次查看明文（加密存储，可多次查看），每次查看记审计。忘记 Key 不用重建。已吊销的 Key 不能查看（409）。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确，或不是自己的 Key</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>409</code></td><td>该 Key 已吊销，不能查看明文</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "active",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": null,
+    "rotated_at": null,
+    "api_key": "fxk_你的Key"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/user/api-keys/3/view" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"password": "你的登录密码"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3/view';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'password' =&gt; '你的登录密码'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3/view"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "password": "你的登录密码"
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3/view";
+  const options = {
+    method: "POST",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "password": "你的登录密码"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-put-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-put-api-user-api-keys-id">
+<h3>改名 / 改权限</h3>
+<div class="req"><span class="m m-put">PUT</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
+<p>改 Key 名称和/或权限范围，立即生效（下一次调用按新权限判定）。只传要改的字段。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>name</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>新名称 1-60 字</td></tr><tr><td><code>scopes</code></td><td>body</td><td>string[]</td><td><span class="req-n">选填</span></td><td>新权限范围数组（整表替换）；传空数组会回到默认最小权限</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>名称为空/超 60 字</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>新权限超出账号角色</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本（新）",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "active",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": null,
+    "rotated_at": null
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X PUT "https://www.fuxicun.top/api/user/api-keys/3" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "我的脚本（新）", "scopes": ["articles:read", "categories:read"]}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'PUT',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'name' =&gt; '我的脚本（新）',
+        'scopes' =&gt; [
+            'articles:read',
+            'categories:read'
+        ]
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "name": "我的脚本（新）",
+    "scopes": [
+        "articles:read",
+        "categories:read"
+    ]
+}
+
+resp = requests.put(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3";
+  const options = {
+    method: "PUT",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "name": "我的脚本（新）",
+        "scopes": [
+            "articles:read",
+            "categories:read"
+        ]
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-user-api-keys-id-rotate" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-rotate">
+<h3>轮换 Key（换新明文）</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/rotate</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
+<p>生成新明文，旧明文立即失效，名称/权限不变。怀疑泄露时用它，调用方换新配置即可。已吊销的 Key 轮换后恢复 active。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "active",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": null,
+    "rotated_at": "2027-01-02 11:00:00",
+    "api_key": "fxk_你的Key",
+    "notice": "新 Key 已生效，旧 Key 立即失效，请更新调用方配置。"
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/user/api-keys/3/rotate" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"password": "你的登录密码"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3/rotate';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'password' =&gt; '你的登录密码'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3/rotate"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "password": "你的登录密码"
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3/rotate";
+  const options = {
+    method: "POST",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "password": "你的登录密码"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-user-api-keys-id-revoke" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-revoke">
+<h3>吊销 Key</h3>
+<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/revoke</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
+<p>立即失效，保留记录与审计。重复吊销返回 200 并提示已是吊销状态。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "user_id": 5,
+    "username": "yourname",
+    "name": "我的脚本",
+    "key_prefix": "fxk_ab12cd34",
+    "masked_key": "fxk_ab12cd34_••••••••••••••••",
+    "scopes": [
+      "articles:read",
+      "categories:read"
+    ],
+    "status": "revoked",
+    "expires_at": null,
+    "permanent": true,
+    "last_used_at": null,
+    "created_at": "2027-01-02 10:00:00",
+    "updated_at": "2027-01-02 10:00:00",
+    "revoked_at": "2027-01-02 11:00:00",
+    "rotated_at": null
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/user/api-keys/3/revoke" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"password": "你的登录密码"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3/revoke';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'password' =&gt; '你的登录密码'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3/revoke"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "password": "你的登录密码"
+}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3/revoke";
+  const options = {
+    method: "POST",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "password": "你的登录密码"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-delete-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-delete-api-user-api-keys-id">
+<h3>删除 Key</h3>
+<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码（放 body）</span></div>
+<p>硬删 Key 记录（审计保留），明文随之不可恢复。只是停用优先用吊销。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "id": 3,
+    "deleted": true
+  },
+  "message": "操作成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X DELETE "https://www.fuxicun.top/api/user/api-keys/3" \
+  -H "Authorization: Bearer 你的登录JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"password": "你的登录密码"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/user/api-keys/3';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'DELETE',
+    CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'password' =&gt; '你的登录密码'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/user/api-keys/3"
+headers = {"Authorization": "Bearer 你的登录JWT"}
+payload = {
+    "password": "你的登录密码"
+}
+
+resp = requests.delete(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/user/api-keys/3";
+  const options = {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "password": "你的登录密码"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="troubleshoot" data-group="开始使用"><h2 id="troubleshoot">常见报错排查</h2><div class="tbl"><table><thead><tr><th>现象</th><th>原因与处理</th></tr></thead><tbody><tr><td>401 缺少 API Key</td><td>请求头没带或名字写错。正确：<code>X-API-Key: fxk_你的Key</code>；用 Bearer 时值也要以 fxk_ 开头。</td></tr><tr><td>401 Key 格式不正确/无效/已吊销/已过期</td><td>占位符没换、复制少了字符、Key 已被吊销/轮换/过期。回个人中心核对状态，必要时查看明文或轮换。</td></tr><tr><td>403 未开通权限 xxx</td><td>这个 Key 没勾该 scope。调 /api/v1/me 确认，再到个人中心给这个 Key 补勾（立即生效）。</td></tr><tr><td>400 参数校验失败</td><td>看 data.errors 逐条改：常见是 slug 含中文/大写、category_slug 不存在（先调分类列表）、标题或正文为空。</td></tr><tr><td>409 slug 已被占用</td><td>换 slug，或更新已有文章（data.existing 给了占用文章 id/slug）。同内容重提带相同 Idempotency-Key 会幂等返回，不报错。</td></tr><tr><td>404 文章不存在</td><td>slug/id 写错，或文章还没发布（公开接口对草稿一律 404）。先用列表接口确认 slug。</td></tr><tr><td>429 太频繁</td><td>Key 每小时 1200 次、公开接口每 IP 每小时 600 次。加缓存、降频率，不要连环重试。</td></tr><tr><td>浏览器跨域报错（CORS）</td><td>只有公开只读 API 支持跨域。带 Key 的接口请在服务端调用，顺便也避免 Key 泄露到前端。</td></tr><tr><td>中文关键词搜不到/乱码</td><td>URL 里的中文要编码：curl 手写用 %E7%99%BE… 形式，Python requests 传 params=、JS 用 URLSearchParams 会自动编码。</td></tr><tr><td>上传 400 类型不符</td><td>扩展名与文件真实内容不一致会被文件头校验拒绝；确认是 JPG/PNG/WebP/GIF（≤5MB）或 MP4/WebM（≤100MB），字段名是 file。</td></tr><tr><td>yl 预览发布 403</td><td>预览域名硬拦真发布（preview_publish_blocked），这是防污染设计：预览只建草稿/dry-run，正式发布切 www 域名。</td></tr></tbody></table></div></div>
+</div>
+</div>
+</div>

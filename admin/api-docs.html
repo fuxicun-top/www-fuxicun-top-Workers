@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
   <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
   <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20261225-panelcard8">
+  <link rel="stylesheet" href="/css/components/panel.css?v=20270102-sidebar1">
   <style>
     .api-doc{line-height:1.75;color:#1f2937}
     .api-doc h1{font-size:26px}.api-doc h2{font-size:20px;margin-top:32px;border-bottom:2px solid #e5e7eb;padding-bottom:6px}
@@ -20,7 +20,7 @@
     .api-doc .tbl{overflow-x:auto}.api-doc table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
     .api-doc th,.api-doc td{border:1px solid #e5e7eb;padding:8px 10px;text-align:left;vertical-align:top}
     .api-doc th{background:#f8fafc}.api-doc a{color:#2456a6}
-    .api-doc .top{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+    .api-doc .top{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;margin-bottom:8px;scrollbar-width:none}
   </style>
 </head>
 <body>
@@ -29,12 +29,12 @@
     <div class="admin-main">
       <header class="admin-header" id="admin-header"></header>
       <main class="admin-content">
-        <div class="panel-card"><div class="api-doc" id="api-doc">加载管理员文档中…</div></div>
+        <div class="api-doc" id="api-doc">加载管理员文档中…</div>
       </main>
     </div>
   </div>
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/admin/admin.js?v=20270102-polish1"></script>
-  <script defer src="/js/admin/api-docs.js?v=20270102-admindocs1"></script>
-</body>
+  <script defer src="/js/admin/admin.js?v=20270102-editor1"></script>
+  <script defer src="/js/admin/api-docs.js?v=20270102-docs11"></script>
+<script defer src="/js/common/site-content-apply.js?v=20270102-content1" data-kind="admin"></script></body>
 </html>

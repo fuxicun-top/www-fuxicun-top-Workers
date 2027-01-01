@@ -25,6 +25,7 @@ export async function verifyTurnstile(token, secretKey, remoteIp) {
     });
 
     const outcome = await result.json();
+    if (outcome.success !== true) console.error('Turnstile siteverify failed:', JSON.stringify(outcome['error-codes'] || []), 'hostname:', outcome.hostname || '');
     return outcome.success === true;
   } catch (e) {
     console.error('Turnstile verification error:', e);

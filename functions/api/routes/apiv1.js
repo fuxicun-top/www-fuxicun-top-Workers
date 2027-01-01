@@ -1125,8 +1125,10 @@ async function handleV1Categories(request, env, ctx, method, p) {
     const slug = String(body.slug || '').trim().toLowerCase();
     if (!name) return err('分类名称不能为空', 400);
     const slugErr = validateSlug(slug); if (slugErr) return err(slugErr, 400);
-    const dup = await db.prepare('SELECT id FROM categories WHERE slug = ? OR name = ?').bind(slug, name).first();
-    if (dup) return err('分类名称或 slug 已存在', 409, { code: 'category_conflict' });
+    const dupN = await db.prepare('SELECT id FROM categories WHERE name = ?').bind(name).first();
+    if (dupN) return err('分类名称已存在，请更换名称', 409, { code: 'category_name_conflict' });
+    const dupS = await db.prepare('SELECT id FROM categories WHERE slug = ?').bind(slug).first();
+    if (dupS) return err('分类 slug 已存在，请更换 slug', 409, { code: 'category_slug_conflict' });
     if (isDryRun(request, body)) return ok({ dry_run: true, would_create: { name, slug, description: body.description || '', sort_order: body.sort_order || 0 } }, 'dry-run，未落库');
     const result = await db.prepare('INSERT INTO categories (name, slug, description, sort_order) VALUES (?, ?, ?, ?)')
       .bind(name, slug, body.description || '', Number(body.sort_order || 0)).run();
@@ -1143,8 +1145,10 @@ async function handleV1Categories(request, env, ctx, method, p) {
     const slug = body.slug != null ? String(body.slug).trim().toLowerCase() : existing.slug;
     if (!name) return err('分类名称不能为空', 400);
     const slugErr = validateSlug(slug); if (slugErr) return err(slugErr, 400);
-    const dup = await db.prepare('SELECT id FROM categories WHERE (slug = ? OR name = ?) AND id != ?').bind(slug, name, id).first();
-    if (dup) return err('分类名称或 slug 已存在', 409, { code: 'category_conflict' });
+    const dupN2 = await db.prepare('SELECT id FROM categories WHERE name = ? AND id != ?').bind(name, id).first();
+    if (dupN2) return err('分类名称已存在，请更换名称', 409, { code: 'category_name_conflict' });
+    const dupS2 = await db.prepare('SELECT id FROM categories WHERE slug = ? AND id != ?').bind(slug, id).first();
+    if (dupS2) return err('分类 slug 已存在，请更换 slug', 409, { code: 'category_slug_conflict' });
     if (isDryRun(request, body)) return ok({ dry_run: true, would_update: { id, name, slug } }, 'dry-run，未落库');
     await db.prepare('UPDATE categories SET name = ?, slug = ?, description = ?, sort_order = ? WHERE id = ?')
       .bind(name, slug, body.description != null ? body.description : existing.description, body.sort_order != null ? Number(body.sort_order) : existing.sort_order, id).run();

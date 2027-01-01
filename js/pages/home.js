@@ -22,7 +22,13 @@
       var result = await API.bootstrap();
       if (result.success && result.data && result.data.config) {
         siteConfig = result.data.config;
-        // 首页标题以 index.html 的 <title> 为准，不再用站点名覆盖，避免搜索呈现与页面标题不一致
+        var c=siteConfig;
+        if(c.site_title){document.title=c.site_title;var og=document.querySelector('meta[property="og:title"]');if(og)og.content=c.site_title;}
+        if(c.site_description){var md=document.querySelector('meta[name="description"]');if(md)md.content=c.site_description;}
+        if(c.site_keywords){var mk=document.querySelector('meta[name="keywords"]');if(mk)mk.content=c.site_keywords;}
+        if(c.home_hero_title){var h=document.querySelector('h1.section-title');if(h)h.textContent=c.home_hero_title;}
+        if(c.home_hero_subtitle){var s=document.querySelector('.section-subtitle');if(s)s.textContent=c.home_hero_subtitle;}
+        if(c.home_intro){var i=document.getElementById('intro-description');if(i)i.textContent=c.home_intro;}
       }
     } catch (e) {
       console.error('加载配置失败:', e);

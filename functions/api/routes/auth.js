@@ -83,9 +83,10 @@ async function register(request, env) {
   try {
     const { username, password, phone, email, turnstile_token } = await request.json();
 
-    // 限流：同 IP 每小时最多 5 次注册
+    // 限流：同 IP 每小时最多 5 次注册（yl 预览站放宽关闭，方便测试；正式站不变）
     const clientIp = getClientIp(request);
-    if (!(await isIpExempt(env, clientIp))) {
+    const isPreviewHost = new URL(request.url).hostname === 'yl.fuxicun.top';
+    if (!isPreviewHost && !(await isIpExempt(env, clientIp))) {
       const rateLimit = await checkRateLimit(env.FUXICUN_KV, 'register:' + clientIp, 5, 3600);
       if (rateLimit.limited) {
         return errorResponse('注册操作过于频繁，请稍后再试', 429);
@@ -100,8 +101,14 @@ async function register(request, env) {
       }
     }
 
-    if (!username || !password || !phone) {
-      return errorResponse('用户名、密码、手机号为必填项');
+    if (!username) return errorResponse('请输入用户名');
+    if (!phone) return errorResponse('请输入手机号');
+    if (!password) return errorResponse('请输入密码');
+    if (!/^1[3-9]\d{9}$/.test(String(phone).trim())) {
+      return errorResponse('请输入正确的11位手机号');
+    }
+    if (email && String(email).trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+      return errorResponse('请输入有效的邮箱地址');
     }
 
     if (username.length < 3 || username.length > 20) {
@@ -121,21 +128,38 @@ async function register(request, env) {
       return errorResponse('密码长度不能少于8位');
     }
 
-    const existing = await dbQueryFirst(
+    // 分别查重，明确提示是哪一项重复（都重复时一并说清）
+    const conflicts = [];
+    const dupUsername = await dbQueryFirst(
       env.FUXICUN_DB,
-      'SELECT id FROM users WHERE username = ? OR phone = ?',
-      [username, phone]
+      'SELECT id FROM users WHERE username = ?',
+      [username]
     );
-
-    if (existing) {
-      return errorResponse('用户名或手机号已存在');
+    if (dupUsername) conflicts.push('用户名');
+    const dupPhone = await dbQueryFirst(
+      env.FUXICUN_DB,
+      'SELECT id FROM users WHERE phone = ?',
+      [phone]
+    );
+    if (dupPhone) conflicts.push('手机号');
+    const emailTrim = typeof email === 'string' ? email.trim() : '';
+    if (emailTrim) {
+      const dupEmail = await dbQueryFirst(
+        env.FUXICUN_DB,
+        'SELECT id FROM users WHERE email IS NOT NULL AND LOWER(email) = LOWER(?)',
+        [emailTrim]
+      );
+      if (dupEmail) conflicts.push('邮箱');
+    }
+    if (conflicts.length > 0) {
+      return errorResponse(conflicts.join('、') + '已存在，请更换后重试', 409);
     }
 
     const passwordHash = await hashPassword(password);
     const result = await dbRun(
       env.FUXICUN_DB,
       'INSERT INTO users (username, display_name, password_hash, phone, email) VALUES (?, ?, ?, ?, ?)',
-      [username, username, passwordHash, phone, email || null]
+      [username, username, passwordHash, phone, emailTrim || null]
     );
 
     const token = await signJWT(
@@ -157,9 +181,8 @@ async function login(request, env) {
   try {
     const { username, password, turnstile_token } = await request.json();
 
-    if (!username || !password) {
-      return errorResponse('请输入用户名和密码');
-    }
+    if (!username) return errorResponse('请输入用户名或手机号');
+    if (!password) return errorResponse('请输入密码');
 
     const clientIp = getClientIp(request);
 
@@ -189,14 +212,13 @@ async function login(request, env) {
       return errorResponse('用户名或密码错误');
     }
 
-    if (user.status === 'disabled') {
-      return errorResponse('账号已被禁用');
-    }
-
     const valid = await verifyPassword(password, user.password_hash);
     if (!valid) {
       await incrementRateLimit(env.FUXICUN_KV, 'login_fail:' + username.toLowerCase(), 3600);
       return errorResponse('用户名或密码错误');
+    }
+    if (user.status === 'disabled') {
+      return errorResponse('账号已被禁用，请联系站长处理', 403);
     }
 
     const role = user.role;
@@ -256,27 +278,70 @@ async function updateProfile(request, env) {
   if (auth.error) return auth.error;
 
   try {
-    const { email, display_name } = await request.json();
+    const body = await request.json();
+    const { email, display_name, phone } = body;
 
+    // 手机号：登录后可直接修改（免费方案无短信验证），格式校验+查重
+    let newPhone;
+    if (phone !== undefined) {
+      newPhone = String(phone || '').trim();
+      if (!/^1[3-9]\d{9}$/.test(newPhone)) {
+        return errorResponse('请输入正确的11位手机号');
+      }
+      const dupPhone = await dbQueryFirst(
+        env.FUXICUN_DB,
+        'SELECT id FROM users WHERE phone = ? AND id != ?',
+        [newPhone, auth.user.id]
+      );
+      if (dupPhone) {
+        return errorResponse('该手机号已被其他账号占用');
+      }
+    }
+
+    // 邮箱：可改可清空，填了则格式校验+查重（大小写不敏感）
+    let newEmail;
+    if (email !== undefined) {
+      newEmail = String(email || '').trim();
+      if (newEmail) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+          return errorResponse('请输入有效的邮箱地址');
+        }
+        const dupEmail = await dbQueryFirst(
+          env.FUXICUN_DB,
+          'SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?',
+          [newEmail, auth.user.id]
+        );
+        if (dupEmail) {
+          return errorResponse('该邮箱已被其他账号占用');
+        }
+      }
+    }
+
+    let dn;
     if (display_name !== undefined) {
-      const dn = (display_name || '').trim();
+      dn = (display_name || '').trim();
       if (dn && (dn.length < 2 || dn.length > 20)) {
         return errorResponse('显示名称长度为2-20个字符');
       }
+    }
+
+    // 只更新传入字段，用户名不可改（传入也忽略）
+    const sets = [];
+    const params = [];
+    if (display_name !== undefined) { sets.push('display_name = ?'); params.push(dn || ''); }
+    if (email !== undefined) { sets.push('email = ?'); params.push(newEmail || null); }
+    if (phone !== undefined) { sets.push('phone = ?'); params.push(newPhone); }
+    if (sets.length) {
+      sets.push("updated_at = datetime('now')");
+      params.push(auth.user.id);
       await dbRun(
         env.FUXICUN_DB,
-        "UPDATE users SET display_name = ?, email = ?, updated_at = datetime('now') WHERE id = ?",
-        [dn || '', email || null, auth.user.id]
-      );
-    } else {
-      await dbRun(
-        env.FUXICUN_DB,
-        "UPDATE users SET email = ?, updated_at = datetime('now') WHERE id = ?",
-        [email || null, auth.user.id]
+        'UPDATE users SET ' + sets.join(', ') + ' WHERE id = ?',
+        params
       );
     }
 
-    return successResponse(null, '更新成功');
+    return successResponse(null, '保存成功');
   } catch (e) {
     console.error('Update profile error:', e);
     return errorResponse('更新失败');
@@ -305,9 +370,13 @@ async function changePassword(request, env) {
       [auth.user.id]
     );
 
+    if (!user) return errorResponse('用户不存在', 404);
     const valid = await verifyPassword(old_password, user.password_hash);
     if (!valid) {
       return errorResponse('当前密码错误');
+    }
+    if (old_password === new_password) {
+      return errorResponse('新密码不能与当前密码相同');
     }
 
     const newHash = await hashPassword(new_password);
@@ -358,7 +427,11 @@ async function sendResetEmail(env, request, user, toEmail) {
 
 async function forgotPassword(request, env) {
   try {
-    const { username, phone, recipient_email, turnstile_token } = await request.json();
+    const body = await request.json();
+    const username = String(body.username || '').trim();
+    const phone = String(body.phone || '').trim();
+    const recipient_email = String(body.recipient_email || '').trim();
+    const turnstile_token = body.turnstile_token;
 
     if (!username) {
       return errorResponse('请输入用户名或手机号');
@@ -386,11 +459,18 @@ async function forgotPassword(request, env) {
 
     // ===== 阶段 2：仅验证手机号（无 recipient_email，不发邮件、不验 Turnstile） =====
     if (phone && !recipient_email) {
-      const user = await dbQueryFirst(
+      if (!/^1[3-9]\d{9}$/.test(phone)) {
+        return errorResponse('请输入正确的11位手机号');
+      }
+      const account = await dbQueryFirst(
         env.FUXICUN_DB,
-        'SELECT id, username FROM users WHERE (username = ? OR phone = ?) AND phone = ?',
-        [username, username, phone]
+        'SELECT id, phone FROM users WHERE username = ? OR phone = ?',
+        [username, username]
       );
+      if (!account) {
+        return errorResponse(/^1[3-9]\d{9}$/.test(username) ? '该手机号未注册，账号不存在，请检查后重试' : '该用户名不存在，请检查后重试', 404);
+      }
+      const user = account.phone === phone ? account : null;
 
       if (!user) {
         // 只对验证失败计数防猜手机号，30 次/小时才锁，正常输错不影响
@@ -400,7 +480,7 @@ async function forgotPassword(request, env) {
             return errorResponse('验证失败次数过多，请约 ' + Math.max(1, Math.ceil(fail.retryAfter / 60)) + ' 分钟后再试', 429);
           }
         }
-        return errorResponse('用户名或手机号验证失败，请检查后重试');
+        return errorResponse('手机号与该账号不匹配，请填写注册时的手机号');
       }
 
       return successResponse({ verified: true }, '手机号验证通过');
@@ -420,7 +500,15 @@ async function forgotPassword(request, env) {
       );
 
       if (!user) {
-        return successResponse({ sent: false }, '用户名或手机号验证失败，请检查后重试');
+        const account3 = await dbQueryFirst(
+          env.FUXICUN_DB,
+          'SELECT id FROM users WHERE username = ? OR phone = ?',
+          [username, username]
+        );
+        if (!account3) {
+          return errorResponse(/^1[3-9]\d{9}$/.test(username) ? '该手机号未注册，账号不存在，请检查后重试' : '该用户名不存在，请检查后重试', 404);
+        }
+        return errorResponse('手机号与该账号不匹配，请填写注册时的手机号');
       }
 
       // 管理员/编辑禁止代收邮箱：只发绑定邮箱；无绑定邮箱则拒绝
@@ -428,7 +516,7 @@ async function forgotPassword(request, env) {
       let toEmail = recipient_email;
       if (isPrivileged) {
         if (!user.email) {
-          return successResponse({ sent: false }, '管理员/编辑账号未绑定邮箱，无法通过代收邮箱找回，请联系站长处理');
+          return errorResponse('管理员/编辑账号未绑定邮箱，无法通过代收邮箱找回，请联系站长处理', 403);
         }
         toEmail = user.email;
       }
@@ -462,9 +550,15 @@ async function forgotPassword(request, env) {
       [username, username]
     );
 
-    // 防枚举：用户不存在时表现和"无邮箱"一样；phone_verified 须 DB 真匹配
-    if (!user || !user.email) {
-      const phoneVerified = !!(user && /^1[3-9]\d{9}$/.test(username) && user.phone === username);
+    // 按用户要求具体提示：不存在直接说清，不进入下一步（限流防批量枚举见发送/验证计数）
+    if (!user) {
+      if (/^\d+$/.test(username) && !/^1[3-9]\d{9}$/.test(username)) {
+        return errorResponse('请输入正确的11位手机号，或改用用户名找回');
+      }
+      return errorResponse(/^1[3-9]\d{9}$/.test(username) ? '该手机号未注册，账号不存在，请检查后重试' : '该用户名不存在，请检查后重试', 404);
+    }
+    if (!user.email) {
+      const phoneVerified = /^1[3-9]\d{9}$/.test(username) && user.phone === username;
       return successResponse({ has_email: false, phone_verified: phoneVerified }, '该账号未绑定邮箱，请验证手机号后输入接收邮箱');
     }
 
@@ -506,9 +600,8 @@ async function resetPassword(request, env) {
   try {
     const { token, password } = await request.json();
 
-    if (!token || !password) {
-      return errorResponse('参数不完整');
-    }
+    if (!token) return errorResponse('重置链接无效，请重新申请找回密码');
+    if (!password) return errorResponse('请输入新密码');
 
     // 统一密码最小长度为 8 位
     if (password.length < 8) {
