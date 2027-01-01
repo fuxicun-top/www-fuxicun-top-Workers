@@ -221,7 +221,7 @@
     var inline = function (s) {
       return esc(s)
         .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
-          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" style="max-width:100%;border-radius:4px;" loading="lazy">' : alt;
+          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" loading="lazy">' : alt;
         })
         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
           return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:var(--color-primary);">' + text + '</a>' : text;
@@ -299,6 +299,30 @@
     meta.setAttribute('content', content);
   }
 
+
+  // 图片排版统一：横屏占满正文宽度，竖屏/小图横向居中，图注居中
+  function layoutArticleImages(root) {
+    var scope = root || document;
+    var imgs = scope.querySelectorAll('.article-detail__content img, .article-detail__cover');
+    imgs.forEach(function (img) {
+      var apply = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) return;
+        img.classList.remove('img-landscape', 'img-portrait', 'img-small');
+        if (h > w) img.classList.add('img-portrait');
+        else if (w >= 600) img.classList.add('img-landscape');
+        else img.classList.add('img-small');
+        var p = img.closest('p');
+        var next = p ? p.nextElementSibling : img.nextElementSibling;
+        if (next && next.tagName === 'P' && /图片版权|来源链接|图片说明|图注/.test(next.textContent)) {
+          next.classList.add('img-caption');
+        }
+      };
+      if (img.complete && img.naturalWidth) apply();
+      else img.addEventListener('load', apply);
+    });
+  }
+
   /**
    * 渲染文章内容到页面
    * @param {Object} article - 文章数据对象
@@ -337,6 +361,7 @@
     '</div>';
 
     document.getElementById('article-detail').innerHTML = html;
+    layoutArticleImages(document.getElementById('article-detail'));
 
     // 绑定点赞按钮事件并检查点赞状态
     bindLikeButton();
@@ -703,5 +728,6 @@
   }
 
   // DOM 加载完成后初始化
+  document.addEventListener('DOMContentLoaded', function () { layoutArticleImages(document); });
   document.addEventListener('DOMContentLoaded', init);
 })();
