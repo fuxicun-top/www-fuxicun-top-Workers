@@ -19,3 +19,4 @@ functions/
 *.md
 .gitignore
 .assetsignore
+wrangler.local.jsonc

@@ -35,6 +35,14 @@ export async function handleInstall(request, env, path, method) {
   if (path === '/install/check' && method === 'GET') {
     return await checkInstalled(env);
   }
+  // 安全收口（P0）：系统已安装后，安装向导全部接口一律 403，
+  // 包括 clear-database / reset-data / verify-password / test-bindings /
+  // init-db / create-admin。此前 clear-database 与 reset-data 无任何鉴权，
+  // 未登录即可清空/重置整库（预览与正式共用库，风险等同正式站）。
+  // 仅全新未安装（无管理员）时才允许走安装流程。
+  if (await isInstalled(env)) {
+    return errorResponse('系统已安装，安装接口已关闭', 403);
+  }
   if (path === '/install/test-bindings' && method === 'POST') {
     return await testBindings(request, env);
   }
@@ -310,7 +318,8 @@ async function clearDatabase(env) {
       'likes', 'comments', 'media',
       'articles', 'categories', 'users',
       'banners', 'site_config', 'nav_items', 'pages',
-      'home_modules'
+      'home_modules', 'page_articles', 'page_sections',
+      'api_idempotency', 'api_key_audit', 'api_keys'
     ];
 
     for (const table of tables) {
@@ -358,7 +367,8 @@ async function resetData(env) {
       'audit_logs', 'password_resets', 'sessions',
       'likes', 'comments', 'media',
       'articles', 'categories', 'users',
-      'banners', 'site_config', 'nav_items', 'pages', 'home_modules'
+      'banners', 'site_config', 'nav_items', 'pages', 'home_modules',
+      'page_articles', 'page_sections', 'api_idempotency', 'api_key_audit', 'api_keys'
     ];
 
     for (const table of tables) {

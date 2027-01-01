@@ -26,6 +26,7 @@ import { handleComments } from './routes/comments.js';
 import { handleUpload } from './routes/upload.js';
 import { handlePublic } from './routes/public.js';
 import { handleUser } from './routes/user.js';
+import { handleV1, handleApiKeys } from './routes/apiv1.js';
 import { errorResponse } from './utils/response.js';
 import { migrateDatabase } from './utils/schema.js';
 
@@ -84,6 +85,16 @@ export async function onRequest(context) {
     // 数据库增量迁移（版本门：已迁移则跳过，见 schema.js）
     if (env.FUXICUN_DB) {
       await migrateDatabase(env.FUXICUN_DB, env);
+    }
+
+    // 全栈 API v1（每用户 API Key 鉴权，不走 Turnstile）
+    if (path.startsWith('/v1')) {
+      return await handleV1(request, env, path, method);
+    }
+
+    // API Key 管理（个人中心 / 管理员后台；JWT 或 Key+登录密码）
+    if (path.startsWith('/user/api-keys') || path.startsWith('/admin/api-keys')) {
+      return await handleApiKeys(request, env, path, method);
     }
 
     // 认证相关路由（注册/登录/找回密码/个人信息）

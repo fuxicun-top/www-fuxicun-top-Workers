@@ -29,7 +29,9 @@ var Admin = (function() {
       { icon: '👥', text: '用户管理', href: '/admin/users.html' },
       { icon: '🔑', text: '重置用户密码', href: '/admin/reset-password.html' },
       { icon: '💾', text: '数据库管理', href: '/admin/database.html' },
-      { icon: '📋', text: '操作日志', href: '/admin/logs.html' }
+      { icon: '📋', text: '操作日志', href: '/admin/logs.html' },
+      { icon: '🗝️', text: 'API 密钥管理', href: '/admin/api-keys.html' },
+      { icon: '📖', text: '开发者文档', href: '/api-docs.html' }
     ]}
   ];
 
@@ -56,7 +58,7 @@ var Admin = (function() {
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
     var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
-      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html', '/admin/gallery.html'];
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/users.html', '/admin/gallery.html', '/admin/api-keys.html'];
     if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
       var main = document.querySelector('.admin-content');
       if (main) {
