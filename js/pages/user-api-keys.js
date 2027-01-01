@@ -36,6 +36,27 @@
     });
   }
 
+
+
+  function bindScopeButtons() {
+    var btn = document.getElementById('btn-scope-toggle');
+    if (!btn) return;
+    function boxes() { return Array.from(document.querySelectorAll('input[name="scope"]:not(:disabled)')); }
+    function sync() {
+      var b = boxes();
+      btn.textContent = (b.length && b.every(function (i) { return i.checked; })) ? '取消全选' : '全选';
+    }
+    // 单按钮循环：点一次全选（只勾未禁用权限，普通用户不越权），再点取消全选
+    btn.addEventListener('click', function () {
+      var b = boxes();
+      var target = !(b.length && b.every(function (i) { return i.checked; }));
+      b.forEach(function (i) { i.checked = target; });
+      sync();
+    });
+    boxes().forEach(function (i) { i.addEventListener('change', sync); });
+    sync();
+  }
+
   async function loadScopes() {
     var result = await req('GET', '/user/api-keys/scopes');
     var grid = document.getElementById('scope-grid');
@@ -48,6 +69,7 @@
         (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '><span><strong>' + esc(s.label) + '</strong><br><small>' +
         esc(s.scope) + esc(note) + '</small></span></label>';
     }).join('');
+    bindScopeButtons();
   }
 
   async function loadList() {

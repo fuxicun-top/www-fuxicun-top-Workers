@@ -31,7 +31,7 @@
         <h2 class="panel-page-title">API 密钥管理（全站）</h2>
         <div class="panel-card">
           <h3 class="panel-card__title">说明</h3>
-          <p>一面板一 Key、独立权限与审计。发布/后台权限仅管理员可开通，且不能超出目标账号角色。Key 明文仅本人可凭登录密码在个人中心查看，管理员只能吊销/轮换/删除。调用方法见<a href="/api-docs.html" target="_blank" rel="noopener">中文开发者文档</a>。</p>
+          <p>一面板一 Key、独立权限与审计。发布/后台权限仅管理员可开通，且不能超出目标账号角色。Key 明文仅本人可凭登录密码在个人中心查看，管理员只能吊销/轮换/删除。调用方法见<a href="/admin/api-docs.html">API 管理员开发者文档</a>。</p>
         </div>
 
         <div class="panel-card">
@@ -47,6 +47,9 @@
             </div>
             <div class="form-group">
               <label class="form-label">权限范围</label>
+              <div style="display:flex;gap:8px;margin:6px 0">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-scope-toggle">全选</button>
+              </div>
               <div id="scope-grid" class="scope-grid">加载权限目录中…</div>
             </div>
             <button type="submit" class="btn btn-primary" id="btn-create">创建 Key</button>
@@ -74,7 +77,7 @@
     </div>
   </div>
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/admin/admin.js?v=20270101-apikeys1"></script>
-  <script defer src="/js/admin/api-keys.js?v=20270101-apikeys1"></script>
+  <script defer src="/js/admin/admin.js?v=20270101-apikeys3"></script>
+  <script defer src="/js/admin/api-keys.js?v=20270101-apikeys3"></script>
 </body>
 </html>

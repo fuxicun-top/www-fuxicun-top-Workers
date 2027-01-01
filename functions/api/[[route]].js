@@ -27,7 +27,10 @@ import { handleUpload } from './routes/upload.js';
 import { handlePublic } from './routes/public.js';
 import { handleUser } from './routes/user.js';
 import { handleV1, handleApiKeys } from './routes/apiv1.js';
+import { handlePublicV1 } from './routes/public-v1.js';
 import { errorResponse } from './utils/response.js';
+import { requireAdmin } from './middleware/auth.js';
+import { ADMIN_API_DOCS_HTML } from './routes/admin-api-docs-content.js';
 import { migrateDatabase } from './utils/schema.js';
 
 /**
@@ -45,7 +48,7 @@ export async function onRequest(context) {
   const method = request.method;
 
   // 处理 CORS 预检请求（同源部署不需要，但保留以防调试）
-  if (method === 'OPTIONS') {
+  if (method === 'OPTIONS' && !path.startsWith('/public/v1')) {
     return new Response(null, { status: 204 });
   }
 
@@ -87,9 +90,21 @@ export async function onRequest(context) {
       await migrateDatabase(env.FUXICUN_DB, env);
     }
 
+    // 公开只读 API（无需密钥，任意智能体可调用；只返回已发布公开内容）
+    if (path.startsWith('/public/v1')) {
+      return await handlePublicV1(request, env, path, method);
+    }
+
     // 全栈 API v1（每用户 API Key 鉴权，不走 Turnstile）
     if (path.startsWith('/v1')) {
       return await handleV1(request, env, path, method);
+    }
+
+    // 管理员 API 文档正文（仅管理员 JWT，未登录/非管理员拦截）
+    if (path === '/admin/api-docs' && method === 'GET') {
+      const auth = await requireAdmin(request, env);
+      if (auth.error) return auth.error;
+      return new Response(ADMIN_API_DOCS_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
     // API Key 管理（个人中心 / 管理员后台；JWT 或 Key+登录密码）
