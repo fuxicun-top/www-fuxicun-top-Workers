@@ -21,6 +21,7 @@
     .key-plain{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:#f6f8fa;border-radius:8px;padding:12px;margin:10px 0}
     .key-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .status-active{color:#137333;font-weight:600}.status-revoked{color:#b3261e;font-weight:600}
+  .eye-toggle.eye-released:hover,.eye-toggle.eye-released:focus,.eye-toggle.eye-released:active{background:transparent!important;color:var(--color-primary,#2d6a4f)!important;border-color:var(--color-primary,#2d6a4f)!important;box-shadow:none!important;outline:none!important;transform:none!important}
   </style>
 </head>
 <body>
@@ -32,7 +33,7 @@
         <h2 class="panel-page-title">API 密钥管理（全站）</h2>
         <div class="panel-card">
           <h3 class="panel-card__title">说明</h3>
-          <p>一面板一 Key、独立权限与审计。发布/后台权限仅管理员可开通，且不能超出目标账号角色。Key 明文仅本人可凭登录密码在个人中心查看，管理员只能吊销/轮换/删除。调用方法见<a href="/admin/api-docs.html">API 管理员开发者文档</a>。</p>
+          <p>一面板一 Key、独立权限与审计。发布/后台权限仅管理员可开通，且不能超出目标账号角色。每把 Key 点小眼睛输登录密码可查看明文（仅本人名下，记审计）；点「编辑权限」可改名称、权限范围与过期时间，保存立即生效。调用方法见<a href="/admin/api-docs.html">API 管理员开发者文档</a>。</p>
         </div>
 
         <div class="panel-card">
@@ -78,7 +79,7 @@
     </div>
   </div>
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/admin/admin.js?v=20270102-editor1"></script>
-  <script defer src="/js/admin/api-keys.js?v=20270101-apikeys3"></script>
+  <script defer src="/js/admin/admin.js?v=20270102-apidocmgmt2"></script>
+  <script defer src="/js/admin/api-keys.js?v=20270101-apikeys9"></script>
 </body>
 </html>

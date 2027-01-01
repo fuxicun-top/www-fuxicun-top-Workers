@@ -169,6 +169,7 @@
       }
     });
     Utils.bindImagePreview(document.getElementById('page-cover'), document.getElementById('page-cover-preview'));
+    if(window.HtmlPreview)HtmlPreview.attach(document.getElementById('page-content'),{variant:'markdown'});
   }
 
   function deletePage(id, title) {
@@ -246,6 +247,7 @@
         contentWidth: '720px',
         onConfirm: function() { return saveSections(page.slug); }
       });
+      if(window.HtmlPreview)document.querySelectorAll('.section-content').forEach(function(t){HtmlPreview.attach(t,{variant:'section'});});
     } catch (e) {
       if (loadingModal._modalClose) loadingModal._modalClose();
       Toast.error('加载板块失败: ' + e.message);

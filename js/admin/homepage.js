@@ -353,6 +353,7 @@
       onConfirm: function() { return confirmEdit(id, module.type); }
     });
     bindBannerPreviews();
+    if(window.HtmlPreview){var c=document.getElementById('edit-custom-content');if(c)HtmlPreview.attach(c,{variant:'custom'});var d=document.getElementById('edit-intro-desc');if(d)HtmlPreview.attach(d,{variant:'text'});}
   }
 
   function bindBannerPreviews() {

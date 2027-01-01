@@ -175,7 +175,7 @@ export async function handleAdmin(request, env, path, method) {
 
   // === 网站设置（admin-only） ===
   if (path === '/admin/config' && method === 'GET') {
-    return await getConfig(env);
+    return await getConfig(request, env);
   }
   if (path === '/admin/config' && method === 'PUT') {
     return await updateConfig(request, env, user);
@@ -769,12 +769,22 @@ async function deleteBanner(env, path) {
 // ==============================
 // 网站设置 - 读取
 // ==============================
-async function getConfig(env) {
+async function getConfig(request, env) {
   const configs = await dbQuery(env.FUXICUN_DB, 'SELECT key, value FROM site_config');
   const result = {};
   (configs.results || []).forEach(function(c) {
     result[c.key] = c.value;
   });
+  // yl预览公告隔离键：yl后台读yl专属公告（含链接），正式后台读正式公告；内部键不外露
+  if (new URL(request.url).hostname === 'yl.fuxicun.top') {
+    ['enabled','text','link'].forEach(function(k){
+      if (result['announcement_yl_'+k] !== undefined) result['announcement_'+k] = result['announcement_yl_'+k];
+    });
+  }
+  delete result.announcement_yl_enabled; delete result.announcement_yl_text; delete result.announcement_yl_link;
+  // yl预览API文档覆盖隔离键：yl后台读yl专属覆盖，正式读正式覆盖；内部键不外露
+  if (new URL(request.url).hostname === 'yl.fuxicun.top' && result.api_docs_overrides_yl !== undefined) result.api_docs_overrides = result.api_docs_overrides_yl;
+  delete result.api_docs_overrides_yl;
   return successResponse(result);
 }
 
@@ -793,10 +803,31 @@ async function updateConfig(request, env, user) {
     'rate_limit_exempt_ips',
     'comment_policy', 'comment_review', 'like_policy', 'sensitive_words',
     'cache_enabled',
-    'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','search_hot_words','footer_text','footer_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart'
+    'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl'
   ];
 
   const data = await request.json();
+  // yl预览与正式共用数据库：yl保存公告改写yl专属隔离键（含链接），前台yl生效、正式不受影响；不再剥离
+  if (new URL(request.url).hostname === 'yl.fuxicun.top') {
+    ['enabled','text','link'].forEach(function(k){
+      if (data['announcement_'+k] !== undefined) { data['announcement_yl_'+k] = data['announcement_'+k]; delete data['announcement_'+k]; }
+    });
+    if (data.api_docs_overrides !== undefined) { data.api_docs_overrides_yl = data.api_docs_overrides; delete data.api_docs_overrides; }
+  } else {
+    delete data.announcement_yl_enabled; delete data.announcement_yl_text; delete data.announcement_yl_link;
+    delete data.api_docs_overrides_yl;
+  }
+  // API文档覆盖校验：JSON对象，三套分类，单项说明上限20000字
+  for (const ok of ['api_docs_overrides','api_docs_overrides_yl']) {
+    if (data[ok] === undefined) continue;
+    let parsed; try { parsed = JSON.parse(String(data[ok])); } catch (e) { return errorResponse('API文档内容格式错误'); }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return errorResponse('API文档内容格式错误');
+    for (const suite of Object.keys(parsed)) {
+      if (!['public','user','admin'].includes(suite) || !parsed[suite] || typeof parsed[suite] !== 'object') return errorResponse('API文档内容分类错误');
+      for (const v of Object.values(parsed[suite])) if (typeof v !== 'string' || v.length > 20000) return errorResponse('API文档单项说明过长或格式错误');
+    }
+    data[ok] = JSON.stringify(parsed);
+  }
 
   // 查询当前配置值，用于对比变化
   const currentConfig = {};
@@ -812,7 +843,7 @@ async function updateConfig(request, env, user) {
 
   for (const [key, value] of Object.entries(data)) {
     if (!ALLOWED_CONFIG_KEYS.includes(key)) continue;
-    let strValue = String(value).substring(0, ['privacy_content','terms_content'].includes(key) ? 60000 : 10000);
+    let strValue = String(value).substring(0, ['api_docs_overrides','api_docs_overrides_yl'].includes(key) ? 500000 : (['privacy_content','terms_content'].includes(key) ? 60000 : 10000));
     // 纪念日清单校验：必须是条目数组，逐条清洗，防止脏数据让前台黑白判断失效
     if (key === 'theme_memorial_dates') {
       let list;

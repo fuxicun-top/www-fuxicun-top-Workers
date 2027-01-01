@@ -1589,7 +1589,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
     "revoked_at": null,
     "rotated_at": null,
     "api_key": "fxk_你的Key",
-    "notice": "请妥善保存；忘记可在个人中心凭登录密码再次查看，泄露请立即吊销或轮换。"
+    "notice": "请妥善保存；忘记可在个人中心点小眼睛再次查看，泄露请立即吊销或轮换。"
   },
   "message": "操作成功"
 }</code></pre></div>
@@ -1781,7 +1781,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 <h3>查看 Key 明文</h3>
 <div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/view</span></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
-<p>凭登录密码再次查看明文（加密存储，可多次查看），每次查看记审计。忘记 Key 不用重建。已吊销的 Key 不能查看（409）。</p>
+<p>登录后点小眼睛直接查看明文（加密存储，可多次查看，不用再输密码），每次查看记审计。忘记 Key 不用重建。已吊销的 Key 不能查看（409）。用 API Key 本身调用本接口时仍需传 password。</p>
 <h4>请求参数</h4>
 <div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
 <h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确，或不是自己的 Key</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>409</code></td><td>该 Key 已吊销，不能查看明文</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>

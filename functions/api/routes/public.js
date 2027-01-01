@@ -9,13 +9,26 @@ import { sanitizeHtml } from '../utils/helpers.js';
 import { isCacheEnabled, withCacheHeader } from '../utils/cache.js';
 import { GALLERY_EXCLUDE_SQL, parseGalleryPinned, cleanGalleryTitle } from '../utils/gallery.js';
 
+// yl预览公告隔离：yl域名用yl专属公告键覆盖（含链接），其他域名删除内部键防外露/防同步正式
+function overlayYlAnnouncement(request, config) {
+  if (new URL(request.url).hostname === 'yl.fuxicun.top') {
+    ['enabled','text','link'].forEach(function(k){
+      if (config['announcement_yl_'+k] !== undefined) config['announcement_'+k] = config['announcement_yl_'+k];
+    });
+  }
+  delete config.announcement_yl_enabled; delete config.announcement_yl_text; delete config.announcement_yl_link;
+  if (new URL(request.url).hostname === 'yl.fuxicun.top' && config.api_docs_overrides_yl !== undefined) config.api_docs_overrides = config.api_docs_overrides_yl;
+  delete config.api_docs_overrides_yl;
+  return config;
+}
+
 export async function handlePublic(request, env, path, method) {
   if (method !== 'GET') {
     return errorResponse('方法不允许', 405);
   }
 
   if (path === '/bootstrap') {
-    return await getBootstrap(env);
+    return await getBootstrap(request, env);
   }
 
   if (path === '/categories') {
@@ -27,7 +40,7 @@ export async function handlePublic(request, env, path, method) {
   }
 
   if (path === '/config') {
-    return await getPublicConfig(env);
+    return await getPublicConfig(request, env);
   }
 
   if (path === '/nav') {
@@ -63,10 +76,10 @@ export async function handlePublic(request, env, path, method) {
 
 // 首页/全站首屏合并接口：配置+导航+轮播+首页模块一次返回，D1 batch 一次往返，
 // 替代前端分别请求 /config /nav /banners /home-modules（且 /config 原被请求3次）
-async function getBootstrap(env) {
+async function getBootstrap(request, env) {
   const db = env.FUXICUN_DB;
   const stmts = [
-    db.prepare("SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','search_hot_words','footer_text','footer_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart')"),
+    db.prepare("SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl')"),
     db.prepare("SELECT id, name, url, is_external FROM nav_items WHERE status = 'active' ORDER BY sort_order"),
     db.prepare("SELECT id, title, subtitle, image_url, link_url FROM banners WHERE status = 'active' ORDER BY sort_order"),
     db.prepare("SELECT id, type, title, subtitle, sort_order, config FROM home_modules WHERE status = 'active' ORDER BY sort_order")
@@ -79,6 +92,7 @@ async function getBootstrap(env) {
   }
   const config = {};
   (results[0].results || []).forEach(c => { config[c.key] = c.value; });
+  overlayYlAnnouncement(request, config);
   const modules = (results[3].results || []).map(m => {
     if (m.config) { try { m.config = JSON.parse(m.config); } catch (e) { m.config = {}; } }
     else m.config = {};
@@ -140,29 +154,30 @@ async function getBanners(env) {
   return withCacheHeader(successResponse(list), 'MISS');
 }
 
-async function getPublicConfig(env) {
+async function getPublicConfig(request, env) {
   // 尝试从 KV 缓存读取
   const cacheEnabled = await isCacheEnabled(env);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      const cached = await env.FUXICUN_KV.get('cache:config', 'json');
+      const cached = await env.FUXICUN_KV.get('cache:config:' + new URL(request.url).hostname, 'json');
       if (cached) return withCacheHeader(successResponse(cached), 'HIT');
     } catch (e) { /* 降级到数据库 */ }
   }
 
   const configs = await dbQuery(
     env.FUXICUN_DB,
-    "SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','search_hot_words','footer_text','footer_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart')"
+    "SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl')"
   );
   const result = {};
   (configs.results || []).forEach(function(c) {
     result[c.key] = c.value;
   });
+  overlayYlAnnouncement(request, result);
 
   // 写入 KV 缓存（10分钟）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put('cache:config', JSON.stringify(result), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put('cache:config:' + new URL(request.url).hostname, JSON.stringify(result), { expirationTtl: 600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 

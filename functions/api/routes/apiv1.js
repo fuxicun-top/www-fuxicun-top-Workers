@@ -308,7 +308,7 @@ async function resolveManager(request, env) {
   if (user.status === 'disabled') return { error: err('账号已被禁用', 403) };
   return { user, key: null, authType: 'jwt' };
 }
-// 重新验证登录密码（查看明文/轮换/吊销/删除/机器建 Key 必需），失败限流
+// 重新验证登录密码（轮换/吊销/删除/机器建 Key 必需；登录态查看明文不需），失败限流
 async function verifyOwnPassword(request, env, userId, password) {
   if (!password) return err('此操作需重新验证登录密码，请提供 password', 400);
   const limitKey = 'apikey_pwd:' + userId + ':' + clientIp(request);
@@ -349,6 +349,7 @@ function scopeCatalogFor(role, grantorRole) {
     scope: s,
     label: SCOPES[s].label,
     privileged: SCOPES[s].privileged,
+    roles: SCOPES[s].roles,
     allowed_for_role: SCOPES[s].roles.includes(role),
     grantable: SCOPES[s].roles.includes(role) && (!SCOPES[s].privileged || grantorRole === 'admin'),
     note: SCOPES[s].privileged ? '发布/后台权限，仅管理员可开通' : ''
@@ -438,9 +439,9 @@ export async function handleApiKeys(request, env, path, method) {
     if (created.error) return created.error;
     const selfOwned = target.id === ctx.user.id;
     return ok(maskKey(Object.assign({}, created.row, { username: target.username, role: target.role }), {
-      // 本人新建直接返回明文；管理员给他人建只返回掩码，明文由本人凭登录密码查看
+      // 本人新建直接返回明文；管理员给他人建只返回掩码，明文由本人登录后查看
       api_key: selfOwned ? created.plain : undefined,
-      notice: selfOwned ? '请妥善保存；忘记可在个人中心凭登录密码再次查看，泄露请立即吊销或轮换。' : '已为该用户创建，明文仅本人可凭登录密码在个人中心查看。'
+      notice: selfOwned ? '请妥善保存；忘记可在个人中心点小眼睛再次查看，泄露请立即吊销或轮换。' : '已为该用户创建，明文仅本人可在个人中心查看。'
     }), 'API Key 创建成功');
   }
 
@@ -456,31 +457,44 @@ export async function handleApiKeys(request, env, path, method) {
 
   if (!action && method === 'GET') return ok(maskKey(row));
 
-  // 查看明文：仅本人 + 重新验证登录密码 + 审计（管理员也不能看他人明文）
+  // 查看明文：仅本人登录态直接查看 + 审计，不再验证登录密码（管理员也不能看他人明文）；
+  // 用 API Key 本身调用时仍需登录密码，防 Key 泄露后反查其他 Key
   if (action === 'view' && method === 'POST') {
     if (row.user_id !== ctx.user.id) return err('API Key 明文仅本人可查看，管理员只能吊销/轮换', 403);
     if (row.status !== 'active') return err('该 Key 已吊销，不能查看明文', 409);
-    const body = await readBody(request);
-    const pwErr = await verifyOwnPassword(request, env, ctx.user.id, body.password);
-    if (pwErr) return pwErr;
+    if (ctx.authType !== 'jwt') {
+      const body = await readBody(request);
+      const pwErr = await verifyOwnPassword(request, env, ctx.user.id, body.password);
+      if (pwErr) return pwErr;
+    }
     let plain;
     try { plain = await decryptKeyPlain(env, row); }
     catch (e) { return err('明文解密失败（服务端加密密钥可能已轮换），请轮换该 Key 生成新明文', 500); }
     await audit(env, request, { keyId, userId: row.user_id, actorId: ctx.user.id, action: 'api_key_view', detail: '查看 API Key「' + row.name + '」明文' });
-    return ok(maskKey(row, { api_key: plain }), '已通过密码验证');
+    return ok(maskKey(row, { api_key: plain }), '查看成功（已记审计）');
   }
 
-  // 编辑名称/权限
+  // 编辑名称/权限/过期（保存立即生效；权限至少保留一项，不越目标角色）
   if (!action && method === 'PUT') {
     const body = await readBody(request);
     const name = body.name != null ? String(body.name).trim() : row.name;
     if (!name || name.length > 60) return err('Key 名称需为 1-60 字', 400);
+    if (body.scopes != null && (!Array.isArray(body.scopes) || !body.scopes.length)) return err('权限至少保留一项；不需要的 Key 请吊销', 400);
     const scopes = body.scopes != null ? normalizeScopes(body.scopes) : parseScopes(row.scopes);
     const grantErr = validateGrant(scopes, row.role, ctx.user.role);
     if (grantErr) return err(grantErr, 403);
-    await db.prepare("UPDATE api_keys SET name = ?, scopes = ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(name, JSON.stringify(scopes), keyId).run();
-    await audit(env, request, { keyId, userId: row.user_id, actorId: ctx.user.id, action: 'api_key_update', detail: '修改 API Key「' + name + '」权限：' + scopes.join(',') });
+    let expiresAt = row.expires_at || null;
+    if ('expires_at' in body) {
+      if (!body.expires_at) expiresAt = null; // 空 = 永久有效
+      else {
+        const t = new Date(body.expires_at);
+        if (isNaN(t.getTime()) || t.getTime() <= Date.now()) return err('过期时间必须是未来时间；清空则永久有效', 400);
+        expiresAt = t.toISOString().replace('T', ' ').substring(0, 19);
+      }
+    }
+    await db.prepare("UPDATE api_keys SET name = ?, scopes = ?, expires_at = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(name, JSON.stringify(scopes), expiresAt, keyId).run();
+    await audit(env, request, { keyId, userId: row.user_id, actorId: ctx.user.id, action: 'api_key_update', detail: '修改 API Key「' + name + '」权限：' + scopes.join(',') + '；过期：' + (expiresAt || '永久') });
     const fresh = await db.prepare('SELECT k.*, u.username, u.display_name, u.role FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.id = ?').bind(keyId).first();
     return ok(maskKey(fresh), '已更新');
   }

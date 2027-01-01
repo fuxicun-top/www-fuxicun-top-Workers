@@ -21,13 +21,6 @@ window.TurnstileBox = (function() {
   var lastErrorCode = '';
   var cachedSiteKey = '';
 
-  // QQ浏览器（QQBrowser/MQQBrowser，含X5内核）：内核版本偏旧、自带广告拦截与
-  // 第三方Cookie/iframe存储限制，Turnstile挑战更易失败（300/600/200500）。
-  // 只做提示与重试策略，不绕过验证。
-  function isQQBrowser() {
-    return /QQBrowser|MQQBrowser/i.test(navigator.userAgent || '');
-  }
-
   // 错误码前三位定性（Cloudflare官方错误码表）：给用户看得懂的指引+错误码，
   // 方便反馈排查；配置类错误重试无用，直接说明。
   function describeError(code) {
@@ -39,10 +32,9 @@ window.TurnstileBox = (function() {
     else if (c === '110600' || c === '110620') base = '验证超时，请确认设备时间自动同步后重试';
     else if (c === '200100') base = '设备时间或缓存异常，请开启自动校时、清缓存后重试';
     else if (c === '200500') base = '验证框加载被拦截，请关闭广告拦截/隐私防护后重试';
-    else if (fam === '300' || fam === '600') base = '验证未通过（浏览器环境被判异常），请关闭广告拦截与代理/VPN后重试';
+    else if (fam === '300' || fam === '600') base = '验证未通过（浏览器环境被判异常），请关闭广告拦截与代理/VPN后重试；QQ浏览器请检查浏览器UA标识设为Android（电脑模式会导致验证失败）';
     else if (fam === '400') base = '验证配置异常，请联系网站管理员';
     else base = '人机验证加载失败，请重试';
-    if (isQQBrowser()) base += '；QQ浏览器兼容性较弱，反复失败建议换Chrome/Edge/火狐打开本站';
     return base + (c ? '（错误码 ' + c + '）' : '');
   }
 
@@ -262,9 +254,6 @@ window.TurnstileBox = (function() {
       return;
     }
     syncButton();
-    if (isQQBrowser()) {
-      showHint('检测到QQ浏览器：若人机验证反复失败，请关闭广告拦截后重试，或换Chrome/Edge/火狐打开本站。');
-    }
     if (window.__turnstileApiError) { apiError(); return; }
     startTimeout();
     watchWidget();

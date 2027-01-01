@@ -27,7 +27,7 @@
         if(c.site_description){var md=document.querySelector('meta[name="description"]');if(md)md.content=c.site_description;}
         if(c.site_keywords){var mk=document.querySelector('meta[name="keywords"]');if(mk)mk.content=c.site_keywords;}
         if(c.home_hero_title){var h=document.querySelector('h1.section-title');if(h)h.textContent=c.home_hero_title;}
-        if(c.home_hero_subtitle){var s=document.querySelector('.section-subtitle');if(s)s.textContent=c.home_hero_subtitle;}
+        var sub=c.home_hero_subtitle||c.site_subtitle;if(sub){var s=document.querySelector('.section-subtitle');if(s)s.textContent=sub;}
         if(c.home_intro){var i=document.getElementById('intro-description');if(i)i.textContent=c.home_intro;}
       }
     } catch (e) {

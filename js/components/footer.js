@@ -14,7 +14,7 @@
     contact_phone: '',
     contact_address: '广西贺州市富川瑶族自治县朝东镇福溪村',
     icp_number: '',
-    copyright_text: '', footer_text:'', footer_links:''
+    copyright_text: '', footer_links:'', footer_community_links:''
   };
 
   function initFooter() {
@@ -40,9 +40,9 @@
     });
   }
 
-  function footerLinksHtml(config){
-    var lines=String(config.footer_links||'').split(/\n/).map(function(s){return s.trim();}).filter(Boolean);
-    if(!lines.length) return '<a href="/about">走进福溪</a><a href="/culture">理学文化</a><a href="/scenery">古村风貌</a><a href="/travel">旅游指南</a>';
+  function footerLinksHtml(config,key,fallback){
+    var lines=String(config[key]||'').split(/\n/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!lines.length) return fallback;
     return lines.slice(0,10).map(function(l){var p=l.split('|');return '<a href="'+Utils.escapeHtml(Utils.safeUrl((p[1]||'#').trim(),'#'))+'">'+Utils.escapeHtml(p[0].trim())+'</a>';}).join('');
   }
   function renderFooter(config) {
@@ -72,16 +72,13 @@
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">快速导航</h4>' +
         '<div class="footer-links">' +
-          footerLinksHtml(config) +
+          footerLinksHtml(config,'footer_links','<a href="/about">走进福溪</a><a href="/culture">理学文化</a><a href="/scenery">古村风貌</a><a href="/travel">旅游指南</a>') +
         '</div>' +
       '</div>' +
       '<div class="footer-section">' +
         '<h4 class="footer-section__title">社区</h4>' +
         '<div class="footer-links">' +
-          '<a href="/news">新闻动态</a>' +
-          '<a href="/articles">全部文章</a>' +
-          '<a href="/articles?category=villager-stories">村民故事</a>' +
-          '<a href="/gallery">图片画廊</a>' +
+          footerLinksHtml(config,'footer_community_links','<a href="/news">新闻动态</a><a href="/articles">全部文章</a><a href="/articles?category=villager-stories">村民故事</a><a href="/gallery">图片画廊</a>') +
         '</div>' +
       '</div>' +
       '<div class="footer-section">' +
@@ -94,7 +91,7 @@
       '</div>' +
     '</div>' +
     '<div class="footer-bottom">' +
-      '<span>' + Utils.escapeHtml(copyright) + '</span>' + (config.footer_text ? '<span>'+Utils.escapeHtml(config.footer_text)+'</span>' : '') +
+      '<span>' + Utils.escapeHtml(copyright) + '</span>' +
       (config.icp_number ? '<span>' + Utils.escapeHtml(config.icp_number) + '</span>' : '') +
       '<span><a href="/api-docs.html" style="color:inherit;">公开API</a> | <a href="/terms.html" style="color:inherit;">用户协议</a> | <a href="/privacy.html" style="color:inherit;">隐私政策</a></span>' +
     '</div>';

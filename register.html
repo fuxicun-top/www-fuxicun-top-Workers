@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/css/pages/login.css?v=20270102-reg2">
   <link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
   <link rel="dns-prefetch" href="https://challenges.cloudflare.com">
-  <link rel="stylesheet" href="/css/components/turnstile.css?v=20270102-qq5">
+  <link rel="stylesheet" href="/css/components/turnstile.css?v=20270102-qq7">
   <script>window.__turnstileApiError=false;window.turnstileCallback=function(t){window.__turnstilePendingToken=t;if(window.TurnstileBox)TurnstileBox._callback(t);};window.turnstileErrorCallback=function(c){if(window.TurnstileBox)TurnstileBox._errorCallback(c);};window.turnstileExpiredCallback=function(){window.__turnstilePendingToken=null;if(window.TurnstileBox)TurnstileBox._expiredCallback();};window.onTurnstileApiError=function(){window.__turnstileApiError=true;if(window.TurnstileBox)TurnstileBox._apiError();};</script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer onerror="onTurnstileApiError()"></script>
   <script src="/js/common/theme-loader.js?v=20261225-perf2"></script>
@@ -58,8 +58,6 @@
             <span>我已阅读并同意<a href="/terms.html" data-policy="terms">用户协议</a>和<a href="/privacy.html" data-policy="privacy">隐私政策</a></span>
           </label>
         </div>
-
-        <div class="turnstile-note">人机验证自动完成，无需点击验证框</div>
         <div class="turnstile-container" id="turnstile-container" data-submit-btn="btn-register">
           <div class="turnstile-loading"><span class="turnstile-spinner"></span>人机验证加载中…</div>
           <div class="cf-turnstile" data-sitekey="0x4AAAAAADSdNszTnxh_YMYy" data-callback="turnstileCallback" data-error-callback="turnstileErrorCallback" data-expired-callback="turnstileExpiredCallback" data-language="zh-CN" data-size="flexible" data-retry="auto" data-refresh-expired="auto"></div>
@@ -79,7 +77,7 @@
 
   <script defer src="/js/bundle-common.js?v=20270102-qq4"></script>
   <script defer src="/js/components/form.js?v=20261224-4"></script>
-  <script defer src="/js/components/turnstile.js?v=20270102-qq5"></script>
+  <script defer src="/js/components/turnstile.js?v=20270102-qq7"></script>
   <script defer src="/js/pages/register.js?v=20270102-reg2"></script>
 
   <div class="policy-modal" id="policy-modal" hidden role="dialog" aria-modal="true" aria-labelledby="policy-modal-title">

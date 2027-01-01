@@ -41,12 +41,62 @@
   function applySiteContent(c) {
     if (c.logo_text) { var el=document.querySelector('.header-logo__text'); if(el) el.textContent=c.logo_text; }
     if (c.search_hot_words) { var hot=document.querySelector('.mobile-search__hot'); if(hot){ hot.innerHTML='热门：'+c.search_hot_words.split(/[,，]/).map(function(w){return w.trim();}).filter(Boolean).slice(0,8).map(function(w){return '<a href="/search.html?q='+encodeURIComponent(w)+'">'+Utils.escapeHtml(w)+'</a>';}).join(''); } }
+    // yl预览专属欢迎公告（与正式共用数据库，直接写配置会同步正式站，故按域名隔离；合并正式时改走后台配置）
+    if (window.location.hostname==='yl.fuxicun.top' && !(c.announcement_enabled==='true' && c.announcement_text)) { c=Object.assign({},c,{announcement_enabled:'true',announcement_text:'欢迎来到福溪村官网｜千年古村 · 百柱庙 · 潇贺古道 · 火把节，免费开放游览',announcement_link:(c.announcement_link||'https://yl.fuxicun.top/about')}); }
     if (c.announcement_enabled==='true' && c.announcement_text && !document.getElementById('site-announcement')) {
-      var bar=document.createElement('div'); bar.id='site-announcement';
-      bar.style.cssText='background:#2d6a4f;color:#fff;text-align:center;padding:8px 16px;font-size:14px;';
-      if (c.announcement_link) { var a=document.createElement('a'); a.href=c.announcement_link; a.textContent=c.announcement_text; a.style.color='#fff'; bar.appendChild(a); }
-      else bar.textContent=c.announcement_text;
-      document.body.insertBefore(bar, document.body.firstChild);
+      // 公告浮动卡片（用户定版）：先在右上角显示，再在全屏范围内缓慢浮动，
+      // 右上角❌或「我知道了」关闭，关闭后当天不再弹（localStorage 按日期+文案）。
+      // 无全屏遮罩不挡操作；悬停/触摸/聚焦暂停浮动；减少动态偏好时静止右上角。
+      var today=new Date(); var day=today.getFullYear()+'-'+(today.getMonth()+1)+'-'+today.getDate();
+      var storeKey='fuxicun-announcement-closed';
+      try{ if(localStorage.getItem(storeKey)===day+'|'+c.announcement_text+'|'+(c.announcement_link||'')) return; }catch(e){}
+      var card=document.createElement('div'); card.id='site-announcement'; card.setAttribute('role','dialog'); card.setAttribute('aria-label','公告');
+      card.style.cssText='position:fixed;top:76px;right:16px;z-index:1000;background:#fff;color:#1f2937;border-radius:16px;width:min(340px,calc(100vw - 32px));padding:24px 22px 20px;box-shadow:0 16px 48px rgba(0,0,0,.28);text-align:center;box-sizing:border-box;will-change:left,top;';
+      var closeBtn=document.createElement('button'); closeBtn.type='button'; closeBtn.textContent='\u274c'; closeBtn.setAttribute('aria-label','关闭公告');
+      closeBtn.style.cssText='position:absolute;top:8px;right:10px;border:none;background:none;font-size:15px;cursor:pointer;padding:6px;line-height:1;';
+      var title=document.createElement('div'); title.textContent='公告';
+      title.style.cssText='font-size:17px;font-weight:700;color:#2d6a4f;margin-bottom:10px;';
+      var body=document.createElement('div'); body.textContent=c.announcement_text;
+      body.style.cssText='font-size:15px;line-height:1.7;margin-bottom:18px;word-break:break-word;';
+      var raf=0;
+      var closeAnnouncement=function(){ try{localStorage.setItem(storeKey,day+'|'+c.announcement_text+'|'+(c.announcement_link||''));}catch(e){} if(raf)cancelAnimationFrame(raf); if(card.parentNode)card.parentNode.removeChild(card); };
+      closeBtn.onclick=closeAnnouncement;
+      card.appendChild(closeBtn); card.appendChild(title); card.appendChild(body);
+      if(c.announcement_link){
+        var linkBtn=document.createElement('a'); linkBtn.href=c.announcement_link; linkBtn.textContent='查看详情';
+        linkBtn.style.cssText='display:inline-block;margin:0 6px 0 0;padding:9px 20px;border:1px solid #2d6a4f;border-radius:999px;color:#2d6a4f;text-decoration:none;font-size:15px;';
+        linkBtn.onclick=function(){ try{localStorage.setItem(storeKey,day+'|'+c.announcement_text+'|'+(c.announcement_link||''));}catch(e){} };
+        card.appendChild(linkBtn);
+      }
+      var okBtn=document.createElement('button'); okBtn.type='button'; okBtn.textContent='我知道了';
+      okBtn.style.cssText='display:inline-block;padding:9px 26px;border:none;border-radius:999px;background:#2d6a4f;color:#fff;font-size:15px;cursor:pointer;';
+      okBtn.onclick=closeAnnouncement;
+      card.appendChild(okBtn);
+      document.body.appendChild(card);
+      // 缓慢浮动：右上角起步，斜向匀速漂移，碰边反弹，全屏范围活动
+      var reduced=false; try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+      if(!reduced){
+        var paused=false, x=0, y=0, vx=-34, vy=26, last=0, started=false; // px/秒，缓慢
+        var pause=function(){paused=true;}, resume=function(){paused=false;};
+        card.addEventListener('mouseenter',pause); card.addEventListener('mouseleave',resume);
+        card.addEventListener('touchstart',pause,{passive:true}); card.addEventListener('touchend',resume);
+        card.addEventListener('focusin',pause); card.addEventListener('focusout',resume);
+        var step=function(ts){
+          if(!card.parentNode) return;
+          if(!started){ var r=card.getBoundingClientRect(); x=r.left; y=r.top; card.style.right='auto'; card.style.left=x+'px'; card.style.top=y+'px'; started=true; last=ts; }
+          var dt=Math.min((ts-last)/1000,0.05); last=ts;
+          if(!paused && dt>0){
+            var w=card.offsetWidth, h=card.offsetHeight;
+            var maxX=Math.max(window.innerWidth-w-8,8), maxY=Math.max(window.innerHeight-h-8,8);
+            x+=vx*dt; y+=vy*dt;
+            if(x<=8){x=8;vx=Math.abs(vx);} if(x>=maxX){x=maxX;vx=-Math.abs(vx);}
+            if(y<=8){y=8;vy=Math.abs(vy);} if(y>=maxY){y=maxY;vy=-Math.abs(vy);}
+            card.style.left=x+'px'; card.style.top=y+'px';
+          }
+          raf=requestAnimationFrame(step);
+        };
+        raf=requestAnimationFrame(step);
+      }
     }
   }
   function renderNav(items) {

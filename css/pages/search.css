@@ -1,6 +1,6 @@
 /* 全站搜索结果页（官网主题绿 #2d6a4f；顶部搜索区全宽通栏与导航栏同色融为一体吸顶冻结，结果左对齐） */
 /* 固定在导航栏正下方（不用 sticky，避免滑到底部被父容器底部顶到导航下面遮住标题） */
-.main-content { padding-top: calc(var(--header-height) + var(--memorial-banner-height, 0px) + var(--search-hero-height, 202px)); }
+.main-content { padding-top: calc(var(--header-height) + var(--search-hero-height, 202px)); }
 .breadcrumb { display: none; }
 .search-hero {
   position: fixed; top: calc(var(--header-height) + var(--memorial-banner-height, 0px));

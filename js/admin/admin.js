@@ -26,13 +26,16 @@ var Admin = (function() {
       { icon: '⚙️', text: '网站设置', href: '/admin/settings.html' },
       { icon: '🧩', text: '网站内容管理', href: '/admin/site-content.html' }
     ]},
+    { group: 'API文档', items: [
+      { icon: '🧾', text: 'API文档内容管理', href: '/admin/api-docs-manage.html' },
+      { icon: '📖', text: 'API 管理员文档', href: '/admin/api-docs.html' },
+      { icon: '🗝️', text: 'API 密钥管理', href: '/admin/api-keys.html' }
+    ]},
     { group: '系统', items: [
       { icon: '👥', text: '用户管理', href: '/admin/users.html' },
       { icon: '🔑', text: '重置用户密码', href: '/admin/reset-password.html' },
       { icon: '💾', text: '数据库管理', href: '/admin/database.html' },
-      { icon: '📋', text: '操作日志', href: '/admin/logs.html' },
-      { icon: '🗝️', text: 'API 密钥管理', href: '/admin/api-keys.html' },
-      { icon: '📖', text: 'API 管理员文档', href: '/admin/api-docs.html' }
+      { icon: '📋', text: '操作日志', href: '/admin/logs.html' }
     ]}
   ];
 
@@ -59,7 +62,7 @@ var Admin = (function() {
     // editor 直达管理员专属页面：明确「无权限」提示，而不是加载失败
     var user = Auth.getUser();
     var adminOnlyPages = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html',
-      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/gallery.html', '/admin/api-keys.html', '/admin/api-docs.html', '/admin/site-content.html'];
+      '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html', '/admin/gallery.html', '/admin/api-keys.html', '/admin/api-docs.html', '/admin/api-docs-manage.html', '/admin/site-content.html'];
     if ((!user || user.role !== 'admin') && adminOnlyPages.indexOf(window.location.pathname) !== -1) {
       var main = document.querySelector('.admin-content');
       if (main) {
@@ -137,7 +140,7 @@ var Admin = (function() {
       var filteredItems = group.items.filter(function(item) {
         if (!isAdmin) {
           // editor 无法访问的菜单
-          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html','/admin/gallery.html','/admin/api-keys.html','/admin/api-docs.html','/admin/site-content.html'];
+          var adminOnly = ['/admin/settings.html', '/admin/homepage.html', '/admin/nav.html', '/admin/pages.html', '/admin/database.html', '/admin/page-articles.html','/admin/gallery.html','/admin/api-keys.html','/admin/api-docs.html','/admin/api-docs-manage.html','/admin/site-content.html'];
           return adminOnly.indexOf(item.href) === -1;
         }
         return true;
@@ -190,9 +193,13 @@ var Admin = (function() {
 
   function setActiveMenu() {
     var path = window.location.pathname;
+    if (path.slice(-5) !== '.html') path = path.replace(/\/$/, '') + '.html';
+    // 子页面归属父菜单；其余精确匹配，避免 /admin/api-docs-manage.html 同时点亮 api-docs
+    var aliases = { '/admin/article-edit.html': '/admin/articles.html' };
+    var activePath = aliases[path] || path;
     document.querySelectorAll('.menu-item').forEach(function(item) {
       var href = item.getAttribute('data-href');
-      item.classList.toggle('menu-item--active', path === href || path.startsWith(href.replace('.html', '')));
+      item.classList.toggle('menu-item--active', activePath === href);
     });
 
     // 设置面包屑
