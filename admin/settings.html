@@ -1,19 +1,20 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <link rel="preconnect" href="https://www.fuxicun.top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#2d6a4f">
   <meta name="robots" content="noindex, nofollow">
   <title>网站设置 - 福溪村后台</title>
   <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
-  <link rel="stylesheet" href="/css/bundle-common.css?v=20270102-polish1">
-  <link rel="stylesheet" href="/css/components/form.css?v=20261224-5">
-  <link rel="stylesheet" href="/css/admin/admin-layout.css?v=20261224-5">
-  <link rel="stylesheet" href="/css/admin/admin-articles.css?v=20270102-top1">
-  <link rel="stylesheet" href="/css/components/panel.css?v=20270102-sidebar1">
-  <script src="/js/common/theme-loader.js?v=20261225-perf2"></script>
-</head>
+  
+  
+  
+  
+  
+  <script src="/assets/perf/fx-theme.6d08b8371b.js"></script>
+<link rel="stylesheet" href="/assets/perf/fx-common.10d7f1f8aa.css"><link rel="stylesheet" href="/assets/perf/fx-admin-settings.3039c0047c.css"><link rel="stylesheet" href="/assets/perf/fx-panel.6c825b6f12.css"></head>
 <body>
   <div class="admin-layout">
     <aside class="admin-sidebar" id="admin-sidebar"></aside>
@@ -139,9 +140,9 @@
             <div class="form-group">
               <label class="form-label" style="display:flex;align-items:center;gap:8px;">
                 <input type="checkbox" id="comment_review" style="width:auto;">
-                评论审核（所有评论需人工审核后才显示）
+                评论审核（默认关闭：未命中违禁词直接显示，命中才待审核；开启后所有评论需人工审核）
               </label>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">开启后所有新评论默认为待审核状态，需在评论管理中手动通过。敏感词命中不受此开关影响，始终自动转待审核。</p>
+              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">默认关闭。关闭时正常评论直接发布显示，仅命中违禁词/联系方式/链接的评论转待审核；开启后所有新评论都需在评论管理中手动通过。</p>
             </div>
             <div class="form-group">
               <label class="form-label">点赞策略</label>
@@ -154,7 +155,7 @@
             <div class="form-group">
               <label class="form-label">违禁词库</label>
               <textarea name="sensitive_words" class="form-input form-textarea" rows="5" placeholder="每行一个违禁词，或用逗号/顿号分隔&#10;例如：&#10;赌博, 色情, 毒品"></textarea>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">评论内容命中违禁词将自动转为待审核状态，并记录到操作日志。系统内置约 30 个基础违禁词，此处可扩展自定义词库。admin 角色发表的评论不受违禁词检测。</p>
+              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">评论命中违禁词/联系方式/链接将自动转待审核并记录日志，未命中直接显示。系统内置 200+ 常用违禁词（广告引流/辱骂/色情赌博诈骗/政治敏感等，含空格符号拼音变体防绕过），此处为后台可维护词库，与内置词库合并生效。admin 角色免检。</p>
             </div>
 
             <div class="divider" style="margin:24px 0;border-top:1px solid var(--color-border);"></div>
@@ -211,9 +212,9 @@
     </div>
   </div>
 
-  <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
-  <script defer src="/js/components/form.js?v=20261224-5"></script>
-  <script defer src="/js/admin/admin.js?v=20270102-apidocmgmt2"></script>
-  <script defer src="/js/admin/settings.js?v=20270102-kvhost1"></script>
+  <script defer src="/assets/perf/fx-common.0ee79c0757.js"></script><script defer src="/assets/perf/fx-admin-settings.e099049ccf.js"></script><script defer src="/assets/perf/fx-admin.8901e0a0ee.js"></script><script defer src="/assets/perf/fx-admin-settings-2.f83e4a031d.js"></script>
+  
+  
+  
 </body>
 </html>

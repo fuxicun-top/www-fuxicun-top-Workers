@@ -7,6 +7,11 @@
 
 import { dbQuery, dbQueryFirst } from '../utils/db.js';
 import { sanitizeHtml } from '../utils/helpers.js';
+import { parseLimit, pickFields } from '../utils/fields.js';
+
+// 清单7：公开 API 卡片字段白名单
+const CARD_FIELDS = ['id', 'title', 'slug', 'excerpt', 'cover_image', 'category', 'author', 'published_at', 'url'];
+const SUMMARY_ALLOWED = [...CARD_FIELDS, 'views', 'likes', 'is_top', 'updated_at', 'api_url', 'markdown_url'];
 
 const CANONICAL = 'https://www.fuxicun.top';
 const RATE_LIMIT = 600;          // 每 IP 每小时
@@ -93,7 +98,7 @@ const JOINS = `FROM articles a LEFT JOIN users u ON a.author_id = u.id LEFT JOIN
 
 function paging(url) {
   const page = Math.min(1000, Math.max(1, parseInt(url.searchParams.get('page')) || 1));
-  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 10));
+  const pageSize = parseLimit(url, 10, MAX_PAGE_SIZE); // limit 与 pageSize 等价（清单7）
   return { page, pageSize, offset: (page - 1) * pageSize };
 }
 
@@ -123,8 +128,10 @@ async function listArticles(request, env, url, origin, forcedKeyword) {
       params.concat([pageSize, offset]))
   ]);
   const total = (countRow && countRow.count) || 0;
+  const fields = url.searchParams.get('fields') || '';
   return {
-    list: (rows.results || []).map(a => articleSummary(origin, a)),
+    list: (rows.results || []).map(a =>
+      pickFields(articleSummary(origin, a), fields, { card: CARD_FIELDS }, SUMMARY_ALLOWED)),
     total, page, pageSize, totalPages: Math.ceil(total / pageSize)
   };
 }
@@ -206,6 +213,8 @@ export function publicOpenApi(origin) {
           parameters: [
             { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
             { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 10, maximum: 50 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', maximum: 50 }, description: '同 pageSize（优先）' },
+            { name: 'fields', in: 'query', schema: { type: 'string' }, description: 'card=卡片最小字段，或逗号分隔白名单字段' },
             { name: 'category', in: 'query', schema: { type: 'string' }, description: '分类 slug' },
             { name: 'keyword', in: 'query', schema: { type: 'string' }, description: '标题/摘要/正文关键词' },
             { name: 'sort', in: 'query', schema: { type: 'string', enum: ['latest', 'views', 'likes'] } }
@@ -339,7 +348,7 @@ async function groupedSearch(env, url, origin, q) {
       `SELECT ${SUMMARY_COLS}, a.content ${JOINS}
        WHERE a.status = 'published' AND ${likeAny(['a.title', 'a.excerpt', 'a.content', 'c.name'])}
        ORDER BY (CASE WHEN ${terms.map(() => "a.title LIKE ? ESCAPE '\\'").join(' OR ')} THEN 0 ELSE 1 END),
-         COALESCE(a.published_at, a.created_at) DESC, a.id DESC LIMIT 60`,
+         COALESCE(a.published_at, a.created_at) DESC, a.id DESC LIMIT ${Math.min(60, Math.max(20, limit * 3))}`,
       likeParams(4).concat(terms.map(t => '%' + escapeLike(t) + '%'))),
     dbQuery(env.FUXICUN_DB,
       `SELECT c.name, c.slug, c.description,

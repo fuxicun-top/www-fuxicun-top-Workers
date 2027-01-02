@@ -83,8 +83,12 @@ function applyOverrides(map){
  return allDone;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){rebind(document);});else rebind(document);
-fetch('/api/bootstrap').then(function(r){return r.json();}).then(function(r){
- var c=(r&&r.data&&r.data.config)||{};
+// 管理员文档的介绍/覆盖只走管理员鉴权接口，公开 /api/config 不再下发 admin 字段
+var __fxCfgUrl=kind==='admin'?'/api/admin/config':'/api/config';
+var __fxCfgOpts={};
+if(kind==='admin'){try{var __fxToken=(window.Auth&&Auth.getToken&&Auth.getToken())||localStorage.getItem('token')||'';if(__fxToken)__fxCfgOpts.headers={'Authorization':'Bearer '+__fxToken};}catch(e){}}
+fetch(__fxCfgUrl,__fxCfgOpts).then(function(r){return r.json();}).then(function(r){
+ var c=(r&&r.data)||{};
  if(kind==='privacy'||kind==='terms'){var v=c[kind+'_content'];if(v){var a=document.querySelector('article');if(a)a.innerHTML=v;}return;}
  var intro=c['api_docs_'+kind+'_intro'],quick=c['api_docs_'+kind+'_quickstart'];
  var overrides={};

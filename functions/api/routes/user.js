@@ -313,12 +313,12 @@ async function uploadAvatar(request, env, user) {
     await env.FUXICUN_BUCKET.put(key, file.stream(), {
       httpMetadata: {
         contentType: file.type,
-        cacheControl: 'public, max-age=86400'
+        cacheControl: 'public, max-age=31536000, immutable'
       }
     });
 
     // 头像访问 URL（使用 R2 自定义域名）
-    const avatarUrl = 'https://assets.fuxicun.top/' + key;
+    const avatarUrl = 'https://www.fuxicun.top/cdn/' + key;
 
     // 更新用户头像
     await dbRun(

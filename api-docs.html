@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <link rel="preconnect" href="https://www.fuxicun.top">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#2d6a4f">
@@ -241,6 +242,9 @@
 <a href="#ep-get-api-public-v1-sitemap" data-panel="ep-get-api-public-v1-sitemap"><span class="mm" style="color:#1d7a4f">GET</span>公开 URL 清单（JSON sitemap）</a>
 <a href="#ep-get-api-public-v1-openapi-json" data-panel="ep-get-api-public-v1-openapi-json"><span class="mm" style="color:#1d7a4f">GET</span>公开版 OpenAPI 描述</a>
 <a href="#ep-get-llms-txt" data-panel="ep-get-llms-txt"><span class="mm" style="color:#1d7a4f">GET</span>AI 入口说明 llms.txt</a>
+<a href="#ep-post-api-articles-id-comments" data-panel="ep-post-api-articles-id-comments"><span class="mm" style="color:#2456a6">POST</span>游客发表一级评论（网页接口）</a>
+<a href="#ep-post-api-articles-id-like" data-panel="ep-post-api-articles-id-like"><span class="mm" style="color:#2456a6">POST</span>文章点赞 / 取消点赞（网页接口）</a>
+<a href="#ep-get-api-articles-id-like-status" data-panel="ep-get-api-articles-id-like-status"><span class="mm" style="color:#1d7a4f">GET</span>查询点赞状态与计数</a>
 </div></div>
 </div>
 <div class="toc-foot"><a href="/" class="toc-front-link" title="打开前台首页">🌐<span>访问前台</span></a><div class="toc-foot-note">福溪村公开 API 文档</div></div>
@@ -266,7 +270,7 @@
 <li>幂等：建文章带请求头 <code>Idempotency-Key</code> 防重复提交；同键同内容返回已有文章，同键不同内容 409。</li>
 
 </ul>
-<p>公开 API 全部免 Key、只读、仅返回已发布公开内容，写方法返回 405。</p>
+<p>公开只读 API 免 Key、仅返回已发布公开内容，写方法返回 405；例外：游客一级评论与点赞走网页接口（见本组条目），二级回复必须登录。</p>
 <h3>通用错误码</h3>
 <div class="tbl"><table><thead><tr><th>状态码</th><th>含义</th><th>先查什么</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功（校验类接口不通过也可能 200，看 data.valid/errors）</td><td>—</td></tr><tr><td><code>400</code></td><td>参数错误</td><td>message 与 data.errors 逐条对照参数表</td></tr><tr><td><code>401</code></td><td>Key 缺失/格式错/无效/已吊销/已过期，或未登录</td><td>请求头名 X-API-Key、占位符是否换成真 Key、Key 是否被吊销</td></tr><tr><td><code>403</code></td><td>无权限：scope 未开通、越角色、预览真发布、敏感项拒绝</td><td>先调 /api/v1/me 看 scopes，再回个人中心补勾权限</td></tr><tr><td><code>404</code></td><td>资源不存在（未发布文章在公开接口也 404）</td><td>id/slug 是否写对、文章是否已发布</td></tr><tr><td><code>405</code></td><td>公开 API 用了写方法</td><td>公开 API 只支持 GET/HEAD/OPTIONS</td></tr><tr><td><code>409</code></td><td>冲突：slug/幂等键/唯一键占用、已吊销查看明文等</td><td>看 data.code 与 data.existing</td></tr><tr><td><code>429</code></td><td>限流</td><td>降低频率；公开接口看 Retry-After 等待</td></tr><tr><td><code>500</code></td><td>服务端错误</td><td>稍后重试；持续出现把时间与接口反馈给站方</td></tr></tbody></table></div>
 </div>
@@ -931,6 +935,161 @@ print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><d
   console.log(await resp.text());
 })();</code></pre></div></div></div>
 </section></div>
+<div class="panel" data-panel="ep-post-api-articles-id-comments" data-group="公开只读 API（免 Key）"><section class="card" id="ep-post-api-articles-id-comments">
+<h3>游客发表一级评论（网页接口）</h3>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/articles/:id/comments</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/articles/:id/comments" aria-label="复制请求地址">复制</button></div>
+<div><span class="auth">鉴权：免登录免 Key（二级回复需登录 JWT）</span></div>
+<p>游客一级评论：填 guest_name 昵称即可，无人机验证；未命中违禁词直接 approved 全站显示，命中转 pending 待审核。带 parent_id 的二级回复未登录返回 401。同 IP 限流 5 条/小时，登录用户 20 条/小时。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>文章 id</td></tr><tr><td><code>guest_name</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>游客昵称（未登录必填，≤20字）</td></tr><tr><td><code>content</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>评论内容 1-1000 字</td></tr><tr><td><code>parent_id</code></td><td>body</td><td>integer</td><td><span class="req-n">选填</span></td><td>二级回复父评论 id，未登录传此项返回 401</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>内容为空/超1000字/游客未填昵称</td></tr><tr><td><code>401</code></td><td>二级回复未登录</td></tr><tr><td><code>403</code></td><td>评论关闭或需登录</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr><tr><td><code>429</code></td><td>同 IP 超 5 条/小时</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": null,
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/articles/24/comments" \
+  -H "Content-Type: application/json" \
+  -d '{"guest_name": "小周", "content": "美丽福溪"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/articles/24/comments';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'guest_name' =&gt; '小周',
+        'content' =&gt; '美丽福溪'
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/articles/24/comments"
+payload = {
+    "guest_name": "小周",
+    "content": "美丽福溪"
+}
+
+resp = requests.post(url, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/articles/24/comments";
+  const options = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+        "guest_name": "小周",
+        "content": "美丽福溪"
+    }),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-post-api-articles-id-like" data-group="公开只读 API（免 Key）"><section class="card" id="ep-post-api-articles-id-like">
+<h3>文章点赞 / 取消点赞（网页接口）</h3>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/articles/:id/like</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/articles/:id/like" aria-label="复制请求地址">复制</button></div>
+<div><span class="auth">鉴权：游客带 X-Guest-Id 浏览器标识；登录带 JWT 记账号</span></div>
+<p>点赞写入数据库 likes 表并同步文章计数，全站所有访客可见同一计数。游客按浏览器标识 fx_guest_id 去重（请求头 X-Guest-Id，16-64 位字母数字_-），登录记到账号且自动合并本浏览器游客点赞。再次调用取消点赞。返回 liked 与数据库真实 likes 计数。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>文章 id</td></tr><tr><td><code>X-Guest-Id</code></td><td>header</td><td>string</td><td><span class="req-n">选填</span></td><td>游客浏览器标识，登录可不带</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "liked": true,
+    "likes": 2
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/articles/24/like" \
+  -H "X-Guest-Id: guest_xxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/articles/24/like';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'POST',
+    CURLOPT_HTTPHEADER =&gt; ['X-Guest-Id: guest_xxxxxxxxxxxx', 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS =&gt; json_encode([], JSON_UNESCAPED_UNICODE),
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/articles/24/like"
+headers = {"X-Guest-Id": "guest_xxxxxxxxxxxx"}
+payload = {}
+
+resp = requests.post(url, headers=headers, json=payload, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/articles/24/like";
+  const options = {
+    method: "POST",
+    headers: { "X-Guest-Id": "guest_xxxxxxxxxxxx", "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
+<div class="panel" data-panel="ep-get-api-articles-id-like-status" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-articles-id-like-status">
+<h3>查询点赞状态与计数</h3>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/articles/:id/like-status</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/articles/:id/like-status" aria-label="复制请求地址">复制</button></div>
+<div><span class="auth">鉴权：游客带 X-Guest-Id；登录带 JWT</span></div>
+<p>返回当前访客是否已赞 liked 与数据库真实计数 likes（no-store 不缓存），刷新后爱心与次数以此为准。</p>
+<h4>请求参数</h4>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>文章 id</td></tr><tr><td><code>X-Guest-Id</code></td><td>header</td><td>string</td><td><span class="req-n">选填</span></td><td>游客浏览器标识</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>404</code></td><td>文章不存在</td></tr></tbody></table></div>
+<h4>返回示例</h4>
+<div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
+  "success": true,
+  "data": {
+    "liked": true,
+    "likes": 2
+  },
+  "message": "查询成功"
+}</code></pre></div>
+<h4>调用示例（点标签切换语言，代码块右上角可复制）</h4>
+<div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X GET "https://www.fuxicun.top/api/articles/24/like-status" \
+  -H "X-Guest-Id: guest_xxxxxxxxxxxx"</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+$url = 'https://www.fuxicun.top/api/articles/24/like-status';
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_CUSTOMREQUEST =&gt; 'GET',
+    CURLOPT_HTTPHEADER =&gt; ['X-Guest-Id: guest_xxxxxxxxxxxx'],
+]);
+$resp = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
+curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>import requests
+
+url = "https://www.fuxicun.top/api/articles/24/like-status"
+headers = {"X-Guest-Id": "guest_xxxxxxxxxxxx"}
+
+resp = requests.get(url, headers=headers, timeout=30)
+print(resp.status_code)
+print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>(async () =&gt; {
+  const url = "https://www.fuxicun.top/api/articles/24/like-status";
+  const options = {
+    method: "GET",
+    headers: { "X-Guest-Id": "guest_xxxxxxxxxxxx" },
+  };
+  const resp = await fetch(url, options);
+  console.log(resp.status);
+  console.log(await resp.json());
+})();</code></pre></div></div></div>
+</section></div>
 <div class="panel" data-panel="troubleshoot" data-group="开始使用"><h2 id="troubleshoot">常见报错排查</h2><div class="tbl"><table><thead><tr><th>现象</th><th>原因与处理</th></tr></thead><tbody><tr><td>401 缺少 API Key</td><td>请求头没带或名字写错。正确：<code>X-API-Key: fxk_你的Key</code>；用 Bearer 时值也要以 fxk_ 开头。</td></tr><tr><td>401 Key 格式不正确/无效/已吊销/已过期</td><td>占位符没换、复制少了字符、Key 已被吊销/轮换/过期。回个人中心核对状态，必要时查看明文或轮换。</td></tr><tr><td>403 未开通权限 xxx</td><td>这个 Key 没勾该 scope。调 /api/v1/me 确认，再到个人中心给这个 Key 补勾（立即生效）。</td></tr><tr><td>400 参数校验失败</td><td>看 data.errors 逐条改：常见是 slug 含中文/大写、category_slug 不存在（先调分类列表）、标题或正文为空。</td></tr><tr><td>409 slug 已被占用</td><td>换 slug，或更新已有文章（data.existing 给了占用文章 id/slug）。同内容重提带相同 Idempotency-Key 会幂等返回，不报错。</td></tr><tr><td>404 文章不存在</td><td>slug/id 写错，或文章还没发布（公开接口对草稿一律 404）。先用列表接口确认 slug。</td></tr><tr><td>429 太频繁</td><td>Key 每小时 1200 次、公开接口每 IP 每小时 600 次。加缓存、降频率，不要连环重试。</td></tr><tr><td>浏览器跨域报错（CORS）</td><td>只有公开只读 API 支持跨域。带 Key 的接口请在服务端调用，顺便也避免 Key 泄露到前端。</td></tr><tr><td>中文关键词搜不到/乱码</td><td>URL 里的中文要编码：curl 手写用 %E7%99%BE… 形式，Python requests 传 params=、JS 用 URLSearchParams 会自动编码。</td></tr><tr><td>上传 400 类型不符</td><td>扩展名与文件真实内容不一致会被文件头校验拒绝；确认是 JPG/PNG/WebP/GIF（≤5MB）或 MP4/WebM（≤100MB），字段名是 file。</td></tr><tr><td>yl 预览发布 403</td><td>预览域名硬拦真发布（preview_publish_blocked），这是防污染设计：预览只建草稿/dry-run，正式发布切 www 域名。</td></tr></tbody></table></div></div>
 </div>
 </div>
@@ -1035,5 +1194,5 @@ print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><d
   document.addEventListener('DOMContentLoaded',function(){bind(document);});
 })();
 </script>
-<script defer src="/js/common/site-content-apply.js?v=20270102-apidocmgmt10" data-kind="public"></script></body>
+<script defer src="/assets/perf/fx-apply.db2aa61e74.js" data-kind="public"></script></body>
 </html>

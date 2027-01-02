@@ -20,3 +20,5 @@ functions/
 .gitignore
 .assetsignore
 wrangler.local.jsonc
+
+scripts/

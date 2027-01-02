@@ -9,7 +9,7 @@
 window.TurnstileBox = (function() {
   'use strict';
 
-  var LOAD_TIMEOUT_MS = 15000;
+  var LOAD_TIMEOUT_MS = 10000;
   var VERIFY_TIMEOUT_MS = 60000;
   var MAX_AUTO_RETRY = 2;
   var container = null;

@@ -304,6 +304,18 @@
 
   // 异步获取最新配置并更新
   function fetchAndApplyTheme() {
+    // 清单6：bootstrap 会话内短缓存 60s，站内切换页面不再重复请求；bfcache 返回时由 fx-perf 清除后静默刷新
+    if (!isAdminPage) {
+      try {
+        var cachedBoot = JSON.parse(sessionStorage.getItem('fx-bootstrap') || 'null');
+        if (cachedBoot && cachedBoot.at && Date.now() - cachedBoot.at < 60000 && cachedBoot.data) {
+          window.__bootstrapData = cachedBoot.data.config ? cachedBoot.data : null;
+          applyTheme(cachedBoot.data.config || cachedBoot.data);
+          window.__bootstrapPromise = Promise.resolve(cachedBoot.data);
+          return;
+        }
+      } catch (e) { /* 缓存损坏走网络 */ }
+    }
     // 首屏只发一次合并请求，数据共享给 header/footer/banner/home 组件
     window.__bootstrapPromise = fetch(isAdminPage ? '/api/config' : '/api/bootstrap')
       .then(function(response) { return response.json(); })
@@ -315,6 +327,10 @@
           // 缓存到 localStorage
           try {
             localStorage.setItem('theme_config', JSON.stringify(config));
+            if (!isAdminPage) {
+              sessionStorage.setItem('fx-bootstrap',
+                JSON.stringify({ at: Date.now(), data: result.data }));
+            }
           } catch (e) {
             // 忽略存储错误
           }

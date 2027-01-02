@@ -17,6 +17,7 @@ import { verifyPassword, hashPassword } from '../utils/hash.js';
 import { sanitizeHtml, generateSlug } from '../utils/helpers.js';
 import { clearArticlesCache, clearCategoriesCache, clearMediaCache, clearNavCache, clearConfigCache, clearBannersCache, clearCommentsCache } from '../utils/cache.js';
 import { getRateLimitCount, incrementRateLimit, checkRateLimit } from '../utils/rate-limit.js';
+import { parseLimit } from '../utils/fields.js';
 
 // ---------- 权限范围目录 ----------
 export const SCOPES = {
@@ -70,7 +71,7 @@ function isDryRun(request, body) {
 function pageParams(request) {
   const u = new URL(request.url);
   const page = Math.max(1, parseInt(u.searchParams.get('page') || '1', 10) || 1);
-  const pageSize = Math.min(100, Math.max(1, parseInt(u.searchParams.get('pageSize') || '20', 10) || 20));
+  const pageSize = parseLimit(u, 20, 100); // limit 与 pageSize 等价（清单7）
   return { page, pageSize, offset: (page - 1) * pageSize, q: u.searchParams };
 }
 function listData(list, total, p) {
@@ -270,7 +271,7 @@ async function authenticateApiKey(request, env) {
   }
   if (row.user_status === 'disabled') return { error: err('账号已被禁用，API Key 不可用', 403) };
   // 限流：每 Key 每小时 1200 次（面板正常调用远低于此）
-  const rl = await checkRateLimit(env.FUXICUN_KV, 'apikey:' + row.id, 1200, 3600);
+  const rl = await checkRateLimit(env.FUXICUN_DB, 'apikey:' + row.id, 1200, 3600);
   if (rl.limited) return { error: err('API Key 调用过于频繁，请稍后再试', 429) };
   // 记录最近使用（节流：距上次超过 60 秒才写库）
   const last = row.last_used_at ? new Date(row.last_used_at.replace(' ', 'T') + 'Z').getTime() : 0;
@@ -312,13 +313,13 @@ async function resolveManager(request, env) {
 async function verifyOwnPassword(request, env, userId, password) {
   if (!password) return err('此操作需重新验证登录密码，请提供 password', 400);
   const limitKey = 'apikey_pwd:' + userId + ':' + clientIp(request);
-  const limit = await getRateLimitCount(env.FUXICUN_KV, limitKey, 10, 3600);
+  const limit = await getRateLimitCount(env.FUXICUN_DB, limitKey, 10, 3600);
   if (limit.limited) return err('密码验证失败次数过多，请 1 小时后再试', 429);
   const row = await env.FUXICUN_DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(userId).first();
   if (!row) return err('账号不存在', 404);
   const valid = await verifyPassword(String(password), row.password_hash);
   if (!valid) {
-    await incrementRateLimit(env.FUXICUN_KV, limitKey, 3600);
+    await incrementRateLimit(env.FUXICUN_DB, limitKey, 3600);
     return err('登录密码不正确', 403);
   }
   return null;
@@ -1229,9 +1230,9 @@ async function handleV1Media(request, env, ctx, method, p) {
     const rand = b64url(crypto.getRandomValues(new Uint8Array(6))).toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 8);
     const key = folder + '/' + (hint ? hint + '-' : '') + Date.now() + '-' + rand + '.' + extMap[file.type];
     const dry = form.get('dry_run') === '1' || form.get('dry_run') === 'true';
-    if (dry) return ok({ dry_run: true, would_upload: { key, url: 'https://assets.fuxicun.top/' + key, size: file.size, type: file.type } }, 'dry-run，未上传');
-    await env.FUXICUN_BUCKET.put(key, buffer, { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000' } });
-    const url = 'https://assets.fuxicun.top/' + key;
+    if (dry) return ok({ dry_run: true, would_upload: { key, url: 'https://www.fuxicun.top/cdn/' + key, size: file.size, type: file.type } }, 'dry-run，未上传');
+    await env.FUXICUN_BUCKET.put(key, buffer, { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' } });
+    const url = 'https://www.fuxicun.top/cdn/' + key;
     const result = await db.prepare('INSERT INTO media (filename, original_name, type, size, url, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(key, file.name || key, file.type, file.size, url, ctx.user.id).run();
     await clearMediaCache(env);
@@ -1506,6 +1507,26 @@ async function handleV1Site(request, env, ctx, method, resource, idStr) {
   }
   if (method === 'PUT' || method === 'PATCH') {
     const values = pick(body, existing);
+    // 首页文案唯一数据源为 site_config 三键（后台首页配置第二模块编辑）：
+    // API 改 home-modules#2 时保留其历史文案字段，只允许改卡片等结构数据。
+    if (resource === 'home-modules' && existing.type === 'intro' && id === 2) {
+      values.title = existing.title;
+      values.subtitle = existing.subtitle;
+      let oldConfig = {};
+      try { oldConfig = existing.config ? JSON.parse(existing.config) : {}; } catch (e) { oldConfig = {}; }
+      let newConfig = values.config;
+      if (typeof newConfig === 'string') {
+        try { newConfig = JSON.parse(newConfig); } catch (e) { newConfig = null; }
+      }
+      if (newConfig && typeof newConfig === 'object' && !Array.isArray(newConfig)) {
+        const merged = Object.assign({}, newConfig);
+        if (oldConfig.description !== undefined) merged.description = oldConfig.description;
+        else delete merged.description;
+        values.config = JSON.stringify(merged);
+      } else if (values.config !== undefined && typeof values.config !== 'string') {
+        values.config = existing.config;
+      }
+    }
     if (resource === 'pages' && values.slug) { const e = validateSlug(String(values.slug).toLowerCase()); if (e) return err(e, 400); values.slug = String(values.slug).toLowerCase(); }
     if (isDryRun(request, body)) return ok({ dry_run: true, would_update: Object.assign({ id }, values) }, 'dry-run，未落库');
     const cols = Object.keys(values);

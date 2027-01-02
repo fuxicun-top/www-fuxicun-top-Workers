@@ -65,16 +65,18 @@ export const CREATE_TABLES_SQL = [
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     CHECK(user_id IS NOT NULL OR guest_name IS NOT NULL)
   )`,
-  // 点赞表（user_id 可空 → 游客点赞；游客按 guest_ip 去重）
+  // 点赞表（user_id 可空 → 游客点赞；游客按浏览器标识 guest_id 去重，guest_ip 仅作旧数据兼容）
   `CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
     user_id INTEGER REFERENCES users(id),
     guest_ip TEXT,
+    guest_id TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(article_id, user_id),
     UNIQUE(article_id, guest_ip),
-    CHECK(user_id IS NOT NULL OR guest_ip IS NOT NULL)
+    UNIQUE(article_id, guest_id),
+    CHECK(user_id IS NOT NULL OR guest_ip IS NOT NULL OR guest_id IS NOT NULL)
   )`,
   // 媒体文件表
   `CREATE TABLE IF NOT EXISTS media (
@@ -202,7 +204,17 @@ export const CREATE_INDEXES_SQL = [
   'CREATE INDEX IF NOT EXISTS idx_likes_user ON likes(user_id)',
   'CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)',
   'CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id)',
-  'CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at)'
+  'CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at)',
+  // 清单9：复合索引（列表 status+published_at、分类、slug 详情、评论、媒体）
+  'CREATE INDEX IF NOT EXISTS idx_articles_status_published ON articles(status, published_at DESC, id DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_articles_status_category_published ON articles(status, category_id, published_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_articles_slug_status ON articles(slug, status)',
+  'CREATE INDEX IF NOT EXISTS idx_categories_slug ON categories(slug)',
+  'CREATE INDEX IF NOT EXISTS idx_comments_article_status ON comments(article_id, status, created_at)',
+  'CREATE INDEX IF NOT EXISTS idx_media_type_created ON media(type, created_at DESC, id DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_likes_article_user ON likes(article_id, user_id)',
+  'CREATE INDEX IF NOT EXISTS idx_likes_article_guest ON likes(article_id, guest_ip)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_article_guest_id ON likes(article_id, guest_id) WHERE guest_id IS NOT NULL'
 ];
 
 /**
@@ -253,7 +265,10 @@ export const SEED_DATA_SQL = [
     ('comment_policy', 'open'),
     ('comment_review', 'false'),
     ('like_policy', 'open'),
-    ('sensitive_words', '傻逼,你妈,操你,去死,滚蛋,混蛋,王八蛋,狗日,色情,裸聊,约炮,嫖,卖淫,赌博,博彩,网赌,赌球,外围,毒品,冰毒,大麻,摇头丸,吸毒,刷单,兼职日赚,稳赚不赔,高回报,传销,台独,藏独,疆独,港独,法轮功'),
+    ('sensitive_words', '傻逼,煞笔,沙比,傻b,shabi,你妈,尼玛,nima,操你,草你,caonima,草泥马,去死,滚蛋,混蛋,王八蛋,狗日,狗东西,贱人,婊子,鸡巴,屌丝,他妈的,tmd,卧槽,我草,我操,废物,人渣,畜生,杂种,龟儿子,绿茶婊,死全家,全家死光,不得好死,断子绝孙,脑残,蠢货,贱货,骚货,烂货,野种,狗娘养,死变态,色情,裸聊,约炮,嫖娼,卖淫,援交,包夜,出台,特殊服务,成人视频,成人电影,黄片,毛片,三级片,色情网站,黄色网站,裸照,自慰,手淫,口交,肛交,性交,一夜情,炮友,找小姐,小姐上门,陪睡,黄播,色播,福利姬,卖原味,原味内裤,偷拍视频,迷奸,幼女色情,未成年色情,儿童色情,赌博,博彩,网赌,赌球,赌场,澳门赌场,线上赌场,真人赌场,百家乐,老虎机,轮盘赌,六合彩,时时彩,快三,幸运飞艇,赌博网站,博彩网站,棋牌赌博,赌资,下注平台,投注平台,体育投注,足球投注,电竞投注,包赢计划,稳赢计划,上分下分,游戏上分,棋牌上分,捕鱼上分,刷单,刷单返利,兼职日赚,日赚千元,日入过万,月入十万,稳赚不赔,高回报,低风险高收益,投资返利,理财返利,资金盘,传销,拉人头,发展下线,代理加盟赚钱,一元购,免费领取现金,红包提现,扫码赚钱,看视频赚钱,点赞赚钱,做任务赚钱,手机赚钱项目,在家赚钱,躺赚,暴富项目,致富项目,贷款秒批,无抵押贷款,黑户贷款,征信修复,代办信用卡,信用卡套现,花呗套现,白条套现,出售银行卡,收购银行卡,跑分洗钱,刷流水,养卡提额,发票代开,代开发票,办证刻章,假证,假学历,代写论文,论文代写,考试作弊,代考,替考,出售答案,考题泄露,股票内幕,内幕消息荐股,荐股老师,带单老师,跟单赚钱,外汇喊单,期货喊单,虚拟货币投资,数字货币返利,云挖矿,usdt投资,泰达币投资,币圈带单,杀猪盘,裸聊敲诈,刷单诈骗,冒充客服退款,退款诈骗,中奖通知领奖,加微信,加我微信,微信号是,威信,微❤,v信,加v,加vx,vx号,weixin,加qq,qq号是,加扣扣,扣扣号,加电报,电报群,telegram群,纸飞机群,加whatsapp,私聊我赚钱,私信赚钱,主页有联系方式,看我主页,点击链接赚钱,复制链接打开,浏览器打开链接,下载app赚钱,扫码进群,进群赚钱,群里有福利,私聊发福利,加好友赚钱,联系方式在主页,毒品,冰毒,大麻,摇头丸,吸毒,贩毒,海洛因,可卡因,吗啡,鸦片,k粉,氯胺酮,麻古,笑气,依托咪酯,上头电子烟,毒品交易,出售毒品,购买毒品,枪支出售,出售枪支,买枪,卖枪,仿真枪出售,气枪出售,猎枪出售,手枪出售,弹药出售,子弹出售,管制刀具出售,电击枪出售,迷药,蒙汗药,听话水,乖乖水,催情药,春药,伟哥出售,壮阳药出售,减肥药出售,代购处方药,安眠药出售,精神药品出售,台独,藏独,疆独,港独,法轮功,法轮大法,六四事件,天安门事件,坦克人,辱华,反华,分裂国家,颠覆政权,推翻政府,恐怖袭击,制造炸弹,炸弹制作,爆炸物制作,自制炸弹,极端组织,恐怖组织,圣战组织,isis,基地组织,纳粹万岁,希特勒万岁,种族灭绝,煽动暴力,杀人方法,如何杀人,自杀方法,自残方法,教唆自杀,出售个人信息,个人信息出售,身份证信息出售,手机号数据出售,公民信息出售,开房记录查询,行踪查询,定位追踪服务,黑客接单,黑客攻击服务,网站攻击服务,ddos攻击,刷粉,买粉丝,刷播放量,刷点赞,刷评论,水军刷评,删帖服务,有偿删帖,负面压制,代孕,卖卵,捐卵赚钱,器官买卖,出售器官,黑市交易,走私,偷渡,高仿包出售,a货出售,盗版软件出售,破解版出售,外挂出售,游戏外挂,透视外挂,自瞄外挂'),
+    ('home_hero_title', '广西富川福溪村官网 · 千年古村'),
+    ('home_hero_subtitle', '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事'),
+    ('home_intro', '福溪村位于广西贺州市富川瑶族自治县朝东镇，地处湘、桂、粤三省交界，自古有「三省通衢」之称。村落始建于宋代，2012年列入首批中国传统村落名录，是宋代理学鼻祖周敦颐后裔聚居地。溪水穿村而过，百柱庙、千年风雨桥、青石板街与明清古建筑群沿溪展开，瑶汉文化在此交融。这里是福溪村官方网站，可查一日联游安排；正月十六火把节免费开放，不收门票、无需购票预约。'),
     ('home_featured', '{"1":null,"2":null,"3":null,"4":null,"5":null}'),
     ('home_news', '{"1":null,"2":null,"3":null,"4":null}'),
     ('install_password_hash', ''),
@@ -277,7 +292,7 @@ export const SEED_DATA_SQL = [
   // 默认首页模块（protected=1 表示系统默认模块，不可删除）
   `INSERT OR IGNORE INTO home_modules (id, type, title, subtitle, sort_order, status, protected, config) VALUES
     (1, 'banner', '轮播图', NULL, 1, 'active', 1, '{}'),
-    (2, 'intro', '走进福溪村', '千年古村 · 理学圣地 · 瑶族风情', 2, 'active', 1, '{"description":"福溪村位于广西贺州市富川瑶族自治县朝东镇，地处湘、桂、粤三省交界，自古有「三省通衢」之称。村落始建于宋代，距今已有千年历史，2012年列入首批中国传统村落名录。这里是宋代理学鼻祖周敦颐后裔聚居地，村中保存有纪念性讲学堂遗址，以及120根木柱撑起的明清古建筑群、24座古戏台遗存和千年风雨桥，是瑶汉文化融合的活态博物馆。","cards":[{"title":"理学文化","desc":"宋代理学鼻祖周敦颐后裔聚居地，纪念性讲学堂遗址、爱莲堂、周氏宗祠构成完整的理学文化轴，「出淤泥而不染」的精神代代相传。","icon":"📚","link":"/culture.html"},{"title":"古建筑群","desc":"120根木柱撑起的明清古建筑群，门楣石雕融合理学家训与瑶族图腾，马头墙、青砖黛瓦展现岭南建筑与瑶族智慧的完美融合。","icon":"🏛️","link":"/scenery.html"},{"title":"瑶族风情","desc":"千年瑶汉融合的活态博物馆，火把节、盘王节、芦笙长鼓舞、二声部民歌，体验多彩民族风情。","icon":"🎭","link":"/ethnic.html"}]}'),
+    (2, 'intro', '首页文案', NULL, 2, 'active', 1, '{"cards":[{"title":"理学文化","desc":"宋代理学鼻祖周敦颐后裔聚居地，纪念性讲学堂遗址、爱莲堂、周氏宗祠构成完整的理学文化轴，「出淤泥而不染」的精神代代相传。","icon":"📚","link":"/culture.html"},{"title":"古建筑群","desc":"120根木柱撑起的明清古建筑群，门楣石雕融合理学家训与瑶族图腾，马头墙、青砖黛瓦展现岭南建筑与瑶族智慧的完美融合。","icon":"🏛️","link":"/scenery.html"},{"title":"瑶族风情","desc":"千年瑶汉融合的活态博物馆，火把节、盘王节、芦笙长鼓舞、二声部民歌，体验多彩民族风情。","icon":"🎭","link":"/ethnic.html"}]}'),
     (3, 'articles', '精选推荐', NULL, 3, 'active', 1, '{"mode":"auto_likes","count":5,"articles":[{"sort":"likes"},{"sort":"likes"},{"sort":"likes"},{"sort":"likes"},{"sort":"likes"}]}'),
     (4, 'articles', '新闻动态', NULL, 4, 'active', 1, '{"mode":"auto_latest","count":4,"categories":["announcements","village-news"],"articles":[{"sort":"latest"},{"sort":"latest"},{"sort":"latest"},{"sort":"latest"}]}'),
     (5, 'gallery', '福溪印象', NULL, 5, 'active', 1, '{"images":[{"url":"/cdn/images/scenery/ancient-architecture.webp","alt":"古建筑群"},{"url":"/cdn/images/culture/ai-lian-tang.webp","alt":"爱莲堂"},{"url":"/cdn/images/culture/lecture.webp","alt":"讲学堂"},{"url":"/cdn/images/ethnic/dance.webp","alt":"民俗活动"},{"url":"/cdn/images/ethnic/yao-people.webp","alt":"瑶族风情"},{"url":"/cdn/images/about/village-overview.webp","alt":"福溪全景"}]}'),
@@ -412,6 +427,12 @@ async function migrateDatabaseInternal(db, env) {
     // 字段已存在时忽略
   }
 
+  // 点赞游客浏览器标识（2027-01-02）：游客不再只按 IP 去重（手机/VPN IP 会变导致刷新丢点赞）
+  try { await db.prepare("ALTER TABLE likes ADD COLUMN guest_id TEXT").run(); } catch (e) { /* 已存在忽略 */ }
+  try {
+    await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_article_guest_id ON likes(article_id, guest_id) WHERE guest_id IS NOT NULL").run();
+  } catch (e) { /* 忽略 */ }
+
   // 填充评论/点赞策略默认值（2026-05-27，仅插入不存在的 key）
   const configDefaults = [
     ['comment_policy', 'open'],
@@ -431,7 +452,7 @@ async function migrateDatabaseInternal(db, env) {
   try {
     const row = await db.prepare("SELECT value FROM site_config WHERE key = 'sensitive_words'").first();
     if (!row || !row.value) {
-      const defaultWords = '傻逼,你妈,操你,去死,滚蛋,混蛋,王八蛋,狗日,色情,裸聊,约炮,嫖,卖淫,赌博,博彩,网赌,赌球,外围,毒品,冰毒,大麻,摇头丸,吸毒,刷单,兼职日赚,稳赚不赔,高回报,传销,台独,藏独,疆独,港独,法轮功';
+      const defaultWords = '傻逼,煞笔,沙比,傻b,shabi,你妈,尼玛,nima,操你,草你,caonima,草泥马,去死,滚蛋,混蛋,王八蛋,狗日,狗东西,贱人,婊子,鸡巴,屌丝,他妈的,tmd,卧槽,我草,我操,废物,人渣,畜生,杂种,龟儿子,绿茶婊,死全家,全家死光,不得好死,断子绝孙,脑残,蠢货,贱货,骚货,烂货,野种,狗娘养,死变态,色情,裸聊,约炮,嫖娼,卖淫,援交,包夜,出台,特殊服务,成人视频,成人电影,黄片,毛片,三级片,色情网站,黄色网站,裸照,自慰,手淫,口交,肛交,性交,一夜情,炮友,找小姐,小姐上门,陪睡,黄播,色播,福利姬,卖原味,原味内裤,偷拍视频,迷奸,幼女色情,未成年色情,儿童色情,赌博,博彩,网赌,赌球,赌场,澳门赌场,线上赌场,真人赌场,百家乐,老虎机,轮盘赌,六合彩,时时彩,快三,幸运飞艇,赌博网站,博彩网站,棋牌赌博,赌资,下注平台,投注平台,体育投注,足球投注,电竞投注,包赢计划,稳赢计划,上分下分,游戏上分,棋牌上分,捕鱼上分,刷单,刷单返利,兼职日赚,日赚千元,日入过万,月入十万,稳赚不赔,高回报,低风险高收益,投资返利,理财返利,资金盘,传销,拉人头,发展下线,代理加盟赚钱,一元购,免费领取现金,红包提现,扫码赚钱,看视频赚钱,点赞赚钱,做任务赚钱,手机赚钱项目,在家赚钱,躺赚,暴富项目,致富项目,贷款秒批,无抵押贷款,黑户贷款,征信修复,代办信用卡,信用卡套现,花呗套现,白条套现,出售银行卡,收购银行卡,跑分洗钱,刷流水,养卡提额,发票代开,代开发票,办证刻章,假证,假学历,代写论文,论文代写,考试作弊,代考,替考,出售答案,考题泄露,股票内幕,内幕消息荐股,荐股老师,带单老师,跟单赚钱,外汇喊单,期货喊单,虚拟货币投资,数字货币返利,云挖矿,usdt投资,泰达币投资,币圈带单,杀猪盘,裸聊敲诈,刷单诈骗,冒充客服退款,退款诈骗,中奖通知领奖,加微信,加我微信,微信号是,威信,微❤,v信,加v,加vx,vx号,weixin,加qq,qq号是,加扣扣,扣扣号,加电报,电报群,telegram群,纸飞机群,加whatsapp,私聊我赚钱,私信赚钱,主页有联系方式,看我主页,点击链接赚钱,复制链接打开,浏览器打开链接,下载app赚钱,扫码进群,进群赚钱,群里有福利,私聊发福利,加好友赚钱,联系方式在主页,毒品,冰毒,大麻,摇头丸,吸毒,贩毒,海洛因,可卡因,吗啡,鸦片,k粉,氯胺酮,麻古,笑气,依托咪酯,上头电子烟,毒品交易,出售毒品,购买毒品,枪支出售,出售枪支,买枪,卖枪,仿真枪出售,气枪出售,猎枪出售,手枪出售,弹药出售,子弹出售,管制刀具出售,电击枪出售,迷药,蒙汗药,听话水,乖乖水,催情药,春药,伟哥出售,壮阳药出售,减肥药出售,代购处方药,安眠药出售,精神药品出售,台独,藏独,疆独,港独,法轮功,法轮大法,六四事件,天安门事件,坦克人,辱华,反华,分裂国家,颠覆政权,推翻政府,恐怖袭击,制造炸弹,炸弹制作,爆炸物制作,自制炸弹,极端组织,恐怖组织,圣战组织,isis,基地组织,纳粹万岁,希特勒万岁,种族灭绝,煽动暴力,杀人方法,如何杀人,自杀方法,自残方法,教唆自杀,出售个人信息,个人信息出售,身份证信息出售,手机号数据出售,公民信息出售,开房记录查询,行踪查询,定位追踪服务,黑客接单,黑客攻击服务,网站攻击服务,ddos攻击,刷粉,买粉丝,刷播放量,刷点赞,刷评论,水军刷评,删帖服务,有偿删帖,负面压制,代孕,卖卵,捐卵赚钱,器官买卖,出售器官,黑市交易,走私,偷渡,高仿包出售,a货出售,盗版软件出售,破解版出售,外挂出售,游戏外挂,透视外挂,自瞄外挂';
       await db.prepare("INSERT INTO site_config (key, value, updated_at) VALUES ('sensitive_words', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(defaultWords).run();
     }
   } catch (e) { /* 忽略 */ }
@@ -653,7 +674,7 @@ async function migrateDatabaseInternal(db, env) {
 // 原实现每个 API 请求都跑全量迁移检查（约30条顺序D1查询含写操作），
 // 是接口 1-4 秒的主因。改为：同 isolate 只跑一次；冷启动先查 KV 版本标记，
 // 已迁移则跳过。以后新增迁移时把 SCHEMA_VERSION 改新值即可自动重跑。
-const SCHEMA_VERSION = '20261225-3';
+const SCHEMA_VERSION = '20270102-like1';
 let migratePromise = null;
 export function migrateDatabase(db, env) {
   if (!migratePromise) {

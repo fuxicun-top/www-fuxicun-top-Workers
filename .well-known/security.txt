@@ -1,0 +1,4 @@
+Contact: mailto:www@fuxicun.top
+Expires: 2027-12-31T23:59:59+08:00
+Preferred-Languages: zh-CN
+Canonical: https://www.fuxicun.top/.well-known/security.txt

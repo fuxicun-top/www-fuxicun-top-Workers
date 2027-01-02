@@ -187,3 +187,6 @@
 .article-card>.article-card__title,.article-card>.article-card__meta{padding-left:var(--spacing-base);padding-right:var(--spacing-base)}
 .article-card>.article-card__title{padding-top:var(--spacing-base)}
 .article-card>.article-card__meta{padding-bottom:var(--spacing-base)}
+
+/* 性能：图片尺寸占位，加载前预留 16:9 防布局抖动（CLS） */
+.card__image, .article-card__image { aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-bg-muted, #eef2ee); }

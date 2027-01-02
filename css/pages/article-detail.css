@@ -330,3 +330,7 @@
   overflow-wrap: break-word;
   word-break: break-word;
 }
+
+/* 性能：封面占位，正文图原比例居中（不拉伸） */
+.article-detail__cover { aspect-ratio: 16 / 9; object-fit: cover; }
+.article-detail__content img { height: auto; }

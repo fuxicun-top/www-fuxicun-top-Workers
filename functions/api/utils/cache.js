@@ -99,7 +99,7 @@ export async function clearConfigCache(env) {
   if (!env.FUXICUN_KV) return;
   try {
     // 配置缓存键按域名隔离（cache:config:<hostname>），须逐个删正式/预览/裸域，旧键一并清
-    await Promise.all(['cache:config', 'cache:config:www.fuxicun.top', 'cache:config:yl.fuxicun.top', 'cache:config:fuxicun.top'].map(k => env.FUXICUN_KV.delete(k)));
+    await Promise.all(['cache:config:www.fuxicun.top', 'cache:config:fuxicun.top'].map(k => env.FUXICUN_KV.delete(k)));
   } catch (e) {
     console.error('清除配置缓存失败:', e.message);
   }

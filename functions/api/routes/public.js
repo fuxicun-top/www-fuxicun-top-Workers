@@ -8,6 +8,8 @@ import { dbQuery, dbQueryFirst } from '../utils/db.js';
 import { sanitizeHtml } from '../utils/helpers.js';
 import { isCacheEnabled, withCacheHeader } from '../utils/cache.js';
 import { GALLERY_EXCLUDE_SQL, parseGalleryPinned, cleanGalleryTitle } from '../utils/gallery.js';
+import { snapshotGet, snapshotPut } from '../utils/snapshot.js';
+import { parseLimit } from '../utils/fields.js';
 
 // yl预览公告隔离：yl域名用yl专属公告键覆盖（含链接），其他域名删除内部键防外露/防同步正式
 function overlayYlAnnouncement(request, config) {
@@ -22,13 +24,35 @@ function overlayYlAnnouncement(request, config) {
   return config;
 }
 
-export async function handlePublic(request, env, path, method) {
+// 公开配置白名单：bootstrap/config 只下发前台真正消费的键。
+// home_featured/home_news 是内部槽位配置、api_docs_admin_* 与 overrides.admin
+// 只允许管理员经 /api/admin/config 读取，绝不进公开接口（含旧 KV/快照缓存）。
+const BOOTSTRAP_CONFIG_KEYS = ['site_name','site_description','site_keywords','contact_email','contact_phone','contact_address','icp_number','copyright_text','theme_primary_color','theme_primary_light','theme_primary_bg','theme_secondary_color','theme_memorial_dates','theme_memorial_mode','theme_memorial_banner_enabled','site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','search_hot_words','footer_links','footer_community_links'];
+const PUBLIC_CONFIG_KEYS = BOOTSTRAP_CONFIG_KEYS.concat(['privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_overrides']);
+function filterPublicConfig(config, keys) {
+  const out = {};
+  if (!config || typeof config !== 'object') return out;
+  keys.forEach(function (k) { if (config[k] !== undefined) out[k] = config[k]; });
+  if (out.api_docs_overrides !== undefined) {
+    try {
+      const all = JSON.parse(out.api_docs_overrides || '{}');
+      const clean = {};
+      ['public','user'].forEach(function (suite) {
+        if (all && all[suite] && typeof all[suite] === 'object' && !Array.isArray(all[suite])) clean[suite] = all[suite];
+      });
+      out.api_docs_overrides = JSON.stringify(clean);
+    } catch (e) { out.api_docs_overrides = '{}'; }
+  }
+  return out;
+}
+
+export async function handlePublic(request, env, path, method, waitUntil) {
   if (method !== 'GET') {
     return errorResponse('方法不允许', 405);
   }
 
   if (path === '/bootstrap') {
-    return await getBootstrap(request, env);
+    return await getBootstrap(request, env, waitUntil);
   }
 
   if (path === '/categories') {
@@ -74,12 +98,17 @@ export async function handlePublic(request, env, path, method) {
 }
 
 
-// 首页/全站首屏合并接口：配置+导航+轮播+首页模块一次返回，D1 batch 一次往返，
+// 首页/全站首屏合并接口（瘦身版）：只带首屏必需配置，隐私/协议/API文档大字段不进 bootstrap
+// （文档/协议页单独取 /api/config），配置+导航+轮播+首页模块一次返回，D1 batch 一次往返，
 // 替代前端分别请求 /config /nav /banners /home-modules（且 /config 原被请求3次）
-async function getBootstrap(request, env) {
+async function getBootstrap(request, env, waitUntil) {
+  // 清单6/8：bootstrap 快照进 KV（yl 隔离键 yl:snapshot:bootstrap，TTL 120s，写后失效），
+  // 边缘 ETag/300s 之外再挡一层 D1；快照异常回退直查。
+  const snap = await snapshotGet(env, request, 'bootstrap');
+  if (snap && snap.config) return successResponse(Object.assign({}, snap, { config: filterPublicConfig(overlayYlAnnouncement(request, Object.assign({}, snap.config)), BOOTSTRAP_CONFIG_KEYS) }));
   const db = env.FUXICUN_DB;
   const stmts = [
-    db.prepare("SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl')"),
+    db.prepare("SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links')"),
     db.prepare("SELECT id, name, url, is_external FROM nav_items WHERE status = 'active' ORDER BY sort_order"),
     db.prepare("SELECT id, title, subtitle, image_url, link_url FROM banners WHERE status = 'active' ORDER BY sort_order"),
     db.prepare("SELECT id, type, title, subtitle, sort_order, config FROM home_modules WHERE status = 'active' ORDER BY sort_order")
@@ -92,18 +121,20 @@ async function getBootstrap(request, env) {
   }
   const config = {};
   (results[0].results || []).forEach(c => { config[c.key] = c.value; });
-  overlayYlAnnouncement(request, config);
+  const publicConfig = filterPublicConfig(overlayYlAnnouncement(request, config), BOOTSTRAP_CONFIG_KEYS);
   const modules = (results[3].results || []).map(m => {
     if (m.config) { try { m.config = JSON.parse(m.config); } catch (e) { m.config = {}; } }
     else m.config = {};
     return m;
   });
-  return successResponse({
-    config,
+  const data = {
+    config: publicConfig,
     nav: results[1].results || [],
     banners: results[2].results || [],
     homeModules: modules
-  });
+  };
+  snapshotPut(env, request, 'bootstrap', data, 120, waitUntil);
+  return successResponse(data);
 }
 
 async function getCategories(request, env) {
@@ -123,7 +154,7 @@ async function getCategories(request, env) {
 
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put('cache:categories', JSON.stringify(list), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put('cache:categories', JSON.stringify(list), { expirationTtl: 3600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -147,7 +178,7 @@ async function getBanners(request, env) {
 
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put('cache:banners', JSON.stringify(list), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put('cache:banners', JSON.stringify(list), { expirationTtl: 3600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -160,28 +191,28 @@ async function getPublicConfig(request, env) {
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get('cache:config:' + new URL(request.url).hostname, 'json');
-      if (cached) return withCacheHeader(successResponse(cached), 'HIT');
+      if (cached) return withCacheHeader(successResponse(filterPublicConfig(overlayYlAnnouncement(request, Object.assign({}, cached)), PUBLIC_CONFIG_KEYS)), 'HIT');
     } catch (e) { /* 降级到数据库 */ }
   }
 
   const configs = await dbQuery(
     env.FUXICUN_DB,
-    "SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'home_featured', 'home_news', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl')"
+    "SELECT key, value FROM site_config WHERE key IN ('site_name', 'site_description', 'site_keywords', 'contact_email', 'contact_phone', 'contact_address', 'icp_number', 'copyright_text', 'theme_primary_color', 'theme_primary_light', 'theme_primary_bg', 'theme_secondary_color', 'theme_memorial_dates', 'theme_memorial_mode', 'theme_memorial_banner_enabled', 'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_overrides','api_docs_overrides_yl')"
   );
   const result = {};
   (configs.results || []).forEach(function(c) {
     result[c.key] = c.value;
   });
-  overlayYlAnnouncement(request, result);
+  const publicResult = filterPublicConfig(overlayYlAnnouncement(request, result), PUBLIC_CONFIG_KEYS);
 
-  // 写入 KV 缓存（10分钟）
+  // 写入 KV 缓存（10分钟，只写过滤后的公开白名单）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put('cache:config:' + new URL(request.url).hostname, JSON.stringify(result), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put('cache:config:' + new URL(request.url).hostname, JSON.stringify(publicResult), { expirationTtl: 3600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(result), cacheEnabled ? 'MISS' : 'BYPASS');
+  return withCacheHeader(successResponse(publicResult), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 获取导航菜单（公开，带 KV 缓存）
@@ -204,7 +235,7 @@ async function getNavItems(request, env) {
   // 写入 KV 缓存（10分钟）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put('cache:nav', JSON.stringify(list), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put('cache:nav', JSON.stringify(list), { expirationTtl: 3600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -239,7 +270,7 @@ async function getPageBySlug(request, env, slug) {
   // 写入 KV 缓存（10分钟）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(page), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(page), { expirationTtl: 3600 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -251,7 +282,7 @@ async function getPageBySlug(request, env, slug) {
 async function getPublicMedia(request, env) {
   const url = new URL(request.url);
   const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
-  const pageSize = Math.min(50, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 8));
+  const pageSize = parseLimit(url, 8, 50); // limit 与 pageSize 等价
   const type = url.searchParams.get('type') || 'image';
   const offset = (page - 1) * pageSize;
   const isImage = type.indexOf('image') === 0;
@@ -306,7 +337,7 @@ async function getPublicMedia(request, env) {
 
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 300 });
+      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 1800 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -343,7 +374,7 @@ async function getHomeModules(request, env) {
   // 写入 KV 缓存（5分钟）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(list), { expirationTtl: 300 });
+      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(list), { expirationTtl: 1800 });
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
@@ -359,7 +390,8 @@ async function getPageArticles(request, env) {
     return errorResponse('缺少页面标识');
   }
 
-  const cacheKey = 'cache:page-articles:v2:' + slug;
+  const paLimit0 = parseLimit(url, 3, 20);
+  const cacheKey = 'cache:page-articles:v2:' + slug + ':' + paLimit0;
   const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
@@ -443,11 +475,11 @@ async function getPageArticles(request, env) {
     (fill.results || []).forEach(a => articles.push({ ...a, auto_filled: true }));
   }
 
-  const data = { articles: articles };
+  const data = { articles: articles.slice(0, paLimit0) };
 
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 300 });
+      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 1800 });
     } catch (e) { /* 忽略 */ }
   }
 
@@ -480,7 +512,7 @@ async function getPageSections(request, env) {
 
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
-      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(result), { expirationTtl: 600 });
+      await env.FUXICUN_KV.put(cacheKey, JSON.stringify(result), { expirationTtl: 3600 });
     } catch (e) { /* 忽略 */ }
   }
 

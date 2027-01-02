@@ -28,7 +28,6 @@ var CONFIG = {
   SITE_NAME: '福溪村'
 };
 
-;
 
 /* js/common/storage.js */
 ;// ========================================
@@ -87,7 +86,6 @@ var Storage = (function() {
   };
 })();
 
-;
 
 /* js/common/utils.js */
 ;// ========================================
@@ -177,6 +175,26 @@ var Utils = (function() {
     if (/^(https?:\/\/|mailto:|tel:)/i.test(u)) return u;
     if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return fb;
     return u;
+  }
+
+
+  // 图片多档 WebP srcset（变体缺失时 /cdn 回退原图，onerror 再兜底原图，防破图）
+  function imgAttrs(url, sizes, eager) {
+    var u = String(url || '').trim();
+    var m = u.match(/^(https?:\/\/[^/]+)?(\/(?:cdn\/)?images\/.+?)\.(jpe?g|png|webp)(\?.*)?$/i);
+    var out = '';
+    if (m && !/-\d+w$/.test(m[2])) {
+      // 自家域名变体走本站 /cdn（immutable+AVIF 协商），assets 直达旧变体缓存仅 1 秒
+      var ownHost = !m[1] || /^https?:\/\/(assets\.|www\.|yl\.)?fuxicun\.top$/i.test(m[1]);
+      var path = m[2].indexOf('/cdn/') === 0 ? m[2] : '/cdn' + m[2];
+      var base = ownHost ? path : (m[1] || '') + m[2];
+      out += ' srcset="' + [480, 640, 800, 1200].map(function (w) { return base + '-' + w + 'w.webp ' + w + 'w'; }).join(', ') +
+        '" sizes="' + (sizes || '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), 800px') + '"';
+    }
+    out += eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
+    out += ' decoding="async" onerror="this.onerror=null;this.removeAttribute(\'srcset\');this.src=\'' +
+      u.replace(/'/g, '%27') + '\'"';
+    return out;
   }
 
   function debounce(fn, delay) {
@@ -698,6 +716,7 @@ var Utils = (function() {
     getUrlParam: getUrlParam,
     truncate: truncate,
     escapeHtml: escapeHtml,
+    imgAttrs: imgAttrs,
     escapeAttr: escapeHtml,
     safeUrl: safeUrl,
     parseDate: parseDate,
@@ -720,7 +739,6 @@ var Utils = (function() {
   };
 })();
 
-;
 
 /* js/common/api.js */
 ;// ========================================
@@ -863,10 +881,12 @@ var API = (function() {
   function getDedup(path, params) {
     var key = path + '?' + (params ? JSON.stringify(params) : '');
     var now = Date.now();
-    var hit = getCache[key];
+    // 评论列表/点赞状态是实时数据，禁止30秒内存缓存（曾发表评论后重拉命中旧空列表）
+    var realtime = /\/comments(\?|$)/.test(path) || /\/like-status(\?|$)/.test(path);
+    var hit = realtime ? null : getCache[key];
     if (hit && now - hit.at < 30000) return hit.promise;
     var promise = request('GET', path, params);
-    if (PUBLIC_GET.test(path)) {
+    if (!realtime && PUBLIC_GET.test(path)) {
       getCache[key] = { at: now, promise: promise };
       promise.catch(function() { delete getCache[key]; });
     }
@@ -964,7 +984,6 @@ var API = (function() {
   };
 })();
 
-;
 
 /* js/common/auth.js */
 ;// ========================================
@@ -1074,7 +1093,6 @@ var Auth = (function() {
   };
 })();
 
-;
 
 /* js/common/toast.js */
 ;// ========================================
@@ -1151,4 +1169,3 @@ var Toast = (function() {
   };
 })();
 
-;

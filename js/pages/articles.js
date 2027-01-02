@@ -219,6 +219,13 @@
 
   async function loadArticles() {
     var container = document.getElementById('articles-list');
+    // 服务端直出首屏：第一页无筛选直接接管，不重复请求/不闪骨架屏
+    if (container.dataset && container.dataset.ssr && currentPage === 1 && !currentCategory) {
+      delete container.dataset.ssr;
+      loadedOnce = true;
+      renderPagination(parseInt(container.dataset.total, 10) || 12, 1, 12);
+      return;
+    }
     // 显示加载状态
     container.innerHTML = '<div class="skeleton" style="height:300px;"></div><div class="skeleton" style="height:300px;"></div><div class="skeleton" style="height:300px;"></div>';
 
@@ -271,7 +278,7 @@
 
       return '<div class="card article-card">' +
         '<a href="' + articleUrl + '" class="card__image-link">' +
-          '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="card__image" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(cover) + '"' + Utils.imgAttrs(cover, '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(article.title) + '" class="card__image" width="800" height="450">' +
         '</a>' +
         '<div class="card__body">' +
           (article.category_name ? '<span class="card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +

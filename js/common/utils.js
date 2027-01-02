@@ -87,6 +87,26 @@ var Utils = (function() {
     return u;
   }
 
+
+  // 图片多档 WebP srcset（变体缺失时 /cdn 回退原图，onerror 再兜底原图，防破图）
+  function imgAttrs(url, sizes, eager) {
+    var u = String(url || '').trim();
+    var m = u.match(/^(https?:\/\/[^/]+)?(\/(?:cdn\/)?images\/.+?)\.(jpe?g|png|webp)(\?.*)?$/i);
+    var out = '';
+    if (m && !/-\d+w$/.test(m[2])) {
+      // 自家域名变体走本站 /cdn（immutable+AVIF 协商），assets 直达旧变体缓存仅 1 秒
+      var ownHost = !m[1] || /^https?:\/\/(assets\.|www\.|yl\.)?fuxicun\.top$/i.test(m[1]);
+      var path = m[2].indexOf('/cdn/') === 0 ? m[2] : '/cdn' + m[2];
+      var base = ownHost ? path : (m[1] || '') + m[2];
+      out += ' srcset="' + [480, 640, 800, 1200].map(function (w) { return base + '-' + w + 'w.webp ' + w + 'w'; }).join(', ') +
+        '" sizes="' + (sizes || '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), 800px') + '"';
+    }
+    out += eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
+    out += ' decoding="async" onerror="this.onerror=null;this.removeAttribute(\'srcset\');this.src=\'' +
+      u.replace(/'/g, '%27') + '\'"';
+    return out;
+  }
+
   function debounce(fn, delay) {
     var timer;
     return function() {
@@ -606,6 +626,7 @@ var Utils = (function() {
     getUrlParam: getUrlParam,
     truncate: truncate,
     escapeHtml: escapeHtml,
+    imgAttrs: imgAttrs,
     escapeAttr: escapeHtml,
     safeUrl: safeUrl,
     parseDate: parseDate,

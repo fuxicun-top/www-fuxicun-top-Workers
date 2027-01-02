@@ -1,46 +1,36 @@
-// ========================================
-// 文件说明：评论内容敏感词检测
-// 文件路径：functions/api/utils/content-filter.js
-// 功能：违禁词统一存储在 site_config.sensitive_words，后台可管理
-// ========================================
-
-/**
- * 检测内容是否包含违禁词
- * @param {string} content - 待检测内容（评论文本）
- * @param {string} wordsStr - 违禁词库（逗号/换行/顿号分隔，来自 site_config.sensitive_words）
- * @returns {{ blocked: boolean, words: string[] }} blocked=true 表示命中
- */
-export function checkSensitiveWords(content, wordsStr) {
-  if (!content) return { blocked: false, words: [] };
-
-  const words = parseWords(wordsStr);
-  if (words.length === 0) return { blocked: false, words: [] };
-
-  const lowerContent = content.toLowerCase();
-  const matched = [];
-
-  for (const word of words) {
-    if (lowerContent.includes(word.toLowerCase())) {
-      matched.push(word);
-    }
-  }
-
-  return {
-    blocked: matched.length > 0,
-    words: matched
-  };
+// 评论违禁词检测：未命中直接发布，命中转待审核。内置词库+后台自定义合并。
+// 防绕过：NFKC全角转半角、去空格符号分隔符、形近字归一、联系方式/链接模式。
+export const DEFAULT_SENSITIVE_WORDS = ('傻逼,煞笔,沙比,傻b,shabi,你妈,尼玛,nima,操你,草你,caonima,草泥马,去死,滚蛋,混蛋,王八蛋,狗日,狗东西,贱人,婊子,鸡巴,屌丝,他妈的,tmd,卧槽,我草,我操,废物,人渣,畜生,杂种,龟儿子,绿茶婊,死全家,全家死光,不得好死,断子绝孙,脑残,蠢货,贱货,骚货,烂货,野种,狗娘养,死变态,'
++'色情,裸聊,约炮,嫖娼,卖淫,援交,包夜,出台,特殊服务,成人视频,成人电影,黄片,毛片,三级片,色情网站,黄色网站,裸照,自慰,手淫,口交,肛交,性交,一夜情,炮友,找小姐,小姐上门,陪睡,黄播,色播,福利姬,卖原味,原味内裤,偷拍视频,迷奸,幼女色情,未成年色情,儿童色情,'
++'赌博,博彩,网赌,赌球,赌场,澳门赌场,线上赌场,真人赌场,百家乐,老虎机,轮盘赌,六合彩,时时彩,快三,幸运飞艇,赌博网站,博彩网站,棋牌赌博,赌资,下注平台,投注平台,体育投注,足球投注,电竞投注,包赢计划,稳赢计划,上分下分,游戏上分,棋牌上分,捕鱼上分,'
++'刷单,刷单返利,兼职日赚,日赚千元,日入过万,月入十万,稳赚不赔,高回报,低风险高收益,投资返利,理财返利,资金盘,传销,拉人头,发展下线,代理加盟赚钱,一元购,免费领取现金,红包提现,扫码赚钱,看视频赚钱,点赞赚钱,做任务赚钱,手机赚钱项目,在家赚钱,躺赚,暴富项目,致富项目,贷款秒批,无抵押贷款,黑户贷款,征信修复,代办信用卡,信用卡套现,花呗套现,白条套现,出售银行卡,收购银行卡,跑分洗钱,刷流水,养卡提额,发票代开,代开发票,办证刻章,假证,假学历,代写论文,论文代写,考试作弊,代考,替考,出售答案,考题泄露,股票内幕,内幕消息荐股,荐股老师,带单老师,跟单赚钱,外汇喊单,期货喊单,虚拟货币投资,数字货币返利,云挖矿,usdt投资,泰达币投资,币圈带单,杀猪盘,裸聊敲诈,刷单诈骗,冒充客服退款,退款诈骗,中奖通知领奖,'
++'加微信,加我微信,微信号是,威信,微❤,v信,加v,加vx,vx号,weixin,加qq,qq号是,加扣扣,扣扣号,加电报,电报群,telegram群,纸飞机群,加whatsapp,私聊我赚钱,私信赚钱,主页有联系方式,看我主页,点击链接赚钱,复制链接打开,浏览器打开链接,下载app赚钱,扫码进群,进群赚钱,群里有福利,私聊发福利,加好友赚钱,联系方式在主页,'
++'毒品,冰毒,大麻,摇头丸,吸毒,贩毒,海洛因,可卡因,吗啡,鸦片,k粉,氯胺酮,麻古,笑气,依托咪酯,上头电子烟,毒品交易,出售毒品,购买毒品,枪支出售,出售枪支,买枪,卖枪,仿真枪出售,气枪出售,猎枪出售,手枪出售,弹药出售,子弹出售,管制刀具出售,电击枪出售,迷药,蒙汗药,听话水,乖乖水,催情药,春药,伟哥出售,壮阳药出售,减肥药出售,代购处方药,安眠药出售,精神药品出售,'
++'台独,藏独,疆独,港独,法轮功,法轮大法,六四事件,天安门事件,坦克人,辱华,反华,分裂国家,颠覆政权,推翻政府,恐怖袭击,制造炸弹,炸弹制作,爆炸物制作,自制炸弹,极端组织,恐怖组织,圣战组织,isis,基地组织,纳粹万岁,希特勒万岁,种族灭绝,煽动暴力,杀人方法,如何杀人,自杀方法,自残方法,教唆自杀,'
++'出售个人信息,个人信息出售,身份证信息出售,手机号数据出售,公民信息出售,开房记录查询,行踪查询,定位追踪服务,黑客接单,黑客攻击服务,网站攻击服务,ddos攻击,刷粉,买粉丝,刷播放量,刷点赞,刷评论,水军刷评,删帖服务,有偿删帖,负面压制,代孕,卖卵,捐卵赚钱,器官买卖,出售器官,黑市交易,走私,偷渡,高仿包出售,a货出售,盗版软件出售,破解版出售,外挂出售,游戏外挂,透视外挂,自瞄外挂').split(',');
+const CONTACT_PATTERNS=[
+ {name:'手机号',re:/(?:\+?86)?1[3-9]\d{9}/},
+ {name:'QQ号',re:/(?:qq|扣扣|企鹅号?)\D{0,4}\d{5,12}/i},
+ {name:'微信号',re:/(?:微信|威信|weixin|vx|v信)\D{0,4}[a-zA-Z][-_a-zA-Z0-9]{5,19}/i},
+ {name:'链接',re:/(?:https?:\/\/|www\.)[^\s]+/i},
+ {name:'短链接域名',re:/\b[a-z0-9-]+\.(?:com|cn|net|org|top|xyz|vip|cc|io|me|info|site|online|club|shop|live|bet|casino)\b/i},
+ {name:'邮箱引流',re:/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/}];
+function normalize(str){
+ let s=String(str||'').normalize('NFKC').toLowerCase();
+ const map={'薇':'微','溦':'微','煞':'傻','沙':'傻','草':'操','艹':'操','槽':'操','尼':'你','玛':'妈','吗':'妈','马':'妈','叭':'巴','屄':'逼'};
+ s=s.split('').map(c=>map[c]||c).join('');
+ s=s.replace(/[\s\u200B-\u200D\uFEFF·•・\-_—–~～*★☆#＃@＠/\\|｜:：;；,，.。!！?？'"“”‘’`()（）\[\]【】{}<>《》+＋=＝&＆%％^＾]+/g,'');
+ return s;
 }
-
-/**
- * 解析违禁词字符串为数组
- * 支持逗号、换行、中文顿号、分号分隔
- * @param {string} str
- * @returns {string[]}
- */
-function parseWords(str) {
-  if (!str || !str.trim()) return [];
-  return str
-    .split(/[,，\n\r、;；]+/)
-    .map(w => w.trim())
-    .filter(w => w.length > 0);
+export function checkSensitiveWords(content,wordsStr){
+ if(!content)return{blocked:false,words:[]};
+ const raw=String(content),matched=[];
+ for(const p of CONTACT_PATTERNS)if(p.re.test(raw))matched.push(p.name);
+ const custom=parseWords(wordsStr);
+ const all=[...new Set([...DEFAULT_SENSITIVE_WORDS,...custom])];
+ const nc=normalize(raw);
+ for(const w of all){const nw=normalize(w);if(nw&&nc.includes(nw))matched.push(w);}
+ const words=[...new Set(matched)];
+ return{blocked:words.length>0,words};
 }
+function parseWords(str){if(!str||!str.trim())return[];return str.split(/[,，\n\r、;；]+/).map(w=>w.trim()).filter(Boolean);}

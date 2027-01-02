@@ -12,3 +12,9 @@
   Cache-Control: public, max-age=2592000
 /videos/*
   Cache-Control: public, max-age=2592000
+# 哈希命名产物（内容变哈希变）可永久缓存
+/assets/perf/*
+  Cache-Control: public, max-age=31536000, immutable
+# Service Worker 脚本本身绝不强缓存，保证新版能被发现（清单18）
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate

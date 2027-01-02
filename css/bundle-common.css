@@ -63,6 +63,36 @@ table {
   border-spacing: 0;
 }
 
+/* 移动端点击反馈：去掉浏览器默认直角高亮，圆角按钮/标签/卡片不再露直角阴影 */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+a, button, [role="button"], summary, label {
+  -webkit-tap-highlight-color: transparent;
+}
+a:focus, button:focus, [role="button"]:focus, summary:focus {
+  outline: none;
+}
+/* 键盘无障碍焦点保留可见描边，现代浏览器描边跟随圆角 */
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--color-primary, #2d6a4f);
+  outline-offset: 2px;
+}
+button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+
+/* 全站细节优化 2027-01-02 */
+::selection { background: rgba(45,106,79,.22); }
+img, video { height: auto; }
+button:disabled, .btn:disabled, [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+a { overflow-wrap: break-word; }
+@media (max-width: 768px) {
+  /* 输入框字号<16px时iOS聚焦自动放大页面，移动端统一16px防跳动 */
+  input, select, textarea { font-size: 16px !important; }
+}
+
 
 /* css/common/variables.css */
 /* ========================================
@@ -307,6 +337,24 @@ html.memorial-mode button:hover {
     --spacing-3xl: 28px;
     --spacing-4xl: 36px;
   }
+}
+
+/* ===== 全站流式响应层（2026-12-25，借鉴 Tailwind/Material/Ant Design 断点与 clamp 流式做法）=====
+   断点体系：<=480 小手机 / 481-768 大手机·平板竖 / 769-1024 平板横·小笔记本 /
+   1025-1535 笔记本·桌面 / >=1536 大屏 / >=1920 超大屏。字号间距 clamp 流式缩放不跳变。 */
+:root {
+  --font-size-2xl: clamp(20px, 18.4px + 0.43vw, 24px);
+  --font-size-3xl: clamp(24px, 21.7px + 0.65vw, 30px);
+  --font-size-4xl: clamp(28px, 24.9px + 0.87vw, 40px);
+  --spacing-3xl: clamp(28px, 20px + 2.2vw, 48px);
+  --spacing-4xl: clamp(36px, 24px + 3.3vw, 64px);
+}
+@media (min-width: 1536px) { :root { --container-xl: 1320px; } }
+@media (min-width: 1920px) { :root { --container-xl: 1440px; } }
+html, body { overflow-x: clip; }
+@media (max-width: 480px) {
+  /* iOS 输入框字号<16px 会自动放大页面 */
+  input, select, textarea { font-size: 16px !important; }
 }
 
 
@@ -612,51 +660,3 @@ img, video, iframe, canvas, svg {
   .avatar-fu:has(.avatar-fu__img:not(.is-loaded)) .avatar-fu__text { animation: none; }
 }
 
-/* ===== 全站流式响应层（2026-12-25，借鉴 Tailwind/Material/Ant Design 断点与 clamp 流式做法）=====
-   断点体系：<=480 小手机 / 481-768 大手机·平板竖 / 769-1024 平板横·小笔记本 /
-   1025-1535 笔记本·桌面 / >=1536 大屏 / >=1920 超大屏。字号间距 clamp 流式缩放不跳变。 */
-:root {
-  --font-size-2xl: clamp(20px, 18.4px + 0.43vw, 24px);
-  --font-size-3xl: clamp(24px, 21.7px + 0.65vw, 30px);
-  --font-size-4xl: clamp(28px, 24.9px + 0.87vw, 40px);
-  --spacing-3xl: clamp(28px, 20px + 2.2vw, 48px);
-  --spacing-4xl: clamp(36px, 24px + 3.3vw, 64px);
-}
-@media (min-width: 1536px) { :root { --container-xl: 1320px; } }
-@media (min-width: 1920px) { :root { --container-xl: 1440px; } }
-html, body { overflow-x: clip; }
-@media (max-width: 480px) {
-  /* iOS 输入框字号<16px 会自动放大页面 */
-  input, select, textarea { font-size: 16px !important; }
-}
-
-/* 移动端点击反馈：去掉浏览器默认直角高亮，圆角按钮/标签/卡片不再露直角阴影 */
-*, *::before, *::after {
-  -webkit-tap-highlight-color: transparent;
-}
-a, button, [role="button"], summary, label {
-  -webkit-tap-highlight-color: transparent;
-}
-a:focus, button:focus, [role="button"]:focus, summary:focus {
-  outline: none;
-}
-a:focus-visible, button:focus-visible, [role="button"]:focus-visible, summary:focus-visible {
-  outline: 2px solid var(--color-primary, #2d6a4f);
-  outline-offset: 2px;
-}
-button::-moz-focus-inner {
-  border: 0;
-  padding: 0;
-}
-  padding: 0;
-}
-
-/* 全站细节优化 2027-01-02 */
-::selection { background: rgba(45,106,79,.22); }
-img, video { height: auto; }
-button:disabled, .btn:disabled, [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-a { overflow-wrap: break-word; }
-@media (max-width: 768px) {
-  /* 输入框字号<16px时iOS聚焦自动放大页面，移动端统一16px防跳动 */
-  input, select, textarea { font-size: 16px !important; }
-}

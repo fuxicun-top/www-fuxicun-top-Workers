@@ -44,6 +44,8 @@
     // yl预览专属欢迎公告（与正式共用数据库，直接写配置会同步正式站，故按域名隔离；合并正式时改走后台配置）
     if (window.location.hostname==='yl.fuxicun.top' && !(c.announcement_enabled==='true' && c.announcement_text)) { c=Object.assign({},c,{announcement_enabled:'true',announcement_text:'欢迎来到福溪村官网｜千年古村 · 百柱庙 · 潇贺古道 · 火把节，免费开放游览',announcement_link:(c.announcement_link||'https://yl.fuxicun.top/about')}); }
     if (c.announcement_enabled==='true' && c.announcement_text && !document.getElementById('site-announcement')) {
+      // 延迟弹出：先让标题/首屏完成绘制，公告不遮标题（PageSpeed 复测指出遮标题）
+      if (!window.__fxAnnDelayed) { window.__fxAnnDelayed=true; setTimeout(function(){ applySiteContent(c); }, 1800); return; }
       // 公告浮动卡片（用户定版）：先在右上角显示，再在全屏范围内缓慢浮动，
       // 右上角❌或「我知道了」关闭，关闭后当天不再弹（localStorage 按日期+文案）。
       // 无全屏遮罩不挡操作；悬停/触摸/聚焦暂停浮动；减少动态偏好时静止右上角。
@@ -51,7 +53,7 @@
       var storeKey='fuxicun-announcement-closed';
       try{ if(localStorage.getItem(storeKey)===day+'|'+c.announcement_text+'|'+(c.announcement_link||'')) return; }catch(e){}
       var card=document.createElement('div'); card.id='site-announcement'; card.setAttribute('role','dialog'); card.setAttribute('aria-label','公告');
-      card.style.cssText='position:fixed;top:76px;right:16px;z-index:1000;background:#fff;color:#1f2937;border-radius:16px;width:min(340px,calc(100vw - 32px));padding:24px 22px 20px;box-shadow:0 16px 48px rgba(0,0,0,.28);text-align:center;box-sizing:border-box;will-change:left,top;';
+      card.style.cssText='position:fixed;top:calc(var(--header-height,64px) + 12px);bottom:auto;right:16px;height:fit-content;max-height:calc(100dvh - var(--header-height,64px) - 24px);overflow-y:auto;z-index:1000;background:#fff;color:#1f2937;border-radius:16px;width:min(320px,calc(100vw - 32px));padding:24px 22px 20px;box-shadow:0 16px 48px rgba(0,0,0,.28);text-align:center;box-sizing:border-box;will-change:left,top;';
       var closeBtn=document.createElement('button'); closeBtn.type='button'; closeBtn.textContent='\u274c'; closeBtn.setAttribute('aria-label','关闭公告');
       closeBtn.style.cssText='position:absolute;top:8px;right:10px;border:none;background:none;font-size:15px;cursor:pointer;padding:6px;line-height:1;';
       var title=document.createElement('div'); title.textContent='公告';
@@ -83,14 +85,18 @@
         card.addEventListener('focusin',pause); card.addEventListener('focusout',resume);
         var step=function(ts){
           if(!card.parentNode) return;
-          if(!started){ var r=card.getBoundingClientRect(); x=r.left; y=r.top; card.style.right='auto'; card.style.left=x+'px'; card.style.top=y+'px'; started=true; last=ts; }
+          if(!started){ var r=card.getBoundingClientRect(); x=r.left; y=r.top; card.style.right='auto'; card.style.bottom='auto'; card.style.height='fit-content'; card.style.left=x+'px'; card.style.top=y+'px'; started=true; last=ts; }
           var dt=Math.min((ts-last)/1000,0.05); last=ts;
           if(!paused && dt>0){
             var w=card.offsetWidth, h=card.offsetHeight;
             var maxX=Math.max(window.innerWidth-w-8,8), maxY=Math.max(window.innerHeight-h-8,8);
+            // 右上角（导航栏下方）起步向下漂移；上界始终在导航栏下方，不压导航，
+            // 延迟1.8秒弹出避开首屏标题绘制；碰四边反弹，高度fit-content不拉长
+            var headerH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height'))||64;
+            var minY=Math.min(headerH+12,maxY);
             x+=vx*dt; y+=vy*dt;
             if(x<=8){x=8;vx=Math.abs(vx);} if(x>=maxX){x=maxX;vx=-Math.abs(vx);}
-            if(y<=8){y=8;vy=Math.abs(vy);} if(y>=maxY){y=maxY;vy=-Math.abs(vy);}
+            if(y<=minY){y=minY;vy=Math.abs(vy);} if(y>=maxY){y=maxY;vy=-Math.abs(vy);}
             card.style.left=x+'px'; card.style.top=y+'px';
           }
           raf=requestAnimationFrame(step);
@@ -311,10 +317,15 @@
     var q = e.target.value.trim();
     clearTimeout(searchTimer);
     if (q.length < 1) { drop.style.display = 'none'; return; }
+    drop.innerHTML = '<div class="fx-skel" style="height:36px;margin:8px"></div>' +
+      '<div class="fx-skel" style="height:36px;margin:8px"></div>';
+    drop.style.display = 'block';
     searchTimer = setTimeout(function() {
       fetch('/api/public/v1/search/all?q=' + encodeURIComponent(q) + '&limit=5')
         .then(function(r) { return r.json(); })
         .then(function(res) {
+          var cur = document.getElementById('header-search-input');
+          if (!cur || cur.value.trim() !== q) return; // 过期结果丢弃（清单17）
           if (!res.success || !res.data) { drop.style.display = 'none'; return; }
           var g = res.data.groups || {};
           var html = '';

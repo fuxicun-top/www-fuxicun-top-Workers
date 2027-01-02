@@ -87,7 +87,7 @@ async function register(request, env) {
     const clientIp = getClientIp(request);
     const isPreviewHost = new URL(request.url).hostname === 'yl.fuxicun.top';
     if (!isPreviewHost && !(await isIpExempt(env, clientIp))) {
-      const rateLimit = await checkRateLimit(env.FUXICUN_KV, 'register:' + clientIp, 5, 3600);
+      const rateLimit = await checkRateLimit(env.FUXICUN_DB, 'register:' + clientIp, 5, 3600);
       if (rateLimit.limited) {
         return errorResponse('注册操作过于频繁，请稍后再试', 429);
       }
@@ -188,9 +188,17 @@ async function login(request, env) {
 
     // 限流：按账号失败次数限制（每小时最多 10 次失败）
     // 成功登录不计入限制，共享 IP 的不同用户各自独立计数
-    const failLimit = await getRateLimitCount(env.FUXICUN_KV, 'login_fail:' + username.toLowerCase(), 10, 3600);
+    const failLimit = await getRateLimitCount(env.FUXICUN_DB, 'login_fail:' + username.toLowerCase(), 10, 3600);
     if (failLimit.limited) {
       return errorResponse('该账号登录失败次数过多，请 ' + Math.ceil(failLimit.retryAfter / 60) + ' 分钟后再试', 429);
+    }
+    // 同 IP 跨账号失败限流（防撞库喷洒）：30 次/小时，白名单 IP 豁免
+    const ipExempt = await isIpExempt(env, clientIp);
+    if (!ipExempt) {
+      const ipFail = await getRateLimitCount(env.FUXICUN_DB, 'login_fail_ip:' + clientIp, 30, 3600);
+      if (ipFail.limited) {
+        return errorResponse('登录失败次数过多，请 ' + Math.ceil(ipFail.retryAfter / 60) + ' 分钟后再试', 429);
+      }
     }
 
     // Turnstile 验证（如果配置了 secret key）
@@ -208,13 +216,15 @@ async function login(request, env) {
     );
 
     if (!user) {
-      await incrementRateLimit(env.FUXICUN_KV, 'login_fail:' + username.toLowerCase(), 3600);
+      await incrementRateLimit(env.FUXICUN_DB, 'login_fail:' + username.toLowerCase(), 3600);
+      if (!ipExempt) await incrementRateLimit(env.FUXICUN_DB, 'login_fail_ip:' + clientIp, 3600);
       return errorResponse('用户名或密码错误');
     }
 
     const valid = await verifyPassword(password, user.password_hash);
     if (!valid) {
-      await incrementRateLimit(env.FUXICUN_KV, 'login_fail:' + username.toLowerCase(), 3600);
+      await incrementRateLimit(env.FUXICUN_DB, 'login_fail:' + username.toLowerCase(), 3600);
+      if (!ipExempt) await incrementRateLimit(env.FUXICUN_DB, 'login_fail_ip:' + clientIp, 3600);
       return errorResponse('用户名或密码错误');
     }
     if (user.status === 'disabled') {
@@ -224,7 +234,7 @@ async function login(request, env) {
     const role = user.role;
 
     // 登录成功，清除该账号的失败计数
-    await clearRateLimit(env.FUXICUN_KV, 'login_fail:' + username.toLowerCase());
+    await clearRateLimit(env.FUXICUN_DB, 'login_fail:' + username.toLowerCase());
 
     const token = await signJWT(
       { id: user.id, username: user.username, role: role },
@@ -444,17 +454,17 @@ async function forgotPassword(request, env) {
     const accountKey = 'forgot_send_account:' + String(username).toLowerCase();
     const ipKey = 'forgot_send_ip:' + clientIp;
     async function checkSendLimit() {
-      const a = await getRateLimitCount(env.FUXICUN_KV, accountKey, 10, 3600);
+      const a = await getRateLimitCount(env.FUXICUN_DB, accountKey, 10, 3600);
       if (a.limited) return '该账号找回邮件发送过于频繁，请约 ' + Math.max(1, Math.ceil(a.retryAfter / 60)) + ' 分钟后再试';
       if (!ipExempt) {
-        const i = await getRateLimitCount(env.FUXICUN_KV, ipKey, 20, 3600);
+        const i = await getRateLimitCount(env.FUXICUN_DB, ipKey, 20, 3600);
         if (i.limited) return '操作过于频繁，请约 ' + Math.max(1, Math.ceil(i.retryAfter / 60)) + ' 分钟后再试';
       }
       return null;
     }
     async function recordSend() {
-      await incrementRateLimit(env.FUXICUN_KV, accountKey, 3600);
-      if (!ipExempt) await incrementRateLimit(env.FUXICUN_KV, ipKey, 3600);
+      await incrementRateLimit(env.FUXICUN_DB, accountKey, 3600);
+      if (!ipExempt) await incrementRateLimit(env.FUXICUN_DB, ipKey, 3600);
     }
 
     // ===== 阶段 2：仅验证手机号（无 recipient_email，不发邮件、不验 Turnstile） =====
@@ -475,7 +485,7 @@ async function forgotPassword(request, env) {
       if (!user) {
         // 只对验证失败计数防猜手机号，30 次/小时才锁，正常输错不影响
         if (!ipExempt) {
-          const fail = await checkRateLimit(env.FUXICUN_KV, 'forgot_verify_fail:' + clientIp, 30, 3600);
+          const fail = await checkRateLimit(env.FUXICUN_DB, 'forgot_verify_fail:' + clientIp, 30, 3600);
           if (fail.limited) {
             return errorResponse('验证失败次数过多，请约 ' + Math.max(1, Math.ceil(fail.retryAfter / 60)) + ' 分钟后再试', 429);
           }

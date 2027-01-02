@@ -100,12 +100,12 @@ async function uploadFile(request, env, type) {
     await env.FUXICUN_BUCKET.put(key, file.stream(), {
       httpMetadata: {
         contentType: file.type,
-        cacheControl: 'public, max-age=31536000'
+        cacheControl: 'public, max-age=31536000, immutable'
       }
     });
 
     // 文件访问 URL（使用 R2 自定义域名）
-    const fileUrl = 'https://assets.fuxicun.top/' + key;
+    const fileUrl = 'https://www.fuxicun.top/cdn/' + key;
 
     // 记录到 media 表
     await dbRun(

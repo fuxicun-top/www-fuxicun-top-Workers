@@ -138,10 +138,12 @@ var API = (function() {
   function getDedup(path, params) {
     var key = path + '?' + (params ? JSON.stringify(params) : '');
     var now = Date.now();
-    var hit = getCache[key];
+    // 评论列表/点赞状态是实时数据，禁止30秒内存缓存（曾发表评论后重拉命中旧空列表）
+    var realtime = /\/comments(\?|$)/.test(path) || /\/like-status(\?|$)/.test(path);
+    var hit = realtime ? null : getCache[key];
     if (hit && now - hit.at < 30000) return hit.promise;
     var promise = request('GET', path, params);
-    if (PUBLIC_GET.test(path)) {
+    if (!realtime && PUBLIC_GET.test(path)) {
       getCache[key] = { at: now, promise: promise };
       promise.catch(function() { delete getCache[key]; });
     }

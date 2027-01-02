@@ -41,6 +41,12 @@
 
   async function loadNews() {
     var container = document.getElementById('news-list');
+    if (container.dataset && container.dataset.ssr && currentPage === 1 && currentSort === 'latest') {
+      delete container.dataset.ssr;
+      loadedOnce = true;
+      renderPagination(parseInt(container.dataset.total, 10) || 12, 1, 12);
+      return;
+    }
     container.innerHTML = '<div class="skeleton" style="height:170px;border-radius:var(--radius-lg);"></div>'.repeat(3);
 
     try {
@@ -108,7 +114,7 @@
       var url = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
 
       return '<a href="' + url + '" class="news-item">' +
-        '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="news-item__image" loading="lazy">' +
+        '<img src="' + Utils.escapeHtml(cover) + '"' + Utils.imgAttrs(cover, '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(article.title) + '" class="news-item__image" width="800" height="450">' +
         '<div class="news-item__content">' +
           (article.category_name ? '<span class="news-item__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="news-item__title">' + Utils.escapeHtml(article.title) + '</h3>' +

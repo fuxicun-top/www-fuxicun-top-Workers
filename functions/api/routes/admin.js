@@ -785,6 +785,9 @@ async function getConfig(request, env) {
   // yl预览API文档覆盖隔离键：yl后台读yl专属覆盖，正式读正式覆盖；内部键不外露
   if (new URL(request.url).hostname === 'yl.fuxicun.top' && result.api_docs_overrides_yl !== undefined) result.api_docs_overrides = result.api_docs_overrides_yl;
   delete result.api_docs_overrides_yl;
+  // yl违禁词隔离键：yl后台读yl专属词库，正式读正式词库；内部键不外露
+  if (new URL(request.url).hostname === 'yl.fuxicun.top' && result.sensitive_words_yl !== undefined) result.sensitive_words = result.sensitive_words_yl;
+  delete result.sensitive_words_yl;
   // KV缓存域名隔离：yl后台显示yl专属开关（默认关且运行时强制不启用），正式显示正式开关
   if (new URL(request.url).hostname === 'yl.fuxicun.top') result.cache_enabled = result.cache_enabled_yl !== undefined ? result.cache_enabled_yl : 'false';
   delete result.cache_enabled_yl;
@@ -804,7 +807,7 @@ async function updateConfig(request, env, user) {
     'theme_memorial_banner_enabled',
     'home_featured', 'home_news',
     'rate_limit_exempt_ips',
-    'comment_policy', 'comment_review', 'like_policy', 'sensitive_words',
+    'comment_policy', 'comment_review', 'like_policy', 'sensitive_words', 'sensitive_words_yl',
     'cache_enabled', 'cache_enabled_yl',
     'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl'
   ];
@@ -818,9 +821,10 @@ async function updateConfig(request, env, user) {
     if (data.api_docs_overrides !== undefined) { data.api_docs_overrides_yl = data.api_docs_overrides; delete data.api_docs_overrides; }
     // yl保存缓存开关只写yl隔离键，绝不关闭正式KV；运行时yl强制不启用
     if (data.cache_enabled !== undefined) { data.cache_enabled_yl = 'false'; delete data.cache_enabled; }
+    if (data.sensitive_words !== undefined) { data.sensitive_words_yl = data.sensitive_words; delete data.sensitive_words; }
   } else {
     delete data.announcement_yl_enabled; delete data.announcement_yl_text; delete data.announcement_yl_link;
-    delete data.api_docs_overrides_yl; delete data.cache_enabled_yl;
+    delete data.api_docs_overrides_yl; delete data.cache_enabled_yl; delete data.sensitive_words_yl;
   }
   // API文档覆盖校验：JSON对象，三套分类，单项说明上限20000字
   for (const ok of ['api_docs_overrides','api_docs_overrides_yl']) {
@@ -939,7 +943,7 @@ async function updateConfig(request, env, user) {
     'theme_memorial_banner_enabled': '黑白公告头条开关',
     'home_featured': '首页推荐', 'home_news': '首页新闻',
     'rate_limit_exempt_ips': '限流豁免IP',
-    'comment_policy': '评论策略', 'comment_review': '评论审核', 'like_policy': '点赞策略', 'sensitive_words': '敏感词',
+    'comment_policy': '评论策略', 'comment_review': '评论审核', 'like_policy': '点赞策略', 'sensitive_words': '敏感词', 'sensitive_words_yl': '敏感词(yl)',
     'cache_enabled': '缓存开关'
   };
 
@@ -2105,6 +2109,28 @@ async function updateHomepageConfig(request, env) {
   }
 }
 
+// 首页文案唯一数据源：site_config 三键。后台「首页配置」第二模块（intro#2）
+// 的主标题/副标题/村庄简介只读写这里；home_modules#2 只保留介绍卡片等结构数据，
+// 其 subtitle/config.description 为历史字段，不再作为文案来源；title 为卡片模块标题，保留可改
+// （保留原值是为与正式站共用数据库时不影响正式站旧代码显示，正式合并后再清理）。
+const HOME_COPY_DEFAULTS = {
+  home_hero_title: '广西富川福溪村官网 · 千年古村',
+  home_hero_subtitle: '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事',
+  home_intro: '福溪村位于广西贺州市富川瑶族自治县朝东镇，地处湘、桂、粤三省交界，自古有「三省通衢」之称。村落始建于宋代，2012年列入首批中国传统村落名录，是宋代理学鼻祖周敦颐后裔聚居地。溪水穿村而过，百柱庙、千年风雨桥、青石板街与明清古建筑群沿溪展开，瑶汉文化在此交融。这里是福溪村官方网站，可查一日联游安排；正月十六火把节免费开放，不收门票、无需购票预约。'
+};
+async function getHomeCopy(env) {
+  const rows = await dbQuery(env.FUXICUN_DB,
+    "SELECT key, value FROM site_config WHERE key IN ('home_hero_title','home_hero_subtitle','home_intro')");
+  const raw = {};
+  (rows.results || []).forEach(function(r) { raw[r.key] = r.value; });
+  const copy = {};
+  for (const key of Object.keys(HOME_COPY_DEFAULTS)) {
+    const v = raw[key];
+    copy[key] = (!v || (key === 'home_hero_title' && v === '广西')) ? HOME_COPY_DEFAULTS[key] : v;
+  }
+  return copy;
+}
+
 // ==============================
 // 首页模块管理 - 获取所有模块
 // ==============================
@@ -2132,7 +2158,8 @@ async function getHomeModulesAdmin(env) {
 
   return successResponse({
     modules: list,
-    articles: articles.results || []
+    articles: articles.results || [],
+    homeCopy: await getHomeCopy(env)
   });
 }
 
@@ -2185,28 +2212,98 @@ async function updateHomeModule(request, env, path) {
   const id = idMatch[1];
 
   try {
-    const { title, subtitle, status, config } = await request.json();
+    const body = await request.json();
+    const { title, subtitle, status, config, homeCopy } = body || {};
 
     const existing = await dbQueryFirst(
       env.FUXICUN_DB,
-      'SELECT id FROM home_modules WHERE id = ?',
+      'SELECT id, type, title, subtitle, config FROM home_modules WHERE id = ?',
       [id]
     );
     if (!existing) return errorResponse('模块不存在', 404);
+    const isHomeCopyModule = existing.type === 'intro' && Number(id) === 2;
 
-    const configJson = config !== undefined ? JSON.stringify(config) : undefined;
+    // 首页文案保存：三项写 site_config 唯一数据源；模块标题 title 可改（卡片模块标题），
+    // 不改 home_modules#2 的 subtitle/config.description 历史文案字段。
+    if (homeCopy !== undefined) {
+      if (!isHomeCopyModule) return errorResponse('首页文案只能在首页配置第二模块修改');
+      if (!homeCopy || typeof homeCopy !== 'object' || Array.isArray(homeCopy)) {
+        return errorResponse('首页文案格式错误');
+      }
+      const limits = { home_hero_title: 200, home_hero_subtitle: 300, home_intro: 5000 };
+      const labels = { home_hero_title: '首页主标题', home_hero_subtitle: '首页副标题', home_intro: '首页村庄简介' };
+      const copy = {};
+      for (const key of Object.keys(limits)) {
+        const v = typeof homeCopy[key] === 'string' ? homeCopy[key].trim() : '';
+        if (!v) return errorResponse('请输入' + labels[key]);
+        if (v.length > limits[key]) return errorResponse(labels[key] + '过长');
+        copy[key] = v;
+      }
+      let mergedConfig = {};
+      try { mergedConfig = existing.config ? JSON.parse(existing.config) : {}; } catch (e) { mergedConfig = {}; }
+      if (config !== undefined) {
+        if (!config || typeof config !== 'object' || Array.isArray(config)) return errorResponse('模块配置格式错误');
+        for (const [k, v] of Object.entries(config)) {
+          if (k === 'description') continue; // 历史文案字段不由文案编辑改写
+          mergedConfig[k] = v;
+        }
+      }
+      if (mergedConfig.cards !== undefined &&
+          (!Array.isArray(mergedConfig.cards) || mergedConfig.cards.length > 20 ||
+           mergedConfig.cards.some(function(c) { return !c || typeof c !== 'object' || Array.isArray(c); }))) {
+        return errorResponse('介绍卡片格式错误');
+      }
+      const nextModuleTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 200) : null;
+      await dbRun(
+        env.FUXICUN_DB,
+        'UPDATE home_modules SET title = COALESCE(?, title), status = COALESCE(?, status), config = ? WHERE id = ?',
+        [nextModuleTitle, status || null, JSON.stringify(mergedConfig), id]
+      );
+      for (const key of Object.keys(copy)) {
+        await dbRun(
+          env.FUXICUN_DB,
+          "INSERT INTO site_config (key, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+          [key, copy[key]]
+        );
+      }
+      await clearHomeModulesCache(env);
+      await clearConfigCache(env);
+      return successResponse({ homeCopy: copy }, '首页文案已更新');
+    }
+
+    // 无 homeCopy 的旧调用（状态切换等）：第二模块的文案字段一律保留原值，
+    // 防止旧客户端把标题/副标题/简介再写回 home_modules 形成第二数据源。
+    let nextTitle = title || null;
+    let nextSubtitle = subtitle !== undefined ? subtitle : null;
+    let nextConfig = config;
+    if (isHomeCopyModule) {
+      // 模块标题保留可改；副标题历史文案字段锁定，文案只走 homeCopy/site_config
+      nextSubtitle = null;
+      if (config !== undefined) {
+        let mergedConfig = {};
+        try { mergedConfig = existing.config ? JSON.parse(existing.config) : {}; } catch (e) { mergedConfig = {}; }
+        if (config && typeof config === 'object' && !Array.isArray(config)) {
+          for (const [k, v] of Object.entries(config)) {
+            if (k === 'description') continue;
+            mergedConfig[k] = v;
+          }
+        }
+        nextConfig = mergedConfig;
+      }
+    }
+    const configJson = nextConfig !== undefined ? JSON.stringify(nextConfig) : undefined;
 
     if (configJson !== undefined) {
       await dbRun(
         env.FUXICUN_DB,
         "UPDATE home_modules SET title = COALESCE(?, title), subtitle = COALESCE(?, subtitle), status = COALESCE(?, status), config = ? WHERE id = ?",
-        [title || null, subtitle !== undefined ? subtitle : null, status || null, configJson, id]
+        [nextTitle, nextSubtitle, status || null, configJson, id]
       );
     } else {
       await dbRun(
         env.FUXICUN_DB,
         "UPDATE home_modules SET title = COALESCE(?, title), subtitle = COALESCE(?, subtitle), status = COALESCE(?, status) WHERE id = ?",
-        [title || null, subtitle !== undefined ? subtitle : null, status || null, id]
+        [nextTitle, nextSubtitle, status || null, id]
       );
     }
 

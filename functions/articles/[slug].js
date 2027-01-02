@@ -10,6 +10,13 @@
  * 通过 slug 查找文章，返回带有完整 SEO meta 标签的 HTML 页面
  * 这样搜索引擎爬虫可以直接获取 meta 信息，无需执行 JavaScript
  */
+import { imgAttrs, imgSrcset, withEtag } from '../_edge.js';
+
+// 正文/封面实际显示宽：容器左右内边距 + 文章卡片左右内边距逐档扣除，
+// 避免 sizes 写 100vw 时手机高清屏误选过大的 1200 档。
+const ARTICLE_IMAGE_SIZES = '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), (max-width:1232px) calc(100vw - 96px), 1136px';
+const RELATED_IMAGE_SIZES = '(max-width:520px) calc(100vw - 24px), (max-width:768px) 280px, 240px';
+
 export async function onRequest(context) {
   const { params, env } = context;
   // 解码 URL 编码的中文字符
@@ -89,15 +96,14 @@ export async function onRequest(context) {
       console.error('相关文章查询失败:', e.message);
     }
 
+    // 正文图真实尺寸（CLS 修复）：声明比例与实际不符是布局偏移主因，
+    // 从 R2 读图片头部解析真实宽高；页面有边缘缓存，成本摊薄
+    var imgDims = await collectImageDims(env, article);
     // 生成带 SEO 标签的 HTML 页面
-    var html = generateArticlePage(article, relatedArticles);
-    return new Response(html, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=1800' // 30分钟缓存
-      }
-    });
+    var html = generateArticlePage(article, relatedArticles, imgDims);
+    return withEtag(context.request, new Response(html, {
+      status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    }), 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
   } catch (e) {
     console.error('文章页面生成失败:', e.message);
     return new Response('服务器错误', { status: 500 });
@@ -105,15 +111,25 @@ export async function onRequest(context) {
 }
 
 // 简易 Markdown 渲染器
-function renderMarkdown(md) {
+function upgradeHttpLinks(html) {
+  // 正文旧外链 http->https（已知支持 https 的来源站），避免混合内容/降级跳转
+  return String(html || '').replace(/http:\/\/(mt\.sohu\.com|m\.sohu\.com|www\.bilibili\.com|touch\.travel\.qunar\.com|quanmin\.baidu\.com|mzt\.gxzf\.gov\.cn)/g, 'https://$1');
+}
+function renderMarkdown(md, imgDims) {
+  md = upgradeHttpLinks(md);
+  renderMarkdown._imgSeen = false;
   if (!md) return '';
-  // 旧 HTML 内容（以标签开头）直接返回，入库时已 sanitize
-  if (/^\s*</.test(md)) return sanitizeHtml(md);
+  // 旧 HTML 内容（以标签开头）入库时已 sanitize；输出前仍须给正文图补真实宽高与多档 srcset，
+  // 否则浏览器只能下载原图且无法预留比例（CLS）。
+  if (/^\s*</.test(md)) return enhanceHtmlImages(sanitizeHtml(md), imgDims);
   var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
   var inline = function (s) {
     return esc(s)
       .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
-        return /^(https?:\/\/|\/)/.test(url) ? '<img src="' + url + '" alt="' + alt + '" style="max-width:100%;border-radius:4px;" loading="lazy">' : alt;
+        if (!/^(https?:\/\/|\/)/.test(url)) return alt;
+        var eager = !renderMarkdown._imgSeen; renderMarkdown._imgSeen = true;
+        var dim = (imgDims && imgDims[url]) || { w: 1200, h: 800 };
+        return '<img src="' + url + '"' + imgAttrs(url, ARTICLE_IMAGE_SIZES, eager) + ' alt="' + alt + '" width="' + dim.w + '" height="' + dim.h + '" style="max-width:100%;height:auto;border-radius:4px;">';
       })
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
         return /^(https?:\/\/|\/|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + text + '</a>' : text;
@@ -168,13 +184,46 @@ function renderMarkdown(md) {
   return out.join('\n');
 }
 
+// 给旧 HTML 正文中的 <img> 注入真实宽高与 480/640/800/1200 多档 srcset。
+// 已有属性一律保留、不重复添加；尺寸解析失败时用 3:2 占位比例，至少预留布局空间。
+function enhanceHtmlImages(html, imgDims) {
+  var seen = 0;
+  return String(html || '').replace(/<img\b([^>]*)>/gi, function (tag, attrs) {
+    var srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/i);
+    if (!srcMatch) return tag;
+    var src = (srcMatch[1] || srcMatch[2] || srcMatch[3] || '').replace(/&amp;/gi, '&');
+    if (!src || /^(?:data|javascript):/i.test(src)) return tag;
+    seen++;
+    var add = '';
+    var dim = (imgDims && imgDims[src]) || { w: 1200, h: 800 };
+    if (!/\bwidth\s*=/i.test(attrs)) add += ' width="' + dim.w + '"';
+    if (!/\bheight\s*=/i.test(attrs)) add += ' height="' + dim.h + '"';
+    var srcset = imgSrcset(src);
+    if (srcset && !/\bsrcset\s*=/i.test(attrs)) {
+      add += ' srcset="' + escapeHtml(srcset) + '"';
+      if (!/\bsizes\s*=/i.test(attrs)) add += ' sizes="' + ARTICLE_IMAGE_SIZES + '"';
+    } else if (srcset && !/\bsizes\s*=/i.test(attrs)) {
+      add += ' sizes="' + ARTICLE_IMAGE_SIZES + '"';
+    }
+    if (!/\bloading\s*=/i.test(attrs)) {
+      add += seen === 1 ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
+    }
+    if (!/\bdecoding\s*=/i.test(attrs)) add += ' decoding="async"';
+    if (srcset && !/\bonerror\s*=/i.test(attrs)) {
+      add += ' onerror="this.onerror=null;this.removeAttribute(\'srcset\');this.src=\'' +
+        src.replace(/\\/g, '\\\\').replace(/'/g, '%27').replace(/"/g, '%22') + '\'"';
+    }
+    return '<img' + attrs + add + '>';
+  });
+}
+
 /**
  * 生成文章详情页完整 HTML
  * 包含 OG 标签、Twitter Card、JSON-LD 结构化数据
  * @param {Object} article - 文章数据对象
  * @returns {string} 完整的 HTML 页面字符串
  */
-function generateArticlePage(article, relatedArticles) {
+function generateArticlePage(article, relatedArticles, imgDims) {
   var baseUrl = 'https://www.fuxicun.top';
   var articleUrl = baseUrl + '/articles/' + (article.slug || article.id);
   var title = escapeHtml(article.title) + ' - 福溪村';
@@ -184,6 +233,7 @@ function generateArticlePage(article, relatedArticles) {
   var authorName = escapeHtml(article.author_name || '福溪村');
   var categoryName = escapeHtml(article.category_name || '新闻动态');
   var coverImage = article.cover_image ? (article.cover_image.startsWith('http') ? article.cover_image : baseUrl + article.cover_image) : baseUrl + '/images/logo/logo.svg';
+  var coverDim = (article.cover_image && imgDims && imgDims[article.cover_image]) || { w: 1200, h: 675 };
 
   // 截取正文前 200 字作为摘要（去除 HTML 标签）
   var plainContent = article.content ? article.content.replace(/<[^>]*>/g, '').substring(0, 200) : '';
@@ -252,17 +302,11 @@ function generateArticlePage(article, relatedArticles) {
     '  </script>\n' +
     // 页面资源
     '  <link rel="icon" href="/images/favicon.ico">\n' +
-    '  <link rel="stylesheet" href="/css/common/reset.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/variables.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/typography.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/utilities.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/animations.css">\n' +
-    '  <link rel="stylesheet" href="/css/components/header.css">\n' +
-    '  <link rel="stylesheet" href="/css/components/footer.css">\n' +
-    '  <link rel="stylesheet" href="/css/components/breadcrumb.css">\n' +
-    '  <link rel="stylesheet" href="/css/components/form.css">\n' +
-    '  <link rel="stylesheet" href="/css/pages/article-detail.css?v=20270101-img6">\n' +
-    '  <script src="/js/common/theme-loader.js"></script>\n' +
+    (article.cover_image ? '  <link rel="preload" as="image" imagesrcset="' + escapeHtml(imgSrcset(article.cover_image)) + '" imagesizes="' + ARTICLE_IMAGE_SIZES + '" fetchpriority="high">\n' : '') +
+    '  <link rel="stylesheet" href="/assets/perf/fx-article-detail-ssr.10d7f1f8aa.css">\n' +
+    '  <link rel="stylesheet" href="/assets/perf/fx-common.6f44f6d66e.css">\n' +
+    '  <link rel="stylesheet" href="/assets/perf/fx-article-detail.1a69523b4d.css">\n' +
+    '  <script src="/assets/perf/fx-theme.6d08b8371b.js"></script>\n' +
     '</head>\n' +
     '<body>\n' +
     '  <header class="site-header" id="site-header"></header>\n' +
@@ -286,8 +330,8 @@ function generateArticlePage(article, relatedArticles) {
     '            <span>' + (article.views || 0) + ' 浏览</span>\n' +
     '          </div>\n' +
     '        </div>\n' +
-    (article.cover_image && (article.content || '').indexOf(article.cover_image) === -1 ? '        <img src="' + escapeHtml(article.cover_image) + '" alt="' + escapeHtml(article.title) + '" class="article-detail__cover" loading="lazy">\n' : '') +
-    '        <div class="article-detail__content">' + renderMarkdown(article.content || '') + '</div>\n' +
+    (article.cover_image && (article.content || '').indexOf(article.cover_image) === -1 ? '        <img src="' + escapeHtml(article.cover_image) + '"' + imgAttrs(article.cover_image, ARTICLE_IMAGE_SIZES, true) + ' alt="' + escapeHtml(article.title) + '" class="article-detail__cover" width="' + coverDim.w + '" height="' + coverDim.h + '">\n' : '') +
+    '        <div class="article-detail__content">' + renderMarkdown(article.content || '', imgDims) + '</div>\n' +
     '        <div class="article-detail__actions">\n' +
     '          <button class="btn-like" id="btn-like">\n' +
     '            <span>&#9829;</span> <span id="like-count">' + (article.likes || 0) + '</span>\n' +
@@ -315,15 +359,8 @@ function generateArticlePage(article, relatedArticles) {
     '  <footer class="site-footer" id="site-footer"></footer>\n' +
     // 注入文章 ID 给客户端脚本使用
     '  <script>window.__ARTICLE_ID__ = ' + article.id + ';</script>\n' +
-    '  <script src="/js/common/config.js"></script>\n' +
-    '  <script src="/js/common/storage.js"></script>\n' +
-    '  <script src="/js/common/utils.js"></script>\n' +
-    '  <script src="/js/common/api.js"></script>\n' +
-    '  <script src="/js/common/auth.js"></script>\n' +
-    '  <script src="/js/common/toast.js"></script>\n' +
-    '  <script src="/js/components/header.js"></script>\n' +
-    '  <script src="/js/components/footer.js"></script>\n' +
-    '  <script src="/js/pages/article-detail.js?v=20270101-img6"></script>\n' +
+    '  <script defer src="/assets/perf/fx-common.557c3bccdf.js"></script>\n' +
+    '  <script defer src="/assets/perf/fx-article-detail.974e2f795e.js"></script>\n' +
     '</body>\n' +
     '</html>';
 }
@@ -355,7 +392,7 @@ function renderRelatedSection(relatedArticles) {
   var cards = (relatedArticles || []).map(function (item) {
     var date = (item.published_at || '').substring(0, 10);
     var cover = item.cover_image
-      ? '          <a href="/articles/' + escapeHtml(item.slug) + '"><img src="' + escapeHtml(item.cover_image) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" style="width:100%;height:140px;object-fit:cover;border-radius:8px 8px 0 0;display:block;"></a>\n'
+      ? '          <a href="/articles/' + escapeHtml(item.slug) + '"><img src="' + escapeHtml(item.cover_image) + '"' + imgAttrs(item.cover_image, RELATED_IMAGE_SIZES, false) + ' alt="' + escapeHtml(item.title) + '" width="800" height="450" style="width:100%;height:140px;object-fit:cover;border-radius:8px 8px 0 0;display:block;"></a>\n'
       : '';
     return '        <article style="border:1px solid var(--color-border,#e5e5e5);border-radius:8px;overflow:hidden;background:var(--color-bg,#fff);">\n' +
       cover +
@@ -387,10 +424,9 @@ function generate404Page() {
     '  <meta charset="UTF-8">\n' +
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
     '  <title>页面不存在 - 福溪村</title>\n' +
-    '  <link rel="stylesheet" href="/css/common/reset.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/variables.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/typography.css">\n' +
-    '  <link rel="stylesheet" href="/css/common/utilities.css">\n' +
+    '  <link rel="stylesheet" href="/assets/perf/fx-article-detail-ssr.10d7f1f8aa.css">\n' +
+    '  <link rel="stylesheet" href="/assets/perf/fx-common.6f44f6d66e.css">\n' +
+    '  <link rel="stylesheet" href="/assets/perf/fx-article-detail.1a69523b4d.css">\n' +
     '  <style>\n' +
     '    .error-page { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:80vh; text-align:center; }\n' +
     '    .error-code { font-size:6rem; font-weight:700; color:var(--color-primary,#2d6a4f); margin-bottom:1rem; }\n' +
@@ -457,4 +493,67 @@ function sanitizeHtml(html) {
     .replace(/\bstyle\s*=\s*("[^"]*"|'[^']*')/gi, function (match) {
       return /expression\s*\(|javascript\s*:|vbscript\s*:/i.test(match) ? '' : match;
     });
+}
+
+
+// ---- 正文图真实尺寸（CLS 修复）----
+// 自家图片从 R2 读头部 64KB 解析 JPEG/PNG/WebP 宽高；失败回退默认比例，不阻塞页面
+function ownImageKey(url) {
+  var m = String(url || '').match(/^(?:https?:\/\/(?:assets\.|www\.|yl\.)?fuxicun\.top)?\/(?:cdn\/)?(images\/.+?\.(?:jpe?g|png|webp))(?:\?.*)?$/i);
+  return m ? m[1] : null;
+}
+function parseImageSize(buf) {
+  var b = new Uint8Array(buf);
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) { // PNG IHDR
+    var dv = new DataView(buf);
+    return { w: dv.getUint32(16), h: dv.getUint32(20) };
+  }
+  if (b.length > 30 && b[0] === 0x52 && b[8] === 0x57) { // WebP
+    var kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === 'VP8X') return { w: 1 + (b[24] | b[25] << 8 | b[26] << 16), h: 1 + (b[27] | b[28] << 8 | b[29] << 16) };
+    if (kind === 'VP8L') return { w: 1 + ((b[21] | b[22] << 8) & 0x3fff), h: 1 + (((b[22] >> 6) | b[23] << 2 | b[24] << 10) & 0x3fff) };
+    if (kind === 'VP8 ') return { w: (b[26] | b[27] << 8) & 0x3fff, h: (b[28] | b[29] << 8) & 0x3fff };
+    return null;
+  }
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) { // JPEG 扫 SOF
+    var i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      var marker = b[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+      }
+      var len = (b[i + 2] << 8) | b[i + 3];
+      if (len < 2) break;
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+async function collectImageDims(env, article) {
+  var dims = {};
+  try {
+    var urls = new Set();
+    if (article.cover_image) urls.add(article.cover_image);
+    var content = article.content || '';
+    var re = /!\[[^\]]*\]\(([^)\s]+)\)/g, m;
+    while ((m = re.exec(content)) && urls.size < 40) urls.add(m[1].replace(/&amp;/gi, '&'));
+    // 旧 HTML 正文图同样收集（此前只收 Markdown 图，43 张 HTML 图无宽高）
+    var htmlRe = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/gi;
+    while ((m = htmlRe.exec(content)) && urls.size < 40) {
+      var src = (m[1] || m[2] || m[3] || '').replace(/&amp;/gi, '&');
+      if (src) urls.add(src);
+    }
+    await Promise.all([...urls].map(async function (url) {
+      var key = ownImageKey(url);
+      if (!key || !env.FUXICUN_BUCKET) return;
+      try {
+        var obj = await env.FUXICUN_BUCKET.get(key, { range: { offset: 0, length: 65536 } });
+        if (!obj) return;
+        var dim = parseImageSize(await obj.arrayBuffer());
+        if (dim && dim.w > 0 && dim.h > 0) dims[url] = dim;
+      } catch (e) { /* 单图失败回退默认比例 */ }
+    }));
+  } catch (e) { /* 不阻塞页面 */ }
+  return dims;
 }

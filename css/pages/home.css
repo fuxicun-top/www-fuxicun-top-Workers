@@ -340,3 +340,7 @@
 }
 
 a.gallery-item{display:block}
+
+/* 性能：首页精选/画廊图占位防抖动 */
+.featured-card__image { aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-bg-muted, #eef2ee); }
+.gallery-item img { aspect-ratio: 4 / 3; object-fit: cover; }

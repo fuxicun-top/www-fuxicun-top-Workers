@@ -7,6 +7,20 @@
   'use strict';
 
   var modulesList = [];
+  // 首页文案唯一数据源：site_config 三键（由 /admin/home-modules 一并返回），
+  // 第二模块（intro#2）的主标题/副标题/村庄简介只读写这里，不再写 home_modules 文案字段。
+  var homeCopy = {};
+  var HOME_COPY_DEFAULTS = {
+    home_hero_title: '广西富川福溪村官网 · 千年古村',
+    home_hero_subtitle: '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事',
+    home_intro: '福溪村位于广西贺州市富川瑶族自治县朝东镇，地处湘、桂、粤三省交界，自古有「三省通衢」之称。村落始建于宋代，2012年列入首批中国传统村落名录，是宋代理学鼻祖周敦颐后裔聚居地。溪水穿村而过，百柱庙、千年风雨桥、青石板街与明清古建筑群沿溪展开，瑶汉文化在此交融。这里是福溪村官方网站，可查一日联游安排；正月十六火把节免费开放，不收门票、无需购票预约。'
+  };
+  function isHomeCopyModule(m) { return !!m && m.type === 'intro' && m.id === 2; }
+  function homeCopyValue(key) {
+    var v = homeCopy && homeCopy[key];
+    if (!v || (key === 'home_hero_title' && v === '广西')) return HOME_COPY_DEFAULTS[key];
+    return v;
+  }
   var articlesList = [];
   var bannersList = [];
   var dragState = { dragging: null };
@@ -39,6 +53,7 @@
         return;
       }
       modulesList = result.data.modules || [];
+      homeCopy = result.data.homeCopy || {};
       articlesList = result.data.articles || [];
 
       // 同时加载轮播图列表
@@ -122,7 +137,9 @@
       case 'travel':
         return (config.cards || []).length + '张卡片';
       case 'intro':
-        return (config.cards || []).length + '张卡片';
+        return isHomeCopyModule(m)
+          ? '首页主标题/副标题/村庄简介 · ' + (config.cards || []).length + '张介绍卡片'
+          : (config.cards || []).length + '张卡片';
       case 'custom':
         return 'HTML内容';
       default:
@@ -303,7 +320,7 @@
     if (type === 'articles') {
       defaultConfig = { mode: 'auto_likes', count: 4, articles: [{ sort: 'likes' }, { sort: 'likes' }, { sort: 'likes' }, { sort: 'likes' }] };
     } else if (type === 'intro') {
-      defaultConfig = { description: '', cards: [] };
+      defaultConfig = { cards: [] };
     } else if (type === 'travel') {
       defaultConfig = { cards: [] };
     } else if (type === 'custom') {
@@ -334,12 +351,13 @@
     var module = modulesList.find(function(m) { return m.id === id; });
     if (!module) return;
     var config = module.config || {};
-    var formHtml = buildEditForm(module.type, config);
+    var homeCopyModule = isHomeCopyModule(module);
+    var formHtml = homeCopyModule ? buildHomeCopyForm(config, module) : buildEditForm(module.type, config);
     Modal.show({
       key: 'homepage-edit-module-' + id,
       title: '编辑模块：' + module.title,
       contentWidth: '640px',
-      content:
+      content: homeCopyModule ? formHtml :
         '<div class="form-group">' +
           '<label class="form-label">模块标题</label>' +
           '<input type="text" class="form-input" id="edit-title" value="' + Utils.escapeHtml(module.title) + '">' +
@@ -353,7 +371,7 @@
       onConfirm: function() { return confirmEdit(id, module.type); }
     });
     bindBannerPreviews();
-    if(window.HtmlPreview){var c=document.getElementById('edit-custom-content');if(c)HtmlPreview.attach(c,{variant:'custom'});var d=document.getElementById('edit-intro-desc');if(d)HtmlPreview.attach(d,{variant:'text'});}
+    if(window.HtmlPreview){var c=document.getElementById('edit-custom-content');if(c)HtmlPreview.attach(c,{variant:'custom'});var d=document.getElementById('edit-intro-desc');if(d)HtmlPreview.attach(d,{variant:'text'});var hi=document.getElementById('edit-home-intro');if(hi)HtmlPreview.attach(hi,{variant:'text'});}
   }
 
   function bindBannerPreviews() {
@@ -519,6 +537,53 @@
       Toast.warning('轮播图已保存，但列表刷新失败，请刷新页面确认');
     }
     return true;
+  }
+
+  // ==============================
+  // 首页文案编辑表单（第二模块 intro#2）
+  // 三项读写 site_config 唯一数据源；介绍卡片仍存模块 config.cards，可增删改。
+  // ==============================
+  function buildHomeCopyForm(config, module) {
+    var cards = config.cards || [];
+    return '<p style="font-size:13px;color:var(--color-text-secondary);line-height:1.7;margin-bottom:16px;">' +
+        '首页主标题、副标题、村庄简介统一在这里修改，保存后前台首页直接显示（网站内容管理不再重复设置）。模块标题与下方介绍卡片可继续编辑。</p>' +
+      '<div class="form-group">' +
+        '<label class="form-label">模块标题</label>' +
+        '<input type="text" class="form-input" id="edit-module-title" value="' + Utils.escapeHtml((module && module.title) || '首页文案') + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">首页主标题</label>' +
+        '<input type="text" class="form-input" id="edit-home-title" value="' + Utils.escapeHtml(homeCopyValue('home_hero_title')) + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">首页副标题</label>' +
+        '<input type="text" class="form-input" id="edit-home-subtitle" value="' + Utils.escapeHtml(homeCopyValue('home_hero_subtitle')) + '">' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">首页村庄简介</label>' +
+        '<textarea class="form-input form-textarea" id="edit-home-intro" rows="4">' + Utils.escapeHtml(homeCopyValue('home_intro')) + '</textarea>' +
+      '</div>' +
+      '<div class="form-group">' +
+        '<label class="form-label">介绍卡片</label>' +
+        '<div id="intro-cards">' +
+          cards.map(function(c, i) { return buildIntroCardRow(i, c); }).join('') +
+        '</div>' +
+        '<button type="button" class="btn" style="margin-top:8px;" onclick="HomepageConfig.addIntroCard()">+ 添加卡片</button>' +
+      '</div>';
+  }
+
+  function collectIntroCards() {
+    var cards = [];
+    document.querySelectorAll('#intro-cards .intro-card-row').forEach(function(row) {
+      var inputs = row.querySelectorAll('input');
+      cards.push({
+        icon: inputs[0].value.trim(),
+        title: inputs[1].value.trim(),
+        desc: inputs[2].value.trim(),
+        link: inputs[3].value.trim()
+      });
+    });
+    return cards;
   }
 
   // ==============================
@@ -701,6 +766,40 @@
   // 保存编辑
   // ==============================
   async function confirmEdit(id, type) {
+    var editingModule = modulesList.find(function(m) { return m.id === id; });
+    if (isHomeCopyModule(editingModule)) {
+      var copy = {
+        home_hero_title: document.getElementById('edit-home-title').value.trim(),
+        home_hero_subtitle: document.getElementById('edit-home-subtitle').value.trim(),
+        home_intro: document.getElementById('edit-home-intro').value.trim()
+      };
+      if (!copy.home_hero_title) { Toast.warning('请输入首页主标题'); return false; }
+      if (!copy.home_hero_subtitle) { Toast.warning('请输入首页副标题'); return false; }
+      if (!copy.home_intro) { Toast.warning('请输入首页村庄简介'); return false; }
+      var moduleTitle = document.getElementById('edit-module-title').value.trim();
+      if (!moduleTitle) { Toast.warning('请输入模块标题'); return false; }
+      try {
+        // homeCopy 三项写 site_config；模块标题写 home_modules#2.title（卡片模块标题可改）；
+        // 不传模块副标题/介绍文字，服务端也不会改历史文案字段。
+        var copyResult = await API.put('/admin/home-modules/' + id, {
+          title: moduleTitle,
+          homeCopy: copy,
+          config: { cards: collectIntroCards() }
+        });
+        if (copyResult.success) {
+          homeCopy = copy;
+          Toast.success('首页文案已更新，前台刷新即生效');
+          await loadModules();
+        } else {
+          Toast.error(copyResult.message || '保存失败');
+          return false;
+        }
+      } catch (e) {
+        Toast.error('保存失败：' + e.message);
+        return false;
+      }
+      return;
+    }
     var title = document.getElementById('edit-title').value.trim();
     var subtitle = document.getElementById('edit-subtitle').value.trim();
     if (!title) { Toast.warning('请输入模块标题'); return false; }
@@ -722,16 +821,7 @@
 
       case 'intro':
         config.description = document.getElementById('edit-intro-desc').value;
-        config.cards = [];
-        document.querySelectorAll('#intro-cards .intro-card-row').forEach(function(row) {
-          var inputs = row.querySelectorAll('input');
-          config.cards.push({
-            icon: inputs[0].value.trim(),
-            title: inputs[1].value.trim(),
-            desc: inputs[2].value.trim(),
-            link: inputs[3].value.trim()
-          });
-        });
+        config.cards = collectIntroCards();
         break;
 
       case 'articles': {

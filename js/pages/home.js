@@ -10,8 +10,42 @@
   var siteConfig = null;
 
   function init() {
-    loadSiteConfig();
-    loadHomeModules();
+    // 先拿到 site_config 首页文案（唯一数据源）再渲染模块，避免模块旧文案抢先覆盖
+    loadSiteConfig().then(loadHomeModules);
+  }
+
+  // 首页文案唯一数据源：site_config 的 home_hero_title/home_hero_subtitle/home_intro
+  // （后台在「首页配置」第二模块编辑；home_modules#2 只保留介绍卡片等结构数据）
+  function homeCopy() {
+    var c = siteConfig || {};
+    var title = c.home_hero_title;
+    if (!title || title === '广西') title = '广西富川福溪村官网 · 千年古村';
+    return {
+      title: title,
+      subtitle: c.home_hero_subtitle || c.site_subtitle || '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事',
+      intro: c.home_intro || '福溪村位于广西贺州市富川瑶族自治县朝东镇，地处湘、桂、粤三省交界，自古有「三省通衢」之称。村落始建于宋代，2012年列入首批中国传统村落名录，是宋代理学鼻祖周敦颐后裔聚居地。溪水穿村而过，百柱庙、千年风雨桥、青石板街与明清古建筑群沿溪展开，瑶汉文化在此交融。这里是福溪村官方网站，可查一日联游安排；正月十六火把节免费开放，不收门票、无需购票预约。'
+    };
+  }
+
+  function applyHomeCopy() {
+    var copy = homeCopy();
+    var h = document.querySelector('h1.section-title');
+    if (h) h.textContent = copy.title;
+    var sub = document.querySelector('.section-subtitle');
+    if (sub) sub.textContent = copy.subtitle;
+    var intro = document.getElementById('intro-description');
+    if (intro) intro.textContent = copy.intro;
+  }
+
+  function introCardsHtml(cards) {
+    return (cards || []).map(function(card) {
+      return '<div class="intro-card">' +
+        '<div class="intro-card__icon">' + Utils.escapeHtml(card.icon || '📖') + '</div>' +
+        '<h3 class="intro-card__title">' + Utils.escapeHtml(card.title || '') + '</h3>' +
+        '<p class="intro-card__desc">' + Utils.escapeHtml(card.desc || '') + '</p>' +
+        (card.link && Utils.safeUrl(card.link) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(card.link)) + '" class="intro-card__link">了解更多 →</a>' : '') +
+      '</div>';
+    }).join('');
   }
 
   // ==============================
@@ -26,9 +60,7 @@
         if(c.site_title){document.title=c.site_title;var og=document.querySelector('meta[property="og:title"]');if(og)og.content=c.site_title;}
         if(c.site_description){var md=document.querySelector('meta[name="description"]');if(md)md.content=c.site_description;}
         if(c.site_keywords){var mk=document.querySelector('meta[name="keywords"]');if(mk)mk.content=c.site_keywords;}
-        if(c.home_hero_title){var h=document.querySelector('h1.section-title');if(h)h.textContent=c.home_hero_title;}
-        var sub=c.home_hero_subtitle||c.site_subtitle;if(sub){var s=document.querySelector('.section-subtitle');if(s)s.textContent=sub;}
-        if(c.home_intro){var i=document.getElementById('intro-description');if(i)i.textContent=c.home_intro;}
+        applyHomeCopy();
       }
     } catch (e) {
       console.error('加载配置失败:', e);
@@ -68,6 +100,31 @@
     } else {
       // banner 模块被隐藏
       if (bannerEl) bannerEl.style.display = 'none';
+    }
+
+    // 首屏不推倒重渲染：模块结构与静态区块一致时原地填充/校对，
+    // 静态 intro/画廊/旅游区保留，精选区原地更新，最新区用服务端直出不重复请求。
+    var contentTypes = modules.filter(function(m){return m.type!=='banner';}).map(function(m){return m.type;}).join(',');
+    if (contentTypes === 'intro,articles,articles,gallery,travel' && document.getElementById('featured-articles')) {
+      applyHomeCopy();
+      var introModule = modules.find(function(m) { return m.type === 'intro'; });
+      var introGrid = document.querySelector('.intro-grid');
+      if (introModule && introGrid && introModule.config && (introModule.config.cards || []).length > 0) {
+        introGrid.innerHTML = introCardsHtml(introModule.config.cards);
+      }
+      var artModules = modules.filter(function(m){return m.type==='articles';});
+      artModules.forEach(function(m, idx) {
+        var cfg = m.config || {};
+        if (idx === 0) {
+          loadArticlesForModule('featured-articles', cfg.mode || 'auto_likes', cfg.count || 5, cfg.articles || [], cfg.categories || []);
+        } else {
+          var latest = document.getElementById('latest-articles');
+          if (!(latest && latest.dataset && latest.dataset.ssr)) {
+            loadArticlesForModule('latest-articles', cfg.mode || 'auto_latest', cfg.count || 6, cfg.articles || [], cfg.categories || []);
+          }
+        }
+      });
+      return;
     }
 
     // 移除 banner 之后、footer 之间的所有静态 section
@@ -134,31 +191,24 @@
   // ==============================
   function renderIntroModule(module) {
     var config = module.config || {};
-    var desc = config.description || siteConfig?.site_description || '';
-    // 一次性文案迁移：后台仍存旧版简介时显示新版首屏摘要，后台改成其他文案后以新文案为准
-    if (desc.indexOf('地处湘、桂、粤三省交界') !== -1) {
-      desc = '福溪村位于广西贺州市富川瑶族自治县朝东镇，始建于宋代，2012年列入首批中国传统村落名录。这里是福溪村官方网站，可查百柱庙、潇贺古道、青石板街、风雨桥等看点，以及一日联游安排和正月十六火把节信息（免费开放，不收门票、无需购票预约）。';
-    }
-    var subtitle = module.subtitle;
-    if (subtitle === '千年古村 · 理学圣地 · 瑶族风情') subtitle = '百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事';
+    // 第二模块（intro#2）文案只读 site_config 唯一数据源，不读模块 title/subtitle/description
+    var isHomeCopy = module.id === 2;
+    var copy = isHomeCopy ? homeCopy() : null;
+    var desc = isHomeCopy ? copy.intro : (config.description || siteConfig?.site_description || '');
+    var subtitle = isHomeCopy ? copy.subtitle : module.subtitle;
+    var heading = isHomeCopy ? copy.title : module.title;
     var cards = config.cards || [];
-
-    var cardsHtml = cards.map(function(card) {
-      return '<div class="intro-card">' +
-        '<div class="intro-card__icon">' + Utils.escapeHtml(card.icon || '📖') + '</div>' +
-        '<h3 class="intro-card__title">' + Utils.escapeHtml(card.title || '') + '</h3>' +
-        '<p class="intro-card__desc">' + Utils.escapeHtml(card.desc || '') + '</p>' +
-        (card.link && Utils.safeUrl(card.link) ? '<a href="' + Utils.escapeHtml(Utils.safeUrl(card.link)) + '" class="intro-card__link">了解更多 →</a>' : '') +
-      '</div>';
-    }).join('');
+    var cardsHtml = introCardsHtml(cards);
 
     return '<section class="home-section">' +
       '<div class="container">' +
         '<div class="section-header">' +
-          '<h2 class="section-title">' + Utils.escapeHtml(module.title) + '</h2>' +
+          (isHomeCopy
+            ? '<h1 class="section-title">' + Utils.escapeHtml(heading) + '</h1>'
+            : '<h2 class="section-title">' + Utils.escapeHtml(heading) + '</h2>') +
           (subtitle ? '<p class="section-subtitle">' + Utils.escapeHtml(subtitle) + '</p>' : '') +
         '</div>' +
-        (desc ? '<p class="intro-description" style="text-align:center;max-width:720px;margin:0 auto 32px;color:var(--color-text-secondary);font-size:17px;line-height:1.8;">' + Utils.escapeHtml(desc) + '</p>' : '') +
+        (desc ? '<p' + (isHomeCopy ? ' id="intro-description"' : '') + ' class="intro-description" style="text-align:center;max-width:720px;margin:0 auto 32px;color:var(--color-text-secondary);font-size:17px;line-height:1.8;">' + Utils.escapeHtml(desc) + '</p>' : '') +
         (cards.length > 0 ? '<div class="intro-grid">' + cardsHtml + '</div>' : '') +
       '</div>' +
     '</section>';
@@ -320,14 +370,19 @@
     }
   }
 
+  function sameTitles(container, articles) {
+    var cur = Array.prototype.map.call(container.querySelectorAll('h3,h4'), function(e){return e.textContent.trim();});
+    return cur.length === articles.length && articles.every(function(a,i){return cur[i] === String(a.title||'').trim();});
+  }
   function renderFeaturedArticles(container, articles) {
+    if (sameTitles(container, articles)) return; // 内容未变不重渲染，图片不重载
     container.innerHTML = articles.map(function(article, index) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       var coverSrc = Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp');
 
       if (index === 0) {
         return '<div class="featured-card featured-card--large">' +
-          '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
+          '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '"' + Utils.imgAttrs(coverSrc, '(max-width:768px) 100vw, 600px') + ' alt="' + Utils.escapeHtml(article.title) + '" width="800" height="450"></a>' +
           '<div class="featured-card__overlay">' +
             (article.category_name ? '<span class="featured-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
             '<h3 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -337,7 +392,7 @@
       }
 
       return '<div class="featured-card">' +
-        '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
+        '<a href="' + articleUrl + '"><img class="featured-card__image" src="' + Utils.escapeHtml(coverSrc) + '"' + Utils.imgAttrs(coverSrc, '(max-width:768px) 100vw, 600px') + ' alt="' + Utils.escapeHtml(article.title) + '" width="800" height="450"></a>' +
         '<div class="featured-card__body">' +
           '<h4 class="featured-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h4>' +
           '<p class="featured-card__meta">' + Utils.timeAgo(article.created_at) + '</p>' +
@@ -347,10 +402,11 @@
   }
 
   function renderArticleCards(container, articles) {
+    if (sameTitles(container, articles)) return;
     container.innerHTML = articles.map(function(article) {
       var articleUrl = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + encodeURIComponent(article.id);
       return '<div class="article-card">' +
-        '<a href="' + articleUrl + '"><img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(article.title) + '" loading="lazy" decoding="async"></a>' +
+        '<a href="' + articleUrl + '"><img class="article-card__image" src="' + Utils.escapeHtml(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp')) + '"' + Utils.imgAttrs(Utils.safeUrl(article.cover_image, '/cdn/images/default/article.webp'), '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(article.title) + '" width="800" height="450"></a>' +
         '<div class="article-card__body">' +
           (article.category_name ? '<span class="article-card__category">' + Utils.escapeHtml(article.category_name) + '</span>' : '') +
           '<h3 class="article-card__title"><a href="' + articleUrl + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
@@ -380,7 +436,7 @@
     if (images.length > 0) {
       imagesHtml = images.map(function(img) {
         return '<a class="gallery-item" href="/gallery">' +
-          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/cdn/images/default/article.webp')) + '" alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" loading="lazy" decoding="async">' +
+          '<img src="' + Utils.escapeHtml(Utils.safeUrl(img.url, '/cdn/images/default/article.webp')) + '"' + Utils.imgAttrs(Utils.safeUrl(img.url, '/cdn/images/default/article.webp'), '(max-width:768px) 50vw, 400px') + ' alt="' + Utils.escapeHtml(img.alt || '福溪村风光') + '" width="800" height="600">' +
         '</a>';
       }).join('');
     }

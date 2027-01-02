@@ -45,7 +45,7 @@
 
     html += group('文章', (g.articles || []).length, (g.articles || []).length ? '<div class="search-list">' + (g.articles || []).map(function (a) {
       return '<a class="search-item" href="' + esc(localUrl(a.url)) + '">' +
-        (a.cover_image ? '<img class="search-item__cover" src="' + esc(a.cover_image) + '" alt="" loading="lazy">' : '') +
+        (a.cover_image ? '<img class="search-item__cover" src="' + esc(a.cover_image) + '"' + Utils.imgAttrs(a.cover_image, '200px') + ' alt="" width="400" height="225">' : '') +
         '<span class="search-item__body">' +
           '<span class="search-item__title">' + hl(a.title, terms) + '</span>' +
           '<span class="search-item__snippet">' + hl(a.snippet || a.excerpt || '', terms) + '</span>' +
@@ -59,7 +59,7 @@
     html += group('图片', (g.images || []).length,
       (g.images || []).length ? '<div class="search-images">' + g.images.map(function (im) {
         return '<a class="search-image" href="' + esc(localUrl(im.url)) + '">' +
-          '<img src="' + esc(im.image_url) + '" alt="' + esc(im.caption || '') + '" loading="lazy">' +
+          '<img src="' + esc(im.image_url) + '"' + Utils.imgAttrs(im.image_url, '(max-width:768px) 50vw, 400px') + ' alt="' + esc(im.caption || '') + '" width="800" height="600">' +
           '<span class="search-image__cap">' + hl(im.caption || im.article_title || '', terms) + '</span></a>';
       }).join('') + '</div>' : '');
 
@@ -96,17 +96,24 @@
     document.getElementById('search-results').innerHTML = html;
   }
 
+  var searchSeq = 0;
   function doSearch(q) {
     var status = document.getElementById('search-status');
     if (!q) { status.textContent = '输入关键词搜索全站文章、图片、视频与分类。'; return; }
+    var seq = ++searchSeq;
     status.textContent = '正在搜索…';
+    // 骨架屏同尺寸占位（与结果卡同高），结果到达不跳版
+    document.getElementById('search-results').innerHTML =
+      '<div class="fx-skel fx-skel-search-item"></div>'.repeat(4);
     fetch('/api/public/v1/search/all?q=' + encodeURIComponent(q) + '&limit=20')
       .then(function (r) { return r.json(); })
       .then(function (res) {
+        if (seq !== searchSeq) return; // 过期结果丢弃
         if (!res.success) throw new Error(res.message || '搜索失败');
         render(res.data, q);
       })
       .catch(function () {
+        if (seq !== searchSeq) return;
         status.textContent = '';
         document.getElementById('search-results').innerHTML =
           '<div class="search-empty">搜索失败，请稍后重试。</div>';
@@ -135,7 +142,19 @@
       e.preventDefault();
       var v = input.value.trim();
       if (!v) return;
-      window.location.href = '/search.html?q=' + encodeURIComponent(v);
+      window.history.replaceState(null, '', '/search.html?q=' + encodeURIComponent(v));
+      doSearch(v);
+    });
+    // 输入防抖 300ms 实时搜索（清单17），不整页跳转
+    var debounceTimer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(debounceTimer);
+      var v = input.value.trim();
+      debounceTimer = setTimeout(function () {
+        if (!v) return;
+        window.history.replaceState(null, '', '/search.html?q=' + encodeURIComponent(v));
+        doSearch(v);
+      }, 300);
     });
   });
 })();

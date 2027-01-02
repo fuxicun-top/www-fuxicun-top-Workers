@@ -55,7 +55,7 @@
       var url = article.slug ? '/articles/' + encodeURIComponent(article.slug) : '/article-detail.html?id=' + article.id;
 
       return '<div class="article-item">' +
-        '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="article-item__image" loading="lazy">' +
+        '<img src="' + Utils.escapeHtml(cover) + '"' + Utils.imgAttrs(cover, '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(article.title) + '" class="article-item__image" width="800" height="450">' +
         '<div class="article-item__content">' +
           '<h3 class="article-item__title"><a href="' + url + '">' + Utils.escapeHtml(article.title) + '</a></h3>' +
           '<p class="article-item__excerpt">' + Utils.escapeHtml(article.excerpt || '') + '</p>' +

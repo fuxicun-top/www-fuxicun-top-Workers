@@ -48,6 +48,16 @@
 
   async function loadGallery() {
     var container = document.getElementById('gallery-list');
+    // 服务端直出首屏：接管灯箱数据与分页，不重复请求
+    if (container.dataset && container.dataset.ssr && currentPage === 1) {
+      delete container.dataset.ssr;
+      try {
+        var ssr = JSON.parse(document.getElementById('ssr-gallery-data').textContent);
+        images = ssr.list || []; usingApi = true;
+        renderPagination(ssr.total || images.length, 1, 12);
+        return;
+      } catch (e) { /* 解析失败走接口 */ }
+    }
     container.innerHTML = '<div class="skeleton" style="height:220px;border-radius:var(--radius-lg);"></div>'.repeat(4);
 
     try {
@@ -92,7 +102,7 @@
       var name = item.title || item.name || '';
 
       return '<div class="gallery-masonry__item" onclick="GalleryPage.openLightbox(' + index + ')">' +
-        '<img src="' + Utils.escapeHtml(url) + '" alt="' + Utils.escapeHtml(name || '福溪村图片') + '" loading="lazy" decoding="async">' +
+        '<img src="' + Utils.escapeHtml(url) + '"' + Utils.imgAttrs(url, '(max-width:768px) 50vw, 400px', index < 2) + ' alt="' + Utils.escapeHtml(name || '福溪村图片') + '" width="800" height="600">' +
         (name ? '<div class="gallery-masonry__overlay">' +
           '<div class="gallery-masonry__name">' + Utils.escapeHtml(name) + '</div>' +
         '</div>' : '') +

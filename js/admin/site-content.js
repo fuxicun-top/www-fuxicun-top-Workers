@@ -5,9 +5,6 @@ var DEFAULTS={
  site_title:'富川福溪村官网｜千年古村旅游指南：百柱庙·潇贺古道·火把节',
  site_subtitle:'百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事',
  logo_text:'福溪村',
- home_hero_title:'广西富川福溪村官网 · 千年古村',
- home_hero_subtitle:'百柱庙 · 潇贺古道 · 瑶族风情｜游览攻略与村庄故事',
- home_intro:'福溪村位于广西贺州市富川瑶族自治县朝东镇，始建于宋代，2012年列入首批中国传统村落名录。这里是福溪村官方网站，可查百柱庙、潇贺古道、青石板街、风雨桥等看点，以及一日联游安排和正月十六火把节信息（免费开放，不收门票、无需购票预约）。',
  announcement_text:'',announcement_link:'',
  search_hot_words:'百柱庙,火把节,潇贺古道,耍春牛,春节路线,理学文化',
  footer_links:'走进福溪|/about\n理学文化|/culture\n古村风貌|/scenery\n旅游指南|/travel',
@@ -37,7 +34,7 @@ async function fetchArticle(url){
 }
 function init(){
  if(!Admin.init())return;
- if(window.HtmlPreview){HtmlPreview.attach(document.querySelector('[name="privacy_content"]'),{variant:'article'});HtmlPreview.attach(document.querySelector('[name="terms_content"]'),{variant:'article'});HtmlPreview.attach(document.querySelector('[name="home_intro"]'),{variant:'text'});}
+ if(window.HtmlPreview){HtmlPreview.attach(document.querySelector('[name="privacy_content"]'),{variant:'article'});HtmlPreview.attach(document.querySelector('[name="terms_content"]'),{variant:'article'});}
  load();
  document.getElementById('btn-save').onclick=save;
  document.getElementById('btn-restore').onclick=async function(){

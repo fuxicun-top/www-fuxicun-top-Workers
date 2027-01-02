@@ -9,6 +9,12 @@ import { dbQuery, dbQueryFirst, dbRun } from '../utils/db.js';
 import { authenticate } from '../middleware/auth.js';
 import { generateSlug, sanitizeHtml, escapeHtml } from '../utils/helpers.js';
 import { clearArticlesCache, isCacheEnabled, withCacheHeader } from '../utils/cache.js';
+import { parseLimit, pickFields } from '../utils/fields.js';
+
+// 清单7：卡片字段白名单（fields=card）；不带 fields 返回旧版全字段兼容旧调用
+const CARD_FIELDS = ['id', 'title', 'slug', 'excerpt', 'summary', 'cover_image',
+  'published_at', 'category_name', 'category_slug', 'author_name', 'views', 'likes'];
+const LIST_ALLOWED = [...CARD_FIELDS, 'is_top', 'created_at'];
 
 // excerpt/summary 双兼容 + status 钳制（DB 列名只有 excerpt，响应同时带 summary 同值）
 const ARTICLE_STATUSES = ['draft', 'pending', 'published', 'rejected'];
@@ -42,6 +48,10 @@ function nextPublishedAt(oldArticle, newStatus) {
  * @param {string} method - HTTP 方法
  */
 export async function handleArticles(request, env, path, method) {
+  // 浏览量/点赞批量上报（sendBeacon，清单10）
+  if (path === '/articles/beacon' && method === 'POST') {
+    return await handleBeacon(request, env);
+  }
   // === 公开接口（无需认证） ===
 
   // 文章列表
@@ -55,23 +65,8 @@ export async function handleArticles(request, env, path, method) {
     var identifier = detailMatch[1];
     var decoded;
     try { decoded = decodeURIComponent(identifier); } catch (e) { decoded = identifier; }
-
-    // 先按 slug 查找
-    var article = await dbQueryFirst(
-      env.FUXICUN_DB,
-      "SELECT id FROM articles WHERE slug = ? AND status = 'published'",
-      [decoded]
-    );
-    if (article) {
-      return await getArticleDetailBySlug(env, decoded);
-    }
-
-    // slug 未找到且是纯数字，再按 ID 查找
-    if (/^\d+$/.test(identifier)) {
-      return await getArticleDetail(env, identifier);
-    }
-
-    return errorResponse('文章不存在', 404);
+    // 清单9：slug/id 合并单查询（slug 优先），不再先探测再查详情两次往返
+    return await getArticleDetailMerged(env, decoded);
   }
 
   // === 需要登录的接口 ===
@@ -120,7 +115,8 @@ export async function handleArticles(request, env, path, method) {
 async function getArticles(request, env) {
   const url = new URL(request.url);
   const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
-  const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get('pageSize')) || 10));
+  const pageSize = parseLimit(url, 10, 100); // limit 与 pageSize 等价（清单7）
+  const fields = url.searchParams.get('fields') || '';
   const category = url.searchParams.get('category') || '';
   const keyword = url.searchParams.get('keyword') || '';
   const featured = url.searchParams.get('featured') || '';
@@ -128,7 +124,7 @@ async function getArticles(request, env) {
   const offset = (page - 1) * pageSize;
 
   // 构建缓存键（基于查询参数）
-  const cacheKey = 'articles:list:' + page + ':' + pageSize + ':' + category + ':' + keyword + ':' + featured + ':' + sort;
+  const cacheKey = 'articles:list:' + page + ':' + pageSize + ':' + category + ':' + keyword + ':' + featured + ':' + sort + ':' + fields;
 
   // 尝试从 KV 缓存读取（仅在无关键词搜索时使用缓存）
   const cacheEnabled = await isCacheEnabled(env, request);
@@ -136,7 +132,9 @@ async function getArticles(request, env) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
       if (cached) {
-        return withCacheHeader(listResponse((cached.list || []).map(function (a) { return withSummary({ ...a }); }), cached.total, page, pageSize), 'HIT');
+        return withCacheHeader(listResponse((cached.list || []).map(function (a) {
+          return pickFields(withSummary({ ...a }), fields, { card: CARD_FIELDS }, LIST_ALLOWED);
+        }), cached.total, page, pageSize), 'HIT');
       }
     } catch (e) {
       console.error('KV 读取失败:', e.message);
@@ -160,7 +158,7 @@ async function getArticles(request, env) {
   }
 
   // 排序方式
-  let orderBy = 'a.published_at DESC';
+  let orderBy = 'a.published_at DESC, a.id DESC'; // 走复合索引 idx_articles_status_published
   if (sort === 'likes') {
     orderBy = 'a.likes DESC, a.published_at DESC';
   } else if (sort === 'views') {
@@ -189,7 +187,7 @@ async function getArticles(request, env) {
   if (!keyword && cacheEnabled && env.FUXICUN_KV) {
     try {
       await env.FUXICUN_KV.put(cacheKey, JSON.stringify({ list: resultList, total: total }), {
-        expirationTtl: 300
+        expirationTtl: 1800
       });
     } catch (e) {
       console.error('KV 写入失败:', e.message);
@@ -197,72 +195,121 @@ async function getArticles(request, env) {
   }
 
   resultList.forEach(withSummary);
-  return withCacheHeader(listResponse(resultList, total, page, pageSize), cacheEnabled ? 'MISS' : 'BYPASS');
+  const outList = fields
+    ? resultList.map(a => pickFields(a, fields, { card: CARD_FIELDS }, LIST_ALLOWED))
+    : resultList;
+  return withCacheHeader(listResponse(outList, total, page, pageSize), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // ==============================
-// 获取文章详情（公开，自增浏览量）
+// 获取文章详情（公开；slug/id 合并单查询，显式字段白名单）
+// 浏览量不再在 GET 里同步自增（清单10：前端 sendBeacon 批量上报），
+// 这样详情 GET 可走边缘缓存+ETag，计数不阻塞阅读。
 // ==============================
-async function getArticleDetail(env, id) {
+const DETAIL_COLS = 'a.id, a.title, a.slug, a.content, a.excerpt, a.cover_image, a.category_id, ' +
+  'a.author_id, a.status, a.is_top, a.views, a.likes, a.comment_policy, a.published_at, a.created_at, a.updated_at, ' +
+  'COALESCE(u.display_name, u.username) as author_name, u.avatar as author_avatar, ' +
+  'c.name as category_name, c.slug as category_slug';
+async function getArticleDetailMerged(env, identifier) {
+  const isNumeric = /^\d+$/.test(identifier);
   const article = await dbQueryFirst(
     env.FUXICUN_DB,
-    'SELECT a.*, COALESCE(u.display_name, u.username) as author_name, u.avatar as author_avatar, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN users u ON a.author_id = u.id LEFT JOIN categories c ON a.category_id = c.id WHERE a.id = ? AND a.status = \'published\'',
-    [id]
+    'SELECT ' + DETAIL_COLS + ' FROM articles a ' +
+    'LEFT JOIN users u ON a.author_id = u.id LEFT JOIN categories c ON a.category_id = c.id ' +
+    "WHERE a.status = 'published' AND (a.slug = ?" + (isNumeric ? ' OR a.id = ?' : '') + ') ' +
+    'ORDER BY (a.slug = ?) DESC LIMIT 1',
+    isNumeric ? [identifier, parseInt(identifier, 10), identifier] : [identifier, identifier]
   );
-
-  if (!article) {
-    return errorResponse('文章不存在', 404);
-  }
-
-  // 如果文章没有 slug，自动生成并更新
+  if (!article) return errorResponse('文章不存在', 404);
   if (!article.slug) {
     const slug = generateSlug(article.title);
-    await dbRun(
-      env.FUXICUN_DB,
-      'UPDATE articles SET slug = ? WHERE id = ?',
-      [slug, id]
-    );
-    article.slug = slug;
+    try {
+      await dbRun(env.FUXICUN_DB, 'UPDATE articles SET slug = ? WHERE id = ?', [slug, article.id]);
+      article.slug = slug;
+    } catch (e) { /* slug 回填失败不影响阅读 */ }
   }
-
-  // 自增浏览量
-  await dbRun(
-    env.FUXICUN_DB,
-    'UPDATE articles SET views = views + 1 WHERE id = ?',
-    [id]
-  );
-
-  // 对文章内容做 XSS 防护清理
   article.content = sanitizeHtml(article.content);
-
   return successResponse(withSummary(article));
 }
 
 // ==============================
-// 通过 slug 获取文章详情（SEO 友好 URL）
+// 浏览量/点赞批量上报（清单10）
+// POST /api/articles/beacon  {events:[{type:'view'|'like',id}], dry?:true}
+// - view：按文章聚合一次 UPDATE 批量自增（同批重复 id 合并计数）
+// - like：幂等确保点赞（已点过不重复加、不取消；取消仍走原 /like 接口）
+// - dry=true 只校验不落库（预览测试防刷真实计数）
 // ==============================
-async function getArticleDetailBySlug(env, slug) {
-  const article = await dbQueryFirst(
-    env.FUXICUN_DB,
-    "SELECT a.*, COALESCE(u.display_name, u.username) as author_name, u.avatar as author_avatar, c.name as category_name, c.slug as category_slug FROM articles a LEFT JOIN users u ON a.author_id = u.id LEFT JOIN categories c ON a.category_id = c.id WHERE a.slug = ? AND a.status = 'published'",
-    [slug]
-  );
+const beaconBuckets = new Map();
+async function handleBeacon(request, env) {
+  try {
+    const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
+    const now = Math.floor(Date.now() / 60000);
+    const bkey = ip + ':' + now;
+    const count = (beaconBuckets.get(bkey) || 0) + 1;
+    beaconBuckets.set(bkey, count);
+    if (beaconBuckets.size > 5000) {
+      for (const k of beaconBuckets.keys()) if (!k.endsWith(':' + now)) beaconBuckets.delete(k);
+    }
+    if (count > 120) return errorResponse('上报过于频繁', 429);
 
-  if (!article) {
-    return errorResponse('文章不存在', 404);
+    let body = {};
+    try { body = await request.json(); } catch (e) { return errorResponse('请求格式错误', 400); }
+    const events = Array.isArray(body.events) ? body.events.slice(0, 20) : [];
+    const dry = body.dry === true || new URL(request.url).searchParams.get('dry') === '1';
+    const views = new Map();
+    const likes = new Set();
+    for (const ev of events) {
+      const id = parseInt(ev && ev.id, 10);
+      if (!id || id <= 0) continue;
+      if (ev.type === 'view') views.set(id, Math.min(5, (views.get(id) || 0) + 1));
+      else if (ev.type === 'like') likes.add(id);
+    }
+    if (dry) {
+      return successResponse({ dry: true, views: [...views.entries()].map(([id, n]) => ({ id, n })),
+        likes: [...likes] }, 'dry-run 未落库');
+    }
+    // 浏览量批量写：一条 UPDATE 用 CASE 聚合（只对已发布文章计数）
+    if (views.size) {
+      const ids = [...views.keys()];
+      const cases = ids.map(() => 'WHEN ? THEN ?').join(' ');
+      const binds = [];
+      ids.forEach(id => binds.push(id, views.get(id)));
+      await dbRun(env.FUXICUN_DB,
+        "UPDATE articles SET views = views + CASE id " + cases + " ELSE 0 END " +
+        "WHERE status = 'published' AND id IN (" + ids.map(() => '?').join(',') + ')',
+        [...binds, ...ids]);
+    }
+    // 点赞幂等确保：登录按 user_id、游客按浏览器标识 guest_id 去重（与 /like 口径一致）
+    if (likes.size) {
+      let auth = null;
+      try {
+        const r = await authenticate(request, env);
+        if (!r.error) auth = r;
+      } catch (e) { /* 游客 */ }
+      const likePolicy = await dbQueryFirst(env.FUXICUN_DB,
+        "SELECT value FROM site_config WHERE key = 'like_policy'");
+      if (likePolicy?.value !== 'closed' && !(likePolicy?.value === 'login_required' && !auth)) {
+        await ensureGuestIdColumn(env);
+        const guestId = getGuestId(request) ||
+          (/^[A-Za-z0-9_-]{16,64}$/.test(body.guest_id || '') ? body.guest_id : null);
+        if (auth) await mergeGuestLikes(env, auth.user.id, guestId);
+        for (const id of likes) {
+          const exists = await findLike(env, id, auth, guestId, ip);
+          if (!exists) {
+            try {
+              if (auth) await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (user_id, article_id) VALUES (?, ?)', [auth.user.id, id]);
+              else await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (guest_ip, guest_id, article_id) VALUES (?, ?, ?)', [ip, guestId, id]);
+              await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
+            } catch (e) { /* 并发重复撞唯一索引，幂等忽略 */ }
+          }
+        }
+      }
+    }
+    return successResponse({ views: views.size, likes: likes.size }, '已记录');
+  } catch (e) {
+    console.error('beacon 上报失败:', e);
+    return errorResponse('上报失败', 500);
   }
-
-  // 自增浏览量
-  await dbRun(
-    env.FUXICUN_DB,
-    'UPDATE articles SET views = views + 1 WHERE id = ?',
-    [article.id]
-  );
-
-  // 对文章内容做 XSS 防护清理
-  article.content = sanitizeHtml(article.content);
-
-  return successResponse(withSummary(article));
 }
 
 // ==============================
@@ -430,81 +477,131 @@ async function deleteArticle(request, env, id) {
   }
 }
 
+
 // ==============================
-// 点赞/取消点赞（支持游客，按 IP 去重）
+// 点赞身份：登录按 user_id，游客按浏览器标识 guest_id（前端 localStorage+Cookie 持久生成）
+// 旧数据只有 guest_ip：同浏览器首次带 guest_id 时认领旧 IP 记录，IP 变化不再丢点赞
+// ==============================
+function getGuestId(request) {
+  const v = request.headers.get('x-guest-id') || '';
+  if (/^[A-Za-z0-9_-]{16,64}$/.test(v)) return v;
+  // 兜底读 Cookie：前端 localStorage 被清/分区时，服务端下发的 Cookie 仍能找回同一标识
+  const m = (request.headers.get('cookie') || '').match(/(?:^|; )fx_guest_id=([A-Za-z0-9_-]{16,64})/);
+  return m ? m[1] : null;
+}
+function guestCookieHeader(guestId) {
+  return guestId
+    ? 'fx_guest_id=' + guestId + '; Max-Age=' + (10 * 365 * 24 * 3600) + '; Path=/; SameSite=Lax; Secure'
+    : null;
+}
+let guestIdColumnReady = false;
+async function ensureGuestIdColumn(env) {
+  // 迁移版本门可能被正式站旧代码先占位，点赞接口自愈补列（幂等，每 isolate 只跑一次防拖慢）
+  if (guestIdColumnReady) return;
+  guestIdColumnReady = true;
+  try { await dbRun(env.FUXICUN_DB, 'ALTER TABLE likes ADD COLUMN guest_id TEXT'); } catch (e) { /* 已存在 */ }
+  try {
+    await dbRun(env.FUXICUN_DB,
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_likes_article_guest_id ON likes(article_id, guest_id) WHERE guest_id IS NOT NULL');
+  } catch (e) { /* 已存在 */ }
+}
+// 登录合并：本浏览器游客点赞转到账号；账号已赞同一篇则删游客行并回退计数，防重复计数
+async function mergeGuestLikes(env, userId, guestId) {
+  if (!guestId) return;
+  const rows = await dbQuery(env.FUXICUN_DB,
+    'SELECT id, article_id FROM likes WHERE guest_id = ? AND user_id IS NULL', [guestId]);
+  for (const row of (rows.results || [])) {
+    const mine = await dbQueryFirst(env.FUXICUN_DB,
+      'SELECT id FROM likes WHERE user_id = ? AND article_id = ?', [userId, row.article_id]);
+    if (mine) {
+      await dbRun(env.FUXICUN_DB, 'DELETE FROM likes WHERE id = ?', [row.id]);
+      await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = MAX(0, likes - 1) WHERE id = ?', [row.article_id]);
+    } else {
+      await dbRun(env.FUXICUN_DB,
+        'UPDATE likes SET user_id = ?, guest_id = NULL, guest_ip = NULL WHERE id = ?', [userId, row.id]);
+    }
+  }
+}
+async function findLike(env, articleId, auth, guestId, clientIp, localLiked) {
+  if (auth) {
+    return await dbQueryFirst(env.FUXICUN_DB,
+      'SELECT id FROM likes WHERE user_id = ? AND article_id = ?', [auth.user.id, articleId]);
+  }
+  if (guestId) {
+    let row = await dbQueryFirst(env.FUXICUN_DB,
+      'SELECT id FROM likes WHERE guest_id = ? AND article_id = ?', [guestId, articleId]);
+    if (!row && clientIp && clientIp !== 'unknown') {
+      // 认领旧版按 IP 记录的本浏览器点赞（guest_id 为空的旧行）
+      row = await dbQueryFirst(env.FUXICUN_DB,
+        'SELECT id FROM likes WHERE guest_ip = ? AND article_id = ? AND guest_id IS NULL AND user_id IS NULL',
+        [clientIp, articleId]);
+      if (!row && localLiked) {
+        // 本地明确已赞但标识对不上（标识被清重生）：按 IP 认领该游客行并换绑新标识，
+        // 计数不变。无本地已赞信号时不认领，避免同 IP 他人点赞串台
+        row = await dbQueryFirst(env.FUXICUN_DB,
+          'SELECT id FROM likes WHERE guest_ip = ? AND article_id = ? AND user_id IS NULL ORDER BY id DESC',
+          [clientIp, articleId]);
+      }
+      if (row) await dbRun(env.FUXICUN_DB, 'UPDATE likes SET guest_id = ? WHERE id = ?', [guestId, row.id]);
+    }
+    return row;
+  }
+  return await dbQueryFirst(env.FUXICUN_DB,
+    'SELECT id FROM likes WHERE guest_ip = ? AND article_id = ?', [clientIp, articleId]);
+}
+async function likeCount(env, articleId) {
+  const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [articleId]);
+  return row ? row.likes : 0;
+}
+function noStore(resp, guestId) {
+  const h = new Headers(resp.headers); h.set('Cache-Control', 'no-store');
+  const cookie = guestCookieHeader(guestId);
+  if (cookie) h.append('Set-Cookie', cookie);
+  return new Response(resp.body, { status: resp.status, headers: h });
+}
+
+// ==============================
+// 点赞/取消点赞（登录按账号，游客按浏览器标识）
 // ==============================
 async function likeArticle(request, env, id) {
-  // 认证可选：尝试获取登录用户
   let auth = null;
   try {
     const authResult = await authenticate(request, env);
-    if (!authResult.error) {
-      auth = authResult;
-    }
+    if (!authResult.error) auth = authResult;
   } catch (e) { /* 未登录 */ }
-
+  const guestId = getGuestId(request);
+  const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
   try {
-    // 检查点赞全局开关
-    const likePolicy = await dbQueryFirst(
-      env.FUXICUN_DB,
-      "SELECT value FROM site_config WHERE key = 'like_policy'"
-    );
-    if (likePolicy?.value === 'closed') {
-      return errorResponse('点赞功能已关闭', 403);
+    await ensureGuestIdColumn(env);
+    const likePolicy = await dbQueryFirst(env.FUXICUN_DB,
+      "SELECT value FROM site_config WHERE key = 'like_policy'");
+    if (likePolicy?.value === 'closed') return errorResponse('点赞功能已关闭', 403);
+    if (likePolicy?.value === 'login_required' && !auth) return errorResponse('需要登录后才能点赞', 403);
+    const article = await dbQueryFirst(env.FUXICUN_DB, 'SELECT id FROM articles WHERE id = ?', [id]);
+    if (!article) return errorResponse('文章不存在', 404);
+    if (auth) await mergeGuestLikes(env, auth.user.id, guestId);
+    const localLiked = request.headers.get('x-local-liked') === '1';
+    const existing = await findLike(env, id, auth, guestId, clientIp, localLiked);
+    if (existing) {
+      await dbRun(env.FUXICUN_DB, 'DELETE FROM likes WHERE id = ?', [existing.id]);
+      await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = MAX(0, likes - 1) WHERE id = ?', [id]);
+      return noStore(successResponse({ liked: false, likes: await likeCount(env, id) }, '已取消点赞'), guestId);
     }
-    if (likePolicy?.value === 'login_required' && !auth) {
-      return errorResponse('需要登录后才能点赞', 403);
+    if (request.headers.get('x-like-intent') === 'cancel') {
+      // 本地红心但服务端查不到对应行：这是取消意图，不能误当新点赞重复计数
+      return noStore(successResponse({ liked: false, likes: await likeCount(env, id) }, '已取消点赞'), guestId);
     }
-
-    const article = await dbQueryFirst(
-      env.FUXICUN_DB,
-      'SELECT id FROM articles WHERE id = ?',
-      [id]
-    );
-
-    if (!article) {
-      return errorResponse('文章不存在', 404);
+    try {
+      if (auth) await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (user_id, article_id) VALUES (?, ?)', [auth.user.id, id]);
+      else await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (guest_ip, guest_id, article_id) VALUES (?, ?, ?)', [clientIp, guestId, id]);
+    } catch (e) {
+      // 并发重复插入撞唯一索引：视为已点赞，不重复计数
+      const again = await findLike(env, id, auth, guestId, clientIp);
+      if (!again) throw e;
+      return noStore(successResponse({ liked: true, likes: await likeCount(env, id) }, '点赞成功'), guestId);
     }
-
-    const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
-
-    if (auth) {
-      // 登录用户：按 user_id 去重
-      const existing = await dbQueryFirst(
-        env.FUXICUN_DB,
-        'SELECT id FROM likes WHERE user_id = ? AND article_id = ?',
-        [auth.user.id, id]
-      );
-
-      if (existing) {
-        await dbRun(env.FUXICUN_DB, 'DELETE FROM likes WHERE user_id = ? AND article_id = ?', [auth.user.id, id]);
-        await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = MAX(0, likes - 1) WHERE id = ?', [id]);
-        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
-        return successResponse({ liked: false, likes: row ? row.likes : 0 }, '已取消点赞');
-      } else {
-        await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (user_id, article_id) VALUES (?, ?)', [auth.user.id, id]);
-        await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
-        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
-        return successResponse({ liked: true, likes: row ? row.likes : 0 }, '点赞成功');
-      }
-    } else {
-      // 游客：按 IP 去重
-      const existing = await dbQueryFirst(
-        env.FUXICUN_DB,
-        'SELECT id FROM likes WHERE guest_ip = ? AND article_id = ?',
-        [clientIp, id]
-      );
-
-      if (existing) {
-        // 游客已点赞，取消需登录（保留点赞数据，引导注册）
-        return errorResponse('请先登录后再取消点赞', 401);
-      } else {
-        await dbRun(env.FUXICUN_DB, 'INSERT INTO likes (guest_ip, article_id) VALUES (?, ?)', [clientIp, id]);
-        await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
-        const row = await dbQueryFirst(env.FUXICUN_DB, 'SELECT likes FROM articles WHERE id = ?', [id]);
-        return successResponse({ liked: true, likes: row ? row.likes : 0 }, '点赞成功');
-      }
-    }
+    await dbRun(env.FUXICUN_DB, 'UPDATE articles SET likes = likes + 1 WHERE id = ?', [id]);
+    return noStore(successResponse({ liked: true, likes: await likeCount(env, id) }, '点赞成功'), guestId);
   } catch (e) {
     console.error('点赞操作失败:', e);
     return errorResponse('操作失败');
@@ -549,7 +646,7 @@ async function getCommentPolicy(request, env, articleId) {
 
     if (cacheEnabled && env.FUXICUN_KV) {
       try {
-        await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 600 });
+        await env.FUXICUN_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: 3600 });
       } catch (e) { /* 忽略缓存写入失败 */ }
     }
 
@@ -566,34 +663,20 @@ async function getCommentPolicy(request, env, articleId) {
 // ==============================
 async function getLikeStatus(request, env, articleId) {
   try {
-    // 尝试获取登录用户
     let auth = null;
     try {
       const authResult = await authenticate(request, env);
       if (!authResult.error) auth = authResult;
     } catch (e) { /* 未登录 */ }
-
-    let liked = false;
-    if (auth) {
-      const existing = await dbQueryFirst(
-        env.FUXICUN_DB,
-        'SELECT id FROM likes WHERE user_id = ? AND article_id = ?',
-        [auth.user.id, articleId]
-      );
-      liked = !!existing;
-    } else {
-      const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
-      const existing = await dbQueryFirst(
-        env.FUXICUN_DB,
-        'SELECT id FROM likes WHERE guest_ip = ? AND article_id = ?',
-        [clientIp, articleId]
-      );
-      liked = !!existing;
-    }
-
-    return successResponse({ liked: liked });
+    const guestId = getGuestId(request);
+    const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
+    await ensureGuestIdColumn(env);
+    if (auth) await mergeGuestLikes(env, auth.user.id, guestId);
+    const existing = await findLike(env, articleId, auth, guestId, clientIp, request.headers.get('x-local-liked') === '1');
+    // 同时返回数据库真实计数：文章页 HTML 有边缘缓存，刷新后靠这里校准次数
+    return noStore(successResponse({ liked: !!existing, likes: await likeCount(env, articleId) }), guestId);
   } catch (e) {
     console.error('查询点赞状态失败:', e);
-    return successResponse({ liked: false });
+    return noStore(successResponse({ liked: false, likes: null }));
   }
 }

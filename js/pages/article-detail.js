@@ -25,8 +25,10 @@
     // 优先使用服务端注入的文章 ID（友好 URL 服务端渲染模式）
     if (window.__ARTICLE_ID__) {
       articleId = window.__ARTICLE_ID__;
-      // 服务端已渲染内容，只需加载评论和绑定事件
-      loadComments();
+      // 服务端已渲染内容：评论/相关推荐滚到附近再加载（清单11），浏览量 beacon 上报（清单10）
+      reportView();
+      lazyLoadComments();
+      lazyLoadRelated();
       setupCommentForm();
       bindLikeButton();
       return;
@@ -58,7 +60,7 @@
     articleId = parseInt(rawId, 10);
 
     loadArticle();
-    loadComments();
+    lazyLoadComments();
     setupCommentForm();
   }
 
@@ -76,7 +78,9 @@
         articleData = result.data;
         renderArticle(result.data);
         setSEOTags(result.data);
-        loadComments();
+        reportView();
+        lazyLoadComments();
+        lazyLoadRelated();
         setupCommentForm();
         return;
       }
@@ -115,6 +119,8 @@
         articleData = result.data;
         renderArticle(result.data);
         setSEOTags(result.data);
+        reportView();
+        lazyLoadRelated();
         return;
       }
     } catch (e) {
@@ -213,15 +219,31 @@
   }
 
   // 简易 Markdown 渲染器
+  function upgradeHttpLinks(html) {
+    return String(html || '').replace(/http:\/\/(mt\.sohu\.com|m\.sohu\.com|www\.bilibili\.com|touch\.travel\.qunar\.com|quanmin\.baidu\.com|mzt\.gxzf\.gov\.cn)/g, 'https://$1');
+  }
   function renderMarkdown(md) {
+    md = upgradeHttpLinks(md);
     if (!md) return '';
-    // 旧 HTML 内容（以标签开头）直接返回，入库时已 sanitize
-    if (/^\s*</.test(md)) return md;
+    // 旧 HTML 内容（以标签开头）入库时已 sanitize；补多档 srcset/sizes 防手机直发原图
+    if (/^\s*</.test(md)) {
+      return String(md).replace(/<img\b([^>]*)>/gi, function (tag, attrs) {
+        var m = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/i);
+        if (!m) return tag;
+        var src = (m[1] || m[2] || m[3] || '').replace(/&amp;/gi, '&');
+        if (!src || /^(?:data|javascript):/i.test(src) || /\bsrcset\s*=/i.test(attrs)) return tag;
+        var extra = Utils.imgAttrs(src, '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), (max-width:1232px) calc(100vw - 96px), 1136px');
+        if (/\bloading\s*=/i.test(attrs)) extra = extra.replace(/ loading="(?:lazy|eager)"/, '');
+        if (/\bdecoding\s*=/i.test(attrs)) extra = extra.replace(/ decoding="async"/, '');
+        if (/\bonerror\s*=/i.test(attrs)) extra = extra.replace(/ onerror="[^"]*"/, '');
+        return '<img' + attrs + extra + '>';
+      });
+    }
     var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var inline = function (s) {
       return esc(s)
         .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
-          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '" alt="' + alt + '" loading="lazy">' : alt;
+          return /^(https?:\/\/|\/(?!\/))/.test(url) ? '<img src="' + url + '"' + Utils.imgAttrs(url, '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), (max-width:1232px) calc(100vw - 96px), 1136px') + ' alt="' + alt + '" width="1200" height="800">' : alt;
         })
         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
           return /^(https?:\/\/|\/(?!\/)|#)/.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);">' + text + '</a>' : text;
@@ -347,7 +369,7 @@
     var date = Utils.formatDate(article.published_at || article.created_at);
     var safeCover = Utils.safeUrl(article.cover_image, '');
     var cover = safeCover && (!article.content || article.content.indexOf(article.cover_image) === -1)
-      ? '<img src="' + Utils.escapeHtml(safeCover) + '" alt="' + Utils.escapeHtml(article.title) + '" class="article-detail__cover" loading="lazy">'
+      ? '<img src="' + Utils.escapeHtml(safeCover) + '"' + Utils.imgAttrs(safeCover, '(max-width:480px) calc(100vw - 40px), (max-width:768px) calc(100vw - 88px), (max-width:1232px) calc(100vw - 96px), 1136px', true) + ' alt="' + Utils.escapeHtml(article.title) + '" class="article-detail__cover" width="1200" height="675">'
       : '';
 
     var html = '<div class="article-detail__header">' +
@@ -380,7 +402,10 @@
    */
   function getLikedArticles() {
     try {
-      return JSON.parse(localStorage.getItem('liked_articles') || '[]');
+      // 归一化为数字：旧版本可能存字符串 id，indexOf 严格比较会漏判已赞
+      return (JSON.parse(localStorage.getItem('liked_articles') || '[]') || [])
+        .map(function(i) { return parseInt(i, 10); })
+        .filter(function(i) { return i > 0; });
     } catch (e) {
       return [];
     }
@@ -407,6 +432,37 @@
     localStorage.setItem('liked_articles', JSON.stringify(list));
   }
 
+
+  /**
+   * 游客浏览器标识：localStorage + Cookie 双存持久生成，IP 变化（手机/VPN）不丢点赞
+   */
+  function getGuestId() {
+    var id = null;
+    // Cookie 优先（服务端也会下发同名 Cookie）：localStorage 被清/分区时仍能找回同一标识
+    var m = document.cookie.match(/(?:^|; )fx_guest_id=([A-Za-z0-9_-]{16,64})/);
+    if (m) id = m[1];
+    if (!id) {
+      try { id = localStorage.getItem('fx_guest_id'); } catch (e) { /* 隐私模式 */ }
+    }
+    if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+      id = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, '')
+        : 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
+    }
+    try { localStorage.setItem('fx_guest_id', id); } catch (e) { /* 忽略 */ }
+    try {
+      document.cookie = 'fx_guest_id=' + id + '; max-age=' + (10 * 365 * 24 * 3600) +
+        '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch (e) { /* 忽略 */ }
+    return id;
+  }
+  function likeHeaders() {
+    var headers = { 'Content-Type': 'application/json', 'X-Guest-Id': getGuestId() };
+    var token = Storage.get('token');
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    return headers;
+  }
+
   /**
    * 绑定点赞按钮事件
    * 查找页面上已渲染的点赞按钮并绑定点击事件，同时检查点赞状态
@@ -426,21 +482,26 @@
     var localLiked = getLikedArticles().indexOf(articleId) !== -1;
     if (localLiked) btn.classList.add('liked');
 
-    // 再调 API 获取后端真实状态
-    API.get('/articles/' + articleId + '/like-status').then(function(result) {
+    // 再调 API 获取后端真实状态（直连不缓存，带浏览器标识；同时校准真实计数，
+    // 文章页 HTML 有边缘缓存，刷新后次数靠这里对齐数据库）
+    // 本地已赞时带 X-Local-Liked：标识对不上时服务端按 IP 认领旧点赞行自愈
+    var statusHeaders = likeHeaders();
+    if (localLiked) statusHeaders['X-Local-Liked'] = '1';
+    fetch(CONFIG.API_BASE + '/articles/' + articleId + '/like-status', {
+      headers: statusHeaders, cache: 'no-store'
+    }).then(function(r) { return r.json(); }).then(function(result) {
       if (!result.success) return;
       var apiLiked = result.data.liked;
+      var countEl = document.getElementById('like-count');
+      if (countEl && result.data.likes != null) countEl.textContent = result.data.likes;
 
       if (apiLiked && !localLiked) {
         // API 说已赞但本地没有 → 恢复（清缓存/换浏览器场景）
         btn.classList.add('liked');
         addLikedArticle(articleId);
-      } else if (!apiLiked && localLiked) {
-        // 本地说已赞但 API 没有 → 以 API 为准（数据库重置/IP 变化场景）
-        btn.classList.remove('liked');
-        removeLikedArticle(articleId);
       }
-      // 两者一致则无需操作
+      // API 说未赞但本地已赞：不清红心（标识/IP 变化时误清是刷新变灰的根因），
+      // 服务端已尝试认领；认领不到也保留本地状态，点击取消时走意图接口对齐
     }).catch(function() {
       // API 失败，保留 localStorage 的状态（已有 localLiked 判断）
     });
@@ -448,28 +509,27 @@
 
   /**
    * 点赞/取消点赞文章
-   * 游客：只能点赞，取消需登录（保留点赞数据，引导注册）
+   * 游客按浏览器标识、登录按账号，均可点赞/取消
    */
   var likeInFlight = false;
   async function likeArticle() {
     if (likeInFlight || !articleId) return;
-    // 游客已赞 → 直接引导登录，不调 API
-    if (!Auth.isLoggedIn() && getLikedArticles().indexOf(articleId) !== -1) {
-      Toast.warning('请先登录后再取消点赞');
-      setTimeout(function() {
-        window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.href);
-      }, 1000);
-      return;
-    }
+    // 游客按浏览器标识点赞/取消，登录按账号（登录时后端自动合并游客点赞）
 
     likeInFlight = true;
     var likeBtn = document.getElementById('btn-like');
-    if (likeBtn) likeBtn.disabled = true;
+    var likeCountEl = document.getElementById('like-count');
+    var wasLiked = !!(likeBtn && likeBtn.classList.contains('liked'));
+    var prevCount = likeCountEl ? (parseInt(likeCountEl.textContent) || 0) : 0;
+    // 乐观更新：点击立刻变色/计数，接口返回再以服务端为准，失败回滚
+    if (likeBtn) likeBtn.classList.toggle('liked', !wasLiked);
+    if (likeCountEl) likeCountEl.textContent = Math.max(0, prevCount + (wasLiked ? -1 : 1));
     try {
       // 使用 fetch 直接调用，自定义处理 401（不走 API 客户端的自动跳转）
-      var headers = { 'Content-Type': 'application/json' };
-      var token = Storage.get('token');
-      if (token) headers['Authorization'] = 'Bearer ' + token;
+      var headers = likeHeaders();
+      // 明确意图：本地红心但服务端查不到时，取消不能误变成再点一次重复计数
+      headers['X-Like-Intent'] = wasLiked ? 'cancel' : 'like';
+      if (wasLiked) headers['X-Local-Liked'] = '1';
 
       var response = await fetch(CONFIG.API_BASE + '/articles/' + articleId + '/like', {
         method: 'POST',
@@ -478,7 +538,9 @@
       var result = await response.json();
 
       if (response.status === 401) {
-        Toast.warning(result.message || '请先登录后再取消点赞');
+        if (likeBtn) likeBtn.classList.toggle('liked', wasLiked);
+        if (likeCountEl) likeCountEl.textContent = prevCount;
+        Toast.warning(result.message || '需要登录后才能点赞');
         setTimeout(function() {
           window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.href);
         }, 1000);
@@ -502,9 +564,13 @@
           removeLikedArticle(articleId);
         }
       } else {
+        if (likeBtn) likeBtn.classList.toggle('liked', wasLiked);
+        if (likeCountEl) likeCountEl.textContent = prevCount;
         Toast.error(result.message || '操作失败');
       }
     } catch (e) {
+      if (likeBtn) likeBtn.classList.toggle('liked', wasLiked);
+      if (likeCountEl) likeCountEl.textContent = prevCount;
       Toast.error('操作失败');
     } finally {
       likeInFlight = false;
@@ -533,6 +599,8 @@
       if (form) form.style.display = 'none';
       return;
     }
+    var submitBtn0 = document.getElementById('btn-submit-comment');
+    if (submitBtn0) { submitBtn0.type='button'; submitBtn0.disabled=false; submitBtn0.onclick=function(){ submitComment(); }; }
     // 获取评论策略，决定是否显示表单
     try {
       var policyResult = await API.get('/articles/' + articleId + '/comment-policy');
@@ -561,6 +629,92 @@
     document.getElementById('btn-submit-comment').onclick = function() {
       submitComment();
     };
+  }
+
+  // 浏览量 sendBeacon 批量上报（清单10），不阻塞阅读、不刷重复
+  var viewReported = false;
+  function reportView() {
+    if (!articleId || viewReported) return;
+    viewReported = true;
+    if (window.FxBeacon) { window.FxBeacon.view(articleId); return; }
+    try {
+      navigator.sendBeacon('/api/articles/beacon', new Blob(
+        [JSON.stringify({ events: [{ type: 'view', id: articleId }] })],
+        { type: 'application/json' }));
+    } catch (e) { /* 上报失败不影响阅读 */ }
+  }
+
+  // 评论预取：页面空闲即并行预取（不等滚动），滚到评论区时已就绪；
+  // 快速滑到底/锚点直达由 IntersectionObserver 提前1500px兜底立即触发
+  var commentsLoaded = false;
+  function lazyLoadComments() {
+    var section = document.getElementById('comments-section');
+    var list = document.getElementById('comments-list');
+    if (list && !list.innerHTML.trim()) {
+      list.innerHTML = '<div class="fx-skel fx-skel-comment"></div><div class="fx-skel fx-skel-comment"></div>';
+    }
+    function go() {
+      if (commentsLoaded) return;
+      commentsLoaded = true;
+      loadComments();
+    }
+    if (section && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); go(); }
+      }, { rootMargin: '1500px 0px' });
+      io.observe(section);
+    }
+    // 空闲预取：首屏渲染后约600ms并行拉取，不阻塞正文与图片
+    if ('requestIdleCallback' in window) {
+      requestIdleCallback(go, { timeout: 1500 });
+    } else {
+      setTimeout(go, 600);
+    }
+  }
+
+  // 相关推荐懒加载（清单11）：SSR 页已有相关阅读则跳过；客户端页滚到附近才取 fields=card 最小字段
+  var relatedLoaded = false;
+  function lazyLoadRelated() {
+    if (relatedLoaded || document.querySelector('.related-articles')) return;
+    var anchorEl = document.getElementById('comments-section');
+    if (!anchorEl) return;
+    var section = document.createElement('section');
+    section.className = 'related-articles';
+    section.style.margin = '40px 0';
+    section.innerHTML = '<h2 style="font-size:22px;margin:0 0 18px;">相关阅读 · 继续了解福溪村</h2>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">' +
+      '<div class="fx-skel fx-skel-related"></div>'.repeat(4) + '</div>';
+    anchorEl.parentNode.insertBefore(section, anchorEl);
+    function go() {
+      if (relatedLoaded) return;
+      relatedLoaded = true;
+      var cat = articleData && articleData.category_slug;
+      var url = '/articles?limit=5&fields=card' + (cat ? '&category=' + encodeURIComponent(cat) : '');
+      API.get(url).then(function (result) {
+        var list = ((result && result.data && result.data.list) || [])
+          .filter(function (a) { return a.id !== articleId; }).slice(0, 4);
+        if (!list.length) { section.remove(); return; }
+        section.innerHTML = '<h2 style="font-size:22px;margin:0 0 18px;">相关阅读 · 继续了解福溪村</h2>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">' +
+          list.map(function (a) {
+            var href = a.slug ? '/articles/' + encodeURIComponent(a.slug) : '/article-detail.html?id=' + a.id;
+            var cover = Utils.safeUrl(a.cover_image, '');
+            return '<article style="border:1px solid var(--color-border,#e5e5e5);border-radius:8px;overflow:hidden;background:var(--color-bg,#fff);">' +
+              (cover ? '<a href="' + href + '"><img src="' + Utils.escapeHtml(cover) + '"' +
+                Utils.imgAttrs(cover, '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(a.title) +
+                '" width="800" height="450" style="width:100%;height:140px;object-fit:cover;display:block;"></a>' : '') +
+              '<div style="padding:14px 16px;"><p style="margin:0 0 6px;font-size:13px;color:var(--color-text-secondary,#666);">' +
+              Utils.escapeHtml(a.category_name || '福溪村') + '</p>' +
+              '<h3 style="margin:0;font-size:16px;line-height:1.5;"><a href="' + href + '">' +
+              Utils.escapeHtml(a.title) + '</a></h3></div></article>';
+          }).join('') + '</div>';
+      }).catch(function () { section.remove(); });
+    }
+    if (!('IntersectionObserver' in window)) { go(); return; }
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); go(); }
+    }, { rootMargin: '600px 0px' });
+    io.observe(section);
   }
 
   /**
@@ -639,6 +793,26 @@
    * 提交评论
    * @param {number} [parentId] - 父评论 ID（回复时使用）
    */
+  // 评论提示显示在评论框模块内（不用右上角浮窗）
+  function showCommentMsg(text, ok) {
+    var form = document.getElementById('comment-form');
+    if (!form) { if (ok) Toast.success(text); else Toast.error(text); return; }
+    var el = document.getElementById('comment-inline-msg');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'comment-inline-msg';
+      el.setAttribute('role', 'status');
+      form.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.cssText = 'margin-top:10px;padding:10px 14px;border-radius:8px;font-size:14px;' +
+      (ok ? 'background:#e6f4ea;color:#1e7e34;border:1px solid #a3d9b1;'
+          : 'background:#fdecea;color:#b3261e;border:1px solid #f2b8b5;');
+    el.style.display = 'block';
+    clearTimeout(el._t);
+    el._t = setTimeout(function(){ el.style.display = 'none'; }, 5000);
+  }
+
   var commentInFlight = false;
   async function submitComment(parentId) {
     if (commentInFlight || !articleId) return;
@@ -646,7 +820,7 @@
     var content = contentEl.value.trim();
 
     if (!content) {
-      Toast.warning('请输入评论内容');
+      showCommentMsg('请输入评论内容', false);
       return;
     }
 
@@ -656,7 +830,7 @@
       var guestNameEl = document.getElementById('comment-guest-name');
       guestName = guestNameEl.value.trim();
       if (!guestName) {
-        Toast.warning('请输入昵称');
+        showCommentMsg('请输入昵称', false);
         guestNameEl.focus();
         return;
       }
@@ -664,25 +838,28 @@
 
     commentInFlight = true;
     var submitBtn = document.getElementById('btn-submit-comment');
-    if (submitBtn) submitBtn.disabled = true;
+    var oldText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '发表中…'; }
     try {
       var data = { content: content };
       if (parentId) data.parent_id = parentId;
       if (guestName) data.guest_name = guestName;
-
-      var result = await API.post('/articles/' + articleId + '/comments', data);
+      var headers = { 'Content-Type': 'application/json' };
+      if (Auth.isLoggedIn()) headers['Authorization'] = 'Bearer ' + Storage.get('token');
+      var resp = await fetch(CONFIG.API_BASE + '/articles/' + articleId + '/comments', { method:'POST', headers:headers, body:JSON.stringify(data) });
+      var result = await resp.json().catch(function(){ return { success:false, message:'服务器返回异常，请重试' }; });
       if (result.success) {
-        Toast.success('评论成功');
+        showCommentMsg(result.message || '评论成功', true);
         contentEl.value = '';
         loadComments();
       } else {
-        Toast.error(result.message || '评论失败');
+        showCommentMsg(result.message || '评论失败', false);
       }
     } catch (e) {
-      Toast.error(e.message);
+      showCommentMsg(e.message || '评论失败，请检查网络后重试', false);
     } finally {
       commentInFlight = false;
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = oldText || '发表评论'; }
     }
   }
 
@@ -722,13 +899,13 @@
       if (guestName) data.guest_name = guestName;
       var result = await API.post('/articles/' + articleId + '/comments', data);
       if (result.success) {
-        Toast.success('回复成功');
+        showCommentMsg('回复成功', true);
         loadComments();
       } else {
-        Toast.error(result.message || '回复失败');
+        showCommentMsg(result.message || '回复失败', false);
       }
     } catch (e) {
-      Toast.error(e.message);
+      showCommentMsg(e.message || '回复失败', false);
     } finally {
       commentInFlight = false;
     }

@@ -11,6 +11,7 @@ import { authenticate } from '../middleware/auth.js';
 import { checkSensitiveWords } from '../utils/content-filter.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { isCacheEnabled, withCacheHeader, clearCommentsCache } from '../utils/cache.js';
+import { checkRateLimit } from '../utils/rate-limit.js';
 
 /**
  * 评论路由分发
@@ -46,11 +47,11 @@ export async function handleComments(request, env, path, method) {
 // ==============================
 async function getComments(request, env, articleId) {
   const cacheKey = 'cache:comments:' + articleId;
-  const cacheEnabled = await isCacheEnabled(env, request);
+  const cacheEnabled = false; // 评论列表实时直查D1，不走KV（TTL60写额度消耗大且曾致旧列表）
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
-      if (cached) return withCacheHeader(successResponse(cached), 'HIT');
+      if (cached) { const r = withCacheHeader(successResponse(cached), 'HIT'); r.headers.set('Cache-Control', 'no-store'); return r; }
     } catch (e) { /* 降级到数据库 */ }
   }
 
@@ -85,7 +86,10 @@ async function getComments(request, env, articleId) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(roots), cacheEnabled ? 'MISS' : 'BYPASS');
+  // 评论列表实时数据：no-store 防浏览器/SW 缓存旧列表（发表后立即可见、刷新仍在）
+  const resp = withCacheHeader(successResponse(roots), cacheEnabled ? 'MISS' : 'BYPASS');
+  resp.headers.set('Cache-Control', 'no-store');
+  return resp;
 }
 
 // ==============================
@@ -129,6 +133,13 @@ async function createComment(request, env, articleId) {
       return errorResponse('昵称不能超过20个字符');
     }
 
+    // 防刷：游客同 IP 5 条/小时、登录用户 20 条/小时（评论不做人机验证，避免转圈影响体验）
+    const rlIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || 'unknown';
+    const rl = auth
+      ? await checkRateLimit(env.FUXICUN_DB, 'comment_user:' + auth.user.id, 20, 3600)
+      : await checkRateLimit(env.FUXICUN_DB, 'comment_guest:' + rlIp, 5, 3600);
+    if (rl.limited) return errorResponse('评论过于频繁，请稍后再试', 429);
+
     // 检查文章是否存在，并获取文章级评论策略
     const article = await dbQueryFirst(
       env.FUXICUN_DB,
@@ -171,24 +182,27 @@ async function createComment(request, env, articleId) {
       }
     }
 
-    // 审核策略：读取全局配置
+    // 审核策略（2027-01-02 用户定版）：默认不开人工审核，未命中违禁词直接发布显示；
+    // 仅命中违禁词/联系方式/链接时转待审核。comment_review 开关保留兼容但默认 false，
+    // 管理员在后台开启时才恢复全量待审核。
     let status = 'approved';
     const reviewConfig = await dbQueryFirst(
       env.FUXICUN_DB,
       "SELECT value FROM site_config WHERE key = 'comment_review'"
     );
-    if (reviewConfig?.value === 'true') {
-      status = 'pending';
-    }
+    if (reviewConfig?.value === 'true') status = 'pending';
 
     // 敏感词检测：命中自动转待审核（admin 角色免检）
     const is_admin = auth && auth.user && auth.user.role === 'admin';
     if (!is_admin) {
+      const isYl = new URL(request.url).hostname === 'yl.fuxicun.top';
       const customWords = await dbQueryFirst(
         env.FUXICUN_DB,
-        "SELECT value FROM site_config WHERE key = 'sensitive_words'"
+        isYl
+          ? "SELECT COALESCE((SELECT value FROM site_config WHERE key='sensitive_words_yl'),(SELECT value FROM site_config WHERE key='sensitive_words')) AS value"
+          : "SELECT value FROM site_config WHERE key = 'sensitive_words'"
       );
-      const filterResult = checkSensitiveWords(content, customWords?.value || '');
+      const filterResult = checkSensitiveWords((guest_name || '') + ' ' + content, customWords?.value || '');
       if (filterResult.blocked) {
         status = 'pending';
         // 写入审计日志
@@ -225,7 +239,7 @@ async function createComment(request, env, articleId) {
       );
     }
 
-    const msg = status === 'pending' ? '评论成功，等待审核' : '评论成功';
+    const msg = status === 'pending' ? '评论已提交，含敏感内容需审核后显示' : '评论成功';
     await clearCommentsCache(env, articleId);
     return successResponse(null, msg);
   } catch (e) {

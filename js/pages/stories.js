@@ -80,7 +80,7 @@
 
       return '<div class="card article-card">' +
         '<a href="' + url + '" class="card__image-link">' +
-          '<img src="' + Utils.escapeHtml(cover) + '" alt="' + Utils.escapeHtml(story.title) + '" class="card__image" loading="lazy">' +
+          '<img src="' + Utils.escapeHtml(cover) + '"' + Utils.imgAttrs(cover, '(max-width:768px) 100vw, 400px') + ' alt="' + Utils.escapeHtml(story.title) + '" class="card__image" width="800" height="450">' +
         '</a>' +
         '<div class="card__body">' +
           '<h3 class="card__title"><a href="' + url + '">' + Utils.escapeHtml(story.title) + '</a></h3>' +
