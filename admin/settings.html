@@ -172,7 +172,7 @@
                 <input type="checkbox" id="cache_enabled" name="cache_enabled" style="width:auto;">
                 启用 KV 缓存
               </label>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">开启后将缓存公开接口数据以提升性能。开发环境建议关闭，避免缓存导致数据不一致。</p>
+              <p style="font-size:13px;color:var(--color-text-secondary);margin-top:4px;">仅正式站（www/裸域）生效：开启后缓存公开接口数据提升性能。yl 预览开发版强制不启用 KV 缓存（直查数据库，改完即见），在此保存不会影响正式站开关。</p>
             </div>
           </form>
         </div>
@@ -214,6 +214,6 @@
   <script defer src="/js/bundle-common.js?v=20261225-layout1"></script>
   <script defer src="/js/components/form.js?v=20261224-5"></script>
   <script defer src="/js/admin/admin.js?v=20270102-apidocmgmt2"></script>
-  <script defer src="/js/admin/settings.js?v=20261225-9"></script>
+  <script defer src="/js/admin/settings.js?v=20270102-kvhost1"></script>
 </body>
 </html>

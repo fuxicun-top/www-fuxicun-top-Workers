@@ -27,7 +27,11 @@ export function withCacheHeader(response, status) {
  * @returns {boolean} 是否启用缓存
  */
 let cacheFlagMemo = null; // isolate 内缓存开关60秒，避免每请求读KV
-export async function isCacheEnabled(env) {
+export async function isCacheEnabled(env, request) {
+  // 域名隔离：yl 预览开发版强制不启用 KV 缓存（直查 D1，改完即见），
+  // 正式 www/裸域按后台开关。yl 与正式共用同一 KV 命名空间，此处在读开关前拦截，
+  // yl 既不读也不写任何 cache:* 键，不会污染/命中正式缓存。
+  try { if (request && new URL(request.url).hostname === 'yl.fuxicun.top') return false; } catch (e) {}
   if (!env.FUXICUN_KV) return false;
   if (cacheFlagMemo && Date.now() - cacheFlagMemo.at < 60000) return cacheFlagMemo.value;
   try {
@@ -94,7 +98,8 @@ export async function clearPageCache(env, slug) {
 export async function clearConfigCache(env) {
   if (!env.FUXICUN_KV) return;
   try {
-    await env.FUXICUN_KV.delete('cache:config');
+    // 配置缓存键按域名隔离（cache:config:<hostname>），须逐个删正式/预览/裸域，旧键一并清
+    await Promise.all(['cache:config', 'cache:config:www.fuxicun.top', 'cache:config:yl.fuxicun.top', 'cache:config:fuxicun.top'].map(k => env.FUXICUN_KV.delete(k)));
   } catch (e) {
     console.error('清除配置缓存失败:', e.message);
   }

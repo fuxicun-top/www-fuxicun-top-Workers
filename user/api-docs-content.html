@@ -27,7 +27,7 @@
 .fxdoc .scrim{display:none}
 .fxdoc .card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0;background:#fff}
 .fxdoc .card h3{margin-top:0}
-.fxdoc .req{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+.fxdoc .req{position:relative;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 78px 10px 14px;min-height:44px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
 .fxdoc .m{font-weight:700;border-radius:6px;padding:1px 9px;color:#fff;font-size:12.5px;letter-spacing:.4px}
 .fxdoc .m-get{background:#1d7a4f}.fxdoc .m-post{background:#2456a6}.fxdoc .m-put{background:#b45309}.fxdoc .m-delete{background:#b91c1c}.fxdoc .m-patch{background:#7c3aed}
 .fxdoc .auth{display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:999px;padding:1px 11px;font-size:13px;margin:10px 0 2px}
@@ -36,7 +36,7 @@
 .fxdoc th{background:var(--bg);white-space:nowrap}
 .fxdoc .req-y{color:#b91c1c;font-weight:700}.fxdoc .req-n{color:var(--mut)}
 .fxdoc .codewrap{position:relative;margin:10px 0}
-.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 78px 15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
 .fxdoc pre code{background:none;color:inherit;padding:0;font-size:13px;word-break:normal}
 .fxdoc .copybtn{position:absolute;top:8px;right:8px;background:#d8f3dc;color:#1b4332;border:1px solid #95d5b2;border-radius:8px;padding:3px 12px;font-size:12.5px;font-weight:600;cursor:pointer;z-index:2}
 .fxdoc .copybtn:hover{background:#2d6a4f;color:#fff;border-color:#2d6a4f}
@@ -297,7 +297,7 @@
 </div>
 <div class="panel" data-panel="ep-get-api-v1-health" data-group="基础与账号"><section class="card" id="ep-get-api-v1-health">
 <h3>健康检查</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/health</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/health</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/health" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>服务是否活着、是不是预览环境。第一次调用先打它：200 且 status=ok 说明地址与网络没问题。preview=true 表示当前是 yl 预览域名。</p>
 <h4>请求参数</h4>
@@ -342,7 +342,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-scopes" data-group="基础与账号"><section class="card" id="ep-get-api-v1-scopes">
 <h3>权限范围目录（scopes）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/scopes</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/scopes</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/scopes" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>全部权限范围目录：scope 名、中文说明、可开通角色、是否受限权限；default_scopes 是新建 Key 不勾选时的默认权限。</p>
 <h4>请求参数</h4>
@@ -399,7 +399,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-openapi-json" data-group="基础与账号"><section class="card" id="ep-get-api-v1-openapi-json">
 <h3>OpenAPI 描述（Key 版）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/openapi.json</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/openapi.json</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/openapi.json" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>OpenAPI 3.0.3 描述，含 /api/v1 全部端点与所需权限说明（data 字段内）。导入工具平台时服务器地址填 https://www.fuxicun.top/api/v1，鉴权选请求头 X-API-Key。</p>
 <h4>请求参数</h4>
@@ -461,7 +461,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-bootstrap" data-group="基础与账号"><section class="card" id="ep-get-api-v1-bootstrap">
 <h3>站点公开数据合并（bootstrap）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/bootstrap</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/bootstrap</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/bootstrap" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>一次拿分类、导航、轮播与非敏感站点配置，适合做小程序/镜像站首页初始化。敏感配置项自动过滤。</p>
 <h4>请求参数</h4>
@@ -533,7 +533,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-me" data-group="基础与账号"><section class="card" id="ep-get-api-v1-me">
 <h3>当前 Key 与账号信息（me）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/me</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/me</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/me" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：任意有效 Key（无特定 scope 要求）</span></div>
 <p>验证 Key 是否可用、属于哪个账号、开通了哪些权限。拿到 Key 后第二次调用就打它；401 是 Key 问题，200 后再查具体接口的 scope。</p>
 <h4>请求参数</h4>
@@ -594,7 +594,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-articles" data-group="文章"><section class="card" id="ep-get-api-v1-articles">
 <h3>文章列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/articles</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：已发布列表可免 Key 公开读；带 Key 时需 articles:read；查非已发布必须带 Key 且需 articles:read</span></div>
 <p>分页列表（不含正文）。status 默认 published；查 draft/pending 时普通用户只看到自己的。keyword 匹配标题/摘要。</p>
 <h4>请求参数</h4>
@@ -666,7 +666,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-get-api-v1-articles-idorslug">
 <h3>文章详情</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/:idOrSlug</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/:idOrSlug" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：已发布可免 Key 公开读；带 Key 时需 articles:read；非已发布必须带 Key 且需 articles:read（普通用户仅自己）</span></div>
 <p>单篇文章完整字段（含正文 content）。:idOrSlug 传数字按 id 查，传文本按 slug 查。</p>
 <h4>请求参数</h4>
@@ -733,7 +733,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-v1-articles" data-group="文章"><section class="card" id="ep-post-api-v1-articles">
 <h3>创建文章</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/v1/articles</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 articles:write</span></div>
 <p>新建文章，默认草稿。支持指定 slug、幂等键防重复、dry_run 只校验。普通用户 status 只能 draft/pending，发布由站方审核处理；直接传 published 会因无发布权限返回 403。</p>
 <h4>请求参数</h4>
@@ -837,7 +837,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-v1-articles-validate" data-group="文章"><section class="card" id="ep-post-api-v1-articles-validate">
 <h3>文章校验（dry-run 报告）</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles/validate</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/validate</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/validate" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 articles:write</span></div>
 <p>只校验不落库：返回 valid、errors、warnings、规范化后的字段、外链图片清单、slug 冲突。正式创建前先调它，能一次看清所有问题。入参同创建文章。</p>
 <h4>请求参数</h4>
@@ -939,7 +939,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-put-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-put-api-v1-articles-idorslug">
 <h3>更新文章</h3>
-<div class="req"><span class="m m-put">PUT</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div class="req"><span class="m m-put">PUT</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/:idOrSlug</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/:idOrSlug" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 articles:write（普通用户仅自己的文章）</span></div>
 <p>更新文章：只传要改的字段，没传的保持原值（分类没传保持原分类）。改 status 到 published 同样需要发布权限。支持 dry_run 预览 would_update。别名方法 PATCH 效果相同。</p>
 <p>别名：<code>PATCH 同路径效果相同</code></p>
@@ -1023,7 +1023,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-delete-api-v1-articles-idorslug" data-group="文章"><section class="card" id="ep-delete-api-v1-articles-idorslug">
 <h3>删除文章</h3>
-<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug</span></div>
+<div class="req"><span class="m m-delete">DELETE</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/:idOrSlug</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/:idOrSlug" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 articles:delete（普通用户仅自己的文章）</span></div>
 <p>删除文章及其评论、点赞、页面编排引用，不可恢复。示例带 dry_run=1 只预览 would_delete；真删去掉 query。</p>
 <h4>请求参数</h4>
@@ -1075,7 +1075,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-articles-idorslug-comments" data-group="文章"><section class="card" id="ep-get-api-v1-articles-idorslug-comments">
 <h3>文章评论列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 comments:read</span></div>
 <p>某篇文章已审核通过（approved）的评论分页列表，最新在前。</p>
 <h4>请求参数</h4>
@@ -1136,7 +1136,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-v1-articles-idorslug-comments" data-group="文章"><section class="card" id="ep-post-api-v1-articles-idorslug-comments">
 <h3>发表评论</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/articles/:idOrSlug/comments" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 comments:write</span></div>
 <p>以 Key 所属账号身份发表评论，直接 approved。content 1-1000 字，服务端清理危险标签。支持 dry_run。</p>
 <h4>请求参数</h4>
@@ -1196,7 +1196,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-categories" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-categories">
 <h3>分类列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/categories</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/categories</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/categories" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 categories:read</span></div>
 <p>全部分类（含每类文章总数 article_count，含未发布）。建文章前先调它拿 category_slug。免 Key 查分类请用公开只读 API 的分类列表。</p>
 <h4>请求参数</h4>
@@ -1253,7 +1253,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-media" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-media">
 <h3>媒体列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/media</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/media</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/media" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 media:read</span></div>
 <p>媒体库分页列表，最新在前。普通用户只看到自己上传的。type 按 MIME 前缀过滤，如 image / video。</p>
 <h4>请求参数</h4>
@@ -1315,7 +1315,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-v1-media-upload" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-post-api-v1-media-upload">
 <h3>上传图片 / 视频</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/v1/media/upload</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/v1/media/upload</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/media/upload" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 media:upload</span></div>
 <p>multipart/form-data 上传到官网 R2，返回官网地址 url，直接用作封面/正文图。图片 JPG/PNG/WebP/GIF ≤5MB，视频 MP4/WebM ≤100MB；校验文件头，改扩展名冒充会被拒绝。</p>
 <h4>请求参数</h4>
@@ -1377,7 +1377,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-v1-comments" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-get-api-v1-comments">
 <h3>我的评论列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/v1/comments</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/v1/comments</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/comments" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：Key 权限 comments:read</span></div>
 <p>评论分页列表。普通账号只返回自己发的评论；带 status / article_id 可筛选。</p>
 <h4>请求参数</h4>
@@ -1439,7 +1439,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-delete-api-v1-comments-id" data-group="分类 / 媒体 / 评论"><section class="card" id="ep-delete-api-v1-comments-id">
 <h3>删除自己的评论</h3>
-<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/v1/comments/:id</span></div>
+<div class="req"><span class="m m-delete">DELETE</span><span class="req-url">https://www.fuxicun.top/api/v1/comments/:id</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/v1/comments/:id" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：任意有效 Key（仅删自己的评论）</span></div>
 <p>删除自己发的一条评论。示例带 dry_run=1 只预览；真删去掉 query。删他人的评论需要评论审核权限，普通账号返回 403。</p>
 <h4>请求参数</h4>
@@ -1489,7 +1489,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-user-api-keys" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys">
 <h3>我的 Key 列表</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
 <p>自己全部 Key 的掩码列表（不含明文）：名称、权限、状态、是否永久、最近使用时间。</p>
 <h4>请求参数</h4>
@@ -1560,7 +1560,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-user-api-keys" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys">
 <h3>新建 Key</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一；用 Key 自助新建时必须另带 password</span></div>
 <p>新建一个 Key 并直接返回明文 api_key（只在本人新建时返回）。一个应用一个 Key；每账号最多 20 个有效 Key。scopes 不传默认只读文章+分类；只能勾自己角色允许的权限，越权返回 403。</p>
 <h4>请求参数</h4>
@@ -1656,7 +1656,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-user-api-keys-scopes" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys-scopes">
 <h3>可勾选权限目录</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys/scopes</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/scopes</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/scopes" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
 <p>按当前账号角色返回每项权限能否勾选（allowed_for_role / grantable），个人中心勾选框同款数据源。</p>
 <h4>请求参数</h4>
@@ -1716,7 +1716,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-get-api-user-api-keys-id">
 <h3>Key 详情（掩码）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
 <p>单个 Key 的掩码详情，只能查自己的。</p>
 <h4>请求参数</h4>
@@ -1779,12 +1779,12 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-user-api-keys-id-view" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-view">
 <h3>查看 Key 明文</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/view</span></div>
-<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id/view</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id/view" aria-label="复制请求地址">复制</button></div>
+<div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一；网页登录直接查看，用 Key 调用才需带 password</span></div>
 <p>登录后点小眼睛直接查看明文（加密存储，可多次查看，不用再输密码），每次查看记审计。忘记 Key 不用重建。已吊销的 Key 不能查看（409）。用 API Key 本身调用本接口时仍需传 password。</p>
 <h4>请求参数</h4>
-<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-y">必填</span></td><td>你的登录密码（重新验证本人；失败计入限流，1 小时错 10 次锁定）</td></tr></tbody></table></div>
-<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>400</code></td><td>未提供 password</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>登录密码不正确，或不是自己的 Key</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>409</code></td><td>该 Key 已吊销，不能查看明文</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>参数名</th><th>位置</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td><code>id</code></td><td>path</td><td>integer</td><td><span class="req-y">必填</span></td><td>Key id</td></tr><tr><td><code>password</code></td><td>body</td><td>string</td><td><span class="req-n">选填</span></td><td>仅用 API Key 调用时必填（登录密码）；网页登录 JWT 查看可不传</td></tr></tbody></table></div>
+<h4>返回状态码</h4><div class="tbl"><table><thead><tr><th>状态码</th><th>说明</th></tr></thead><tbody><tr><td><code>200</code></td><td>成功</td></tr><tr><td><code>401</code></td><td>未登录（JWT 缺失/过期）且未带有效 Key</td></tr><tr><td><code>403</code></td><td>不是自己的 Key（用 Key 调用时密码不正确也返回 403）</td></tr><tr><td><code>404</code></td><td>Key 不存在</td></tr><tr><td><code>409</code></td><td>该 Key 已吊销，不能查看明文</td></tr><tr><td><code>429</code></td><td>密码验证失败次数过多（1 小时内 10 次）或 Key 限流</td></tr></tbody></table></div>
 <h4>返回示例</h4>
 <div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>{
   "success": true,
@@ -1815,16 +1815,14 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 <div class="langwrap"><div class="langtabs"><button type="button" data-lang="curl" class="on">curl</button><button type="button" data-lang="php">PHP</button><button type="button" data-lang="python">Python</button><button type="button" data-lang="js">JavaScript</button></div><div class="langpane on" data-lang="curl"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>curl -s -X POST "https://www.fuxicun.top/api/user/api-keys/3/view" \
   -H "Authorization: Bearer 你的登录JWT" \
   -H "Content-Type: application/json" \
-  -d '{"password": "你的登录密码"}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
+  -d '{}'</code></pre></div></div><div class="langpane" data-lang="php"><div class="codewrap"><button class="copybtn" type="button">复制</button><pre><code>&lt;?php
 $url = 'https://www.fuxicun.top/api/user/api-keys/3/view';
 $ch = curl_init($url);
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER =&gt; true,
     CURLOPT_CUSTOMREQUEST =&gt; 'POST',
     CURLOPT_HTTPHEADER =&gt; ['Authorization: Bearer 你的登录JWT', 'Content-Type: application/json'],
-    CURLOPT_POSTFIELDS =&gt; json_encode([
-        'password' =&gt; '你的登录密码'
-    ], JSON_UNESCAPED_UNICODE),
+    CURLOPT_POSTFIELDS =&gt; json_encode([], JSON_UNESCAPED_UNICODE),
 ]);
 $resp = curl_exec($ch);
 echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n", $resp, "\n";
@@ -1832,9 +1830,7 @@ curl_close($ch);</code></pre></div></div><div class="langpane" data-lang="python
 
 url = "https://www.fuxicun.top/api/user/api-keys/3/view"
 headers = {"Authorization": "Bearer 你的登录JWT"}
-payload = {
-    "password": "你的登录密码"
-}
+payload = {}
 
 resp = requests.post(url, headers=headers, json=payload, timeout=30)
 print(resp.status_code)
@@ -1843,9 +1839,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
   const options = {
     method: "POST",
     headers: { "Authorization": "Bearer 你的登录JWT", "Content-Type": "application/json" },
-    body: JSON.stringify({
-        "password": "你的登录密码"
-    }),
+    body: JSON.stringify({}),
   };
   const resp = await fetch(url, options);
   console.log(resp.status);
@@ -1854,7 +1848,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-put-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-put-api-user-api-keys-id">
 <h3>改名 / 改权限</h3>
-<div class="req"><span class="m m-put">PUT</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div class="req"><span class="m m-put">PUT</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一</span></div>
 <p>改 Key 名称和/或权限范围，立即生效（下一次调用按新权限判定）。只传要改的字段。</p>
 <h4>请求参数</h4>
@@ -1940,7 +1934,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-user-api-keys-id-rotate" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-rotate">
 <h3>轮换 Key（换新明文）</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/rotate</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id/rotate</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id/rotate" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
 <p>生成新明文，旧明文立即失效，名称/权限不变。怀疑泄露时用它，调用方换新配置即可。已吊销的 Key 轮换后恢复 active。</p>
 <h4>请求参数</h4>
@@ -2016,7 +2010,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-post-api-user-api-keys-id-revoke" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-post-api-user-api-keys-id-revoke">
 <h3>吊销 Key</h3>
-<div class="req"><span class="m m-post">POST</span><span>https://www.fuxicun.top/api/user/api-keys/:id/revoke</span></div>
+<div class="req"><span class="m m-post">POST</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id/revoke</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id/revoke" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码</span></div>
 <p>立即失效，保留记录与审计。重复吊销返回 200 并提示已是吊销状态。</p>
 <h4>请求参数</h4>
@@ -2090,7 +2084,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-delete-api-user-api-keys-id" data-group="API Key 管理（自己的 Key）"><section class="card" id="ep-delete-api-user-api-keys-id">
 <h3>删除 Key</h3>
-<div class="req"><span class="m m-delete">DELETE</span><span>https://www.fuxicun.top/api/user/api-keys/:id</span></div>
+<div class="req"><span class="m m-delete">DELETE</span><span class="req-url">https://www.fuxicun.top/api/user/api-keys/:id</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/user/api-keys/:id" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：网页登录 JWT，或已有 API Key（机器自助）二选一，且必须带登录密码（放 body）</span></div>
 <p>硬删 Key 记录（审计保留），明文随之不可恢复。只是停用优先用吊销。</p>
 <h4>请求参数</h4>

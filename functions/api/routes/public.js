@@ -32,11 +32,11 @@ export async function handlePublic(request, env, path, method) {
   }
 
   if (path === '/categories') {
-    return await getCategories(env);
+    return await getCategories(request, env);
   }
 
   if (path === '/banners') {
-    return await getBanners(env);
+    return await getBanners(request, env);
   }
 
   if (path === '/config') {
@@ -44,11 +44,11 @@ export async function handlePublic(request, env, path, method) {
   }
 
   if (path === '/nav') {
-    return await getNavItems(env);
+    return await getNavItems(request, env);
   }
 
   if (path === '/home-modules') {
-    return await getHomeModules(env);
+    return await getHomeModules(request, env);
   }
 
   if (path === '/page-articles') {
@@ -62,7 +62,7 @@ export async function handlePublic(request, env, path, method) {
   // 自定义页面：/pages/:slug
   const pageMatch = path.match(/^\/pages\/([^\/]+)$/);
   if (pageMatch && method === 'GET') {
-    return await getPageBySlug(env, pageMatch[1]);
+    return await getPageBySlug(request, env, pageMatch[1]);
   }
 
   // 公开媒体列表：/media
@@ -106,8 +106,8 @@ async function getBootstrap(request, env) {
   });
 }
 
-async function getCategories(env) {
-  const cacheEnabled = await isCacheEnabled(env);
+async function getCategories(request, env) {
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get('cache:categories', 'json');
@@ -127,11 +127,11 @@ async function getCategories(env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(list), 'MISS');
+  return withCacheHeader(successResponse(list), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
-async function getBanners(env) {
-  const cacheEnabled = await isCacheEnabled(env);
+async function getBanners(request, env) {
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get('cache:banners', 'json');
@@ -151,12 +151,12 @@ async function getBanners(env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(list), 'MISS');
+  return withCacheHeader(successResponse(list), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 async function getPublicConfig(request, env) {
   // 尝试从 KV 缓存读取
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get('cache:config:' + new URL(request.url).hostname, 'json');
@@ -181,13 +181,13 @@ async function getPublicConfig(request, env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(result), 'MISS');
+  return withCacheHeader(successResponse(result), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 获取导航菜单（公开，带 KV 缓存）
-async function getNavItems(env) {
+async function getNavItems(request, env) {
   // 尝试从 KV 缓存读取
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get('cache:nav', 'json');
@@ -208,14 +208,14 @@ async function getNavItems(env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(list), 'MISS');
+  return withCacheHeader(successResponse(list), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 通过 slug 获取自定义页面（公开，带 KV 缓存）
-async function getPageBySlug(env, slug) {
+async function getPageBySlug(request, env, slug) {
   // 尝试从 KV 缓存读取
   const cacheKey = 'cache:page:' + slug;
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -243,7 +243,7 @@ async function getPageBySlug(env, slug) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(page), 'MISS');
+  return withCacheHeader(successResponse(page), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 公开媒体列表（画廊：管理员固定图按设置顺序排前面，其余图片按时间排后面；
@@ -257,7 +257,7 @@ async function getPublicMedia(request, env) {
   const isImage = type.indexOf('image') === 0;
 
   const cacheKey = 'cache:media:v2:' + type + ':' + page + ':' + pageSize;
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -310,14 +310,14 @@ async function getPublicMedia(request, env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(data), 'MISS');
+  return withCacheHeader(successResponse(data), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 首页模块列表（公开，仅返回 active 模块）
-async function getHomeModules(env) {
+async function getHomeModules(request, env) {
   // 尝试从 KV 缓存读取
   const cacheKey = 'cache:home-modules';
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -347,7 +347,7 @@ async function getHomeModules(env) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(list), 'MISS');
+  return withCacheHeader(successResponse(list), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 获取内容页面相关文章（公开，带 KV 缓存）
@@ -360,7 +360,7 @@ async function getPageArticles(request, env) {
   }
 
   const cacheKey = 'cache:page-articles:v2:' + slug;
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -451,7 +451,7 @@ async function getPageArticles(request, env) {
     } catch (e) { /* 忽略 */ }
   }
 
-  return withCacheHeader(successResponse(data), 'MISS');
+  return withCacheHeader(successResponse(data), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // 获取页面板块内容（公开，带 KV 缓存）
@@ -462,7 +462,7 @@ async function getPageSections(request, env) {
   if (!slug) return errorResponse('缺少页面标识');
 
   const cacheKey = 'cache:page-sections:' + slug;
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -484,5 +484,5 @@ async function getPageSections(request, env) {
     } catch (e) { /* 忽略 */ }
   }
 
-  return withCacheHeader(successResponse(result), 'MISS');
+  return withCacheHeader(successResponse(result), cacheEnabled ? 'MISS' : 'BYPASS');
 }

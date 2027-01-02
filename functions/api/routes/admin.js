@@ -785,6 +785,9 @@ async function getConfig(request, env) {
   // yl预览API文档覆盖隔离键：yl后台读yl专属覆盖，正式读正式覆盖；内部键不外露
   if (new URL(request.url).hostname === 'yl.fuxicun.top' && result.api_docs_overrides_yl !== undefined) result.api_docs_overrides = result.api_docs_overrides_yl;
   delete result.api_docs_overrides_yl;
+  // KV缓存域名隔离：yl后台显示yl专属开关（默认关且运行时强制不启用），正式显示正式开关
+  if (new URL(request.url).hostname === 'yl.fuxicun.top') result.cache_enabled = result.cache_enabled_yl !== undefined ? result.cache_enabled_yl : 'false';
+  delete result.cache_enabled_yl;
   return successResponse(result);
 }
 
@@ -802,7 +805,7 @@ async function updateConfig(request, env, user) {
     'home_featured', 'home_news',
     'rate_limit_exempt_ips',
     'comment_policy', 'comment_review', 'like_policy', 'sensitive_words',
-    'cache_enabled',
+    'cache_enabled', 'cache_enabled_yl',
     'site_title','site_subtitle','logo_text','home_hero_title','home_hero_subtitle','home_intro','announcement_enabled','announcement_text','announcement_link','announcement_yl_enabled','announcement_yl_text','announcement_yl_link','search_hot_words','footer_links','footer_community_links','privacy_content','terms_content','api_docs_public_intro','api_docs_public_quickstart','api_docs_user_intro','api_docs_user_quickstart','api_docs_admin_intro','api_docs_admin_quickstart','api_docs_overrides','api_docs_overrides_yl'
   ];
 
@@ -813,9 +816,11 @@ async function updateConfig(request, env, user) {
       if (data['announcement_'+k] !== undefined) { data['announcement_yl_'+k] = data['announcement_'+k]; delete data['announcement_'+k]; }
     });
     if (data.api_docs_overrides !== undefined) { data.api_docs_overrides_yl = data.api_docs_overrides; delete data.api_docs_overrides; }
+    // yl保存缓存开关只写yl隔离键，绝不关闭正式KV；运行时yl强制不启用
+    if (data.cache_enabled !== undefined) { data.cache_enabled_yl = 'false'; delete data.cache_enabled; }
   } else {
     delete data.announcement_yl_enabled; delete data.announcement_yl_text; delete data.announcement_yl_link;
-    delete data.api_docs_overrides_yl;
+    delete data.api_docs_overrides_yl; delete data.cache_enabled_yl;
   }
   // API文档覆盖校验：JSON对象，三套分类，单项说明上限20000字
   for (const ok of ['api_docs_overrides','api_docs_overrides_yl']) {
@@ -911,7 +916,7 @@ async function updateConfig(request, env, user) {
     );
   }
 
-  // 同步 cache_enabled 到 KV（快速读取，避免每次查 DB）
+  // 同步正式 cache_enabled 到 KV（yl已在上方改写隔离键，不会走到这里）
   if (data.cache_enabled !== undefined && env.FUXICUN_KV) {
     try { await env.FUXICUN_KV.put('setting:cache_enabled', String(data.cache_enabled)); } catch (e) {}
   }

@@ -108,7 +108,7 @@ export async function handleArticles(request, env, path, method) {
   // 评论策略查询（公开接口，前端用于控制表单显示）
   const policyMatch = path.match(/^\/articles\/(\d+)\/comment-policy$/);
   if (policyMatch && method === 'GET') {
-    return await getCommentPolicy(env, policyMatch[1]);
+    return await getCommentPolicy(request, env, policyMatch[1]);
   }
 
   return errorResponse('接口不存在', 404);
@@ -131,7 +131,7 @@ async function getArticles(request, env) {
   const cacheKey = 'articles:list:' + page + ':' + pageSize + ':' + category + ':' + keyword + ':' + featured + ':' + sort;
 
   // 尝试从 KV 缓存读取（仅在无关键词搜索时使用缓存）
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (!keyword && cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -197,7 +197,7 @@ async function getArticles(request, env) {
   }
 
   resultList.forEach(withSummary);
-  return withCacheHeader(listResponse(resultList, total, page, pageSize), 'MISS');
+  return withCacheHeader(listResponse(resultList, total, page, pageSize), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // ==============================
@@ -515,10 +515,10 @@ async function likeArticle(request, env, id) {
 // 获取文章评论策略（公开接口）
 // 返回文章级策略，未设置则返回全局策略
 // ==============================
-async function getCommentPolicy(env, articleId) {
+async function getCommentPolicy(request, env, articleId) {
   try {
     const cacheKey = 'cache:comment-policy:' + articleId;
-    const cacheEnabled = await isCacheEnabled(env);
+    const cacheEnabled = await isCacheEnabled(env, request);
     if (cacheEnabled && env.FUXICUN_KV) {
       try {
         const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -553,7 +553,7 @@ async function getCommentPolicy(env, articleId) {
       } catch (e) { /* 忽略缓存写入失败 */ }
     }
 
-    return withCacheHeader(successResponse(data), 'MISS');
+    return withCacheHeader(successResponse(data), cacheEnabled ? 'MISS' : 'BYPASS');
   } catch (e) {
     console.error('获取评论策略失败:', e);
     return errorResponse('获取失败');

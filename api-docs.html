@@ -40,7 +40,7 @@
 .fxdoc .scrim{display:none}
 .fxdoc .card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0;background:#fff}
 .fxdoc .card h3{margin-top:0}
-.fxdoc .req{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
+.fxdoc .req{position:relative;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 78px 10px 14px;min-height:44px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all}
 .fxdoc .m{font-weight:700;border-radius:6px;padding:1px 9px;color:#fff;font-size:12.5px;letter-spacing:.4px}
 .fxdoc .m-get{background:#1d7a4f}.fxdoc .m-post{background:#2456a6}.fxdoc .m-put{background:#b45309}.fxdoc .m-delete{background:#b91c1c}.fxdoc .m-patch{background:#7c3aed}
 .fxdoc .auth{display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;border-radius:999px;padding:1px 11px;font-size:13px;margin:10px 0 2px}
@@ -49,7 +49,7 @@
 .fxdoc th{background:var(--bg);white-space:nowrap}
 .fxdoc .req-y{color:#b91c1c;font-weight:700}.fxdoc .req-n{color:var(--mut)}
 .fxdoc .codewrap{position:relative;margin:10px 0}
-.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fxdoc pre{background:#0f172a;color:#e2e8f0;padding:15px 78px 15px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.62;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
 .fxdoc pre code{background:none;color:inherit;padding:0;font-size:13px;word-break:normal}
 .fxdoc .copybtn{position:absolute;top:8px;right:8px;background:#d8f3dc;color:#1b4332;border:1px solid #95d5b2;border-radius:8px;padding:3px 12px;font-size:12.5px;font-weight:600;cursor:pointer;z-index:2}
 .fxdoc .copybtn:hover{background:#2d6a4f;color:#fff;border-color:#2d6a4f}
@@ -272,7 +272,7 @@
 </div>
 <div class="panel" data-panel="ep-get-api-public-v1" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1">
 <h3>公开 API 入口索引</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>返回公开只读 API 的名称、文档地址、OpenAPI 地址与全部端点清单，第一次接入先调它确认地址没写错。</p>
 <h4>请求参数</h4>
@@ -325,7 +325,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-site" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-site">
 <h3>站点信息</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/site</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/site</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/site" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>站点名称、简介、关键词、联系方式、已发布文章总数。只返回白名单配置项，敏感配置永不返回。</p>
 <h4>请求参数</h4>
@@ -381,7 +381,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-categories" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-categories">
 <h3>分类列表（公开）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/categories</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/categories</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/categories" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>全部分类及各自已发布文章数，每项带该分类文章列表的直达地址 articles_url。拿 category slug 去筛文章列表。</p>
 <h4>请求参数</h4>
@@ -430,7 +430,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-articles" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles">
 <h3>已发布文章列表 / 关键词搜索</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/articles</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/articles" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>只返回已发布文章摘要（不含正文）。keyword 同时匹配标题/摘要/正文；category 按分类 slug 筛选；sort 控制排序。</p>
 <h4>请求参数</h4>
@@ -498,7 +498,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-articles-slug" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles-slug">
 <h3>文章详情（JSON）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles/:slug</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/articles/:slug</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/articles/:slug" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>已发布文章详情：摘要字段 + content_html（清理过的 HTML 正文）+ content_markdown（Markdown 正文）。:slug 也可传数字文章 id。草稿/待审文章一律 404，与不存在无区别。</p>
 <h4>请求参数</h4>
@@ -559,7 +559,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-articles-slug-md" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-articles-slug-md">
 <h3>文章 Markdown 纯文本</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/articles/:slug.md</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/articles/:slug.md</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/articles/:slug.md" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>返回 text/markdown 纯文本：标题、摘要、来源/分类/作者/时间、封面图、正文、转载注明。给智能体抓取、喂知识库最方便。</p>
 <h4>请求参数</h4>
@@ -605,7 +605,7 @@ print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><d
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-search" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-search">
 <h3>全站搜索已发布文章</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/search</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/search</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/search" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>按关键词搜已发布文章（标题/摘要/正文），返回结构与文章列表相同。q 必填，缺了返回 400。</p>
 <h4>请求参数</h4>
@@ -672,7 +672,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-search-all" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-search-all">
 <h3>全站分组搜索（文章/图片/视频/分类/页面）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/search/all</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/search/all</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/search/all" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>站内搜索框同款接口：一次返回文章、图片、视频、分类、页面五组结果，只含已发布公开内容。图片靠图注/alt/所属文章匹配，视频靠媒体库文件名/正文视频/所属文章匹配（无字幕索引）。</p>
 <h4>请求参数</h4>
@@ -780,7 +780,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-sitemap" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-sitemap">
 <h3>公开 URL 清单（JSON sitemap）</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/sitemap</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/sitemap</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/sitemap" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>主要页面 + 全部已发布文章（最多 500 篇）的 URL 清单，每篇带 Markdown 地址。做全站抓取/建索引先调它。</p>
 <h4>请求参数</h4>
@@ -836,7 +836,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-api-public-v1-openapi-json" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-api-public-v1-openapi-json">
 <h3>公开版 OpenAPI 描述</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/api/public/v1/openapi.json</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/api/public/v1/openapi.json</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/api/public/v1/openapi.json" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>OpenAPI 3.0.3 描述（裸 JSON，不带 success/data 外壳），可直接导入智能体/工具平台生成调用。</p>
 <h4>请求参数</h4>
@@ -890,7 +890,7 @@ print(resp.json())</code></pre></div></div><div class="langpane" data-lang="js">
 </section></div>
 <div class="panel" data-panel="ep-get-llms-txt" data-group="公开只读 API（免 Key）"><section class="card" id="ep-get-llms-txt">
 <h3>AI 入口说明 llms.txt</h3>
-<div class="req"><span class="m m-get">GET</span><span>https://www.fuxicun.top/llms.txt</span></div>
+<div class="req"><span class="m m-get">GET</span><span class="req-url">https://www.fuxicun.top/llms.txt</span><button class="copybtn" type="button" data-copy-text="https://www.fuxicun.top/llms.txt" aria-label="复制请求地址">复制</button></div>
 <div><span class="auth">鉴权：公开，免 Key</span></div>
 <p>纯文本：站点简介、公开 API 清单、主要页面、分类与最新文章（最多 50 篇，含 Markdown 地址）。智能体冷启动先读它。别名地址 /api/public/v1/llms.txt 内容相同。</p>
 <h4>请求参数</h4>
@@ -938,15 +938,32 @@ print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><d
 <script>
 (function(){
   function bind(root){
+    // 请求地址框/代码框统一右上角复制按钮：生成版已带按钮，后台整页覆盖的旧HTML自动补齐
+    root.querySelectorAll('.req').forEach(function(req){
+      if(req.querySelector('.copybtn'))return;
+      var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';b.setAttribute('aria-label','复制请求地址');req.appendChild(b);
+    });
+    root.querySelectorAll('pre').forEach(function(pre){
+      var p=pre.parentElement;
+      if(p&&p.classList.contains('codewrap')){if(!p.querySelector('.copybtn')){var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';p.insertBefore(b,pre);}return;}
+      if(!p)return;
+      var wrap=document.createElement('div');wrap.className='codewrap';
+      var btn=document.createElement('button');btn.type='button';btn.className='copybtn';btn.textContent='复制';
+      p.insertBefore(wrap,pre);wrap.appendChild(btn);wrap.appendChild(pre);
+    });
     root.querySelectorAll('.copybtn').forEach(function(btn){
       if(btn.dataset.bound)return;btn.dataset.bound='1';
       btn.addEventListener('click',function(){
-        var pre=btn.parentElement.querySelector('pre');if(!pre)return;
-        var text=pre.innerText;
-        function done(){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制';},1600);}
-        if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(function(){fallback();});}
+        var text=btn.dataset.copyText||'';
+        if(!text){
+          var req=btn.closest('.req');
+          if(req){var u=req.querySelector('.req-url');text=u?u.innerText.trim():Array.prototype.filter.call(req.querySelectorAll('span'),function(x){return !x.classList.contains('m');}).map(function(x){return x.innerText.trim();}).join(' ');}
+          else{var pre=btn.parentElement.querySelector('pre');if(!pre)return;text=pre.innerText;}
+        }
+        function done(ok){btn.textContent=ok?'已复制':'复制失败';setTimeout(function(){btn.textContent='复制';},1600);}
+        function fallback(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();done(ok);}
+        if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){done(true);}).catch(fallback);}
         else fallback();
-        function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();done();}
       });
     });
     root.querySelectorAll('.langtabs').forEach(function(tabs){
@@ -1018,5 +1035,5 @@ print(resp.text)</code></pre></div></div><div class="langpane" data-lang="js"><d
   document.addEventListener('DOMContentLoaded',function(){bind(document);});
 })();
 </script>
-<script defer src="/js/common/site-content-apply.js?v=20270102-apidocmgmt2" data-kind="public"></script></body>
+<script defer src="/js/common/site-content-apply.js?v=20270102-apidocmgmt10" data-kind="public"></script></body>
 </html>

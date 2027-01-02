@@ -362,7 +362,12 @@
         // 填充缓存开关
         var cacheEnabled = document.getElementById('cache_enabled');
         if (cacheEnabled) {
-          cacheEnabled.checked = data.cache_enabled !== 'false'; // 默认启用
+          if (location.hostname === 'yl.fuxicun.top') {
+            cacheEnabled.checked = false; cacheEnabled.disabled = true;
+            cacheEnabled.title = 'yl预览开发版强制不启用KV缓存';
+          } else {
+            cacheEnabled.checked = data.cache_enabled !== 'false'; // 正式默认启用
+          }
         }
         Utils.hideLoading('#settings-card');
         window.__settingsLoading = false;

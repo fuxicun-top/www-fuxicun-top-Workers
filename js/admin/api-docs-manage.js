@@ -102,8 +102,26 @@ function sanitizePreview(html){
  d.querySelectorAll('*').forEach(function(n){Array.prototype.slice.call(n.attributes||[]).forEach(function(a){var name=a.name.toLowerCase(),val=String(a.value||'').trim().toLowerCase();if(name.indexOf('on')===0||((name==='href'||name==='src')&&val.indexOf('javascript:')===0))n.removeAttribute(a.name);});});
  return d.innerHTML;
 }
+function fxEnsureCopyBtns(root){
+ root.querySelectorAll('.req').forEach(function(req){if(req.querySelector('.copybtn'))return;var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';b.setAttribute('aria-label','复制请求地址');req.appendChild(b);});
+ root.querySelectorAll('pre').forEach(function(pre){var p=pre.parentElement;if(!p)return;if(p.classList.contains('codewrap')){if(!p.querySelector('.copybtn')){var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';p.insertBefore(b,pre);}return;}var wrap=document.createElement('div');wrap.className='codewrap';var btn=document.createElement('button');btn.type='button';btn.className='copybtn';btn.textContent='复制';p.insertBefore(wrap,pre);wrap.appendChild(btn);wrap.appendChild(pre);});
+}
+function fxCopyText(btn){
+ var text=btn.dataset.copyText||'';
+ if(text)return text;
+ var req=btn.closest('.req');
+ if(req){var u=req.querySelector('.req-url');return u?u.innerText.trim():Array.prototype.filter.call(req.querySelectorAll('span'),function(x){return !x.classList.contains('m');}).map(function(x){return x.innerText.trim();}).join(' ');}
+ var pre=btn.parentElement.querySelector('pre');return pre?pre.innerText:'';
+}
+function fxDoCopy(btn){
+ var text=fxCopyText(btn);if(!text)return;
+ function done(ok){btn.textContent=ok?'已复制':'复制失败';setTimeout(function(){btn.textContent='复制';},1600);}
+ function fallback(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();done(ok);}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){done(true);}).catch(fallback);else fallback();
+}
 function rebindPreview(root){
- root.querySelectorAll('.copybtn').forEach(function(btn){btn.onclick=function(){var pre=btn.parentElement.querySelector('pre');if(!pre)return;function done(){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制';},1600);}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(pre.innerText).then(done).catch(done);else done();};});
+ fxEnsureCopyBtns(root);
+ root.querySelectorAll('.copybtn').forEach(function(btn){btn.onclick=function(){fxDoCopy(btn);};});
  root.querySelectorAll('.langtabs').forEach(function(tabs){var wrap=tabs.parentElement;tabs.querySelectorAll('button').forEach(function(btn){btn.onclick=function(){tabs.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===btn);});wrap.querySelectorAll('.langpane').forEach(function(pn){pn.classList.toggle('on',pn.dataset.lang===btn.dataset.lang);});};});});
 }
 function preview(){

@@ -23,7 +23,7 @@ export async function handleComments(request, env, path, method) {
   // 获取文章评论（公开，仅返回已审核通过的评论）
   const commentsMatch = path.match(/^\/articles\/(\d+)\/comments$/);
   if (commentsMatch && method === 'GET') {
-    return await getComments(env, commentsMatch[1]);
+    return await getComments(request, env, commentsMatch[1]);
   }
 
   // 发表评论（需登录，默认状态为 approved）
@@ -44,9 +44,9 @@ export async function handleComments(request, env, path, method) {
 // 获取文章评论（含嵌套回复）
 // 仅返回审核通过（approved）的评论
 // ==============================
-async function getComments(env, articleId) {
+async function getComments(request, env, articleId) {
   const cacheKey = 'cache:comments:' + articleId;
-  const cacheEnabled = await isCacheEnabled(env);
+  const cacheEnabled = await isCacheEnabled(env, request);
   if (cacheEnabled && env.FUXICUN_KV) {
     try {
       const cached = await env.FUXICUN_KV.get(cacheKey, 'json');
@@ -85,7 +85,7 @@ async function getComments(env, articleId) {
     } catch (e) { /* 忽略缓存写入失败 */ }
   }
 
-  return withCacheHeader(successResponse(roots), 'MISS');
+  return withCacheHeader(successResponse(roots), cacheEnabled ? 'MISS' : 'BYPASS');
 }
 
 // ==============================

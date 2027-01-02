@@ -12,14 +12,28 @@ function sanitize(html){
  });
  return d.innerHTML;
 }
+function fxEnsureCopyBtns(root){
+ root.querySelectorAll('.req').forEach(function(req){if(req.querySelector('.copybtn'))return;var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';b.setAttribute('aria-label','复制请求地址');req.appendChild(b);});
+ root.querySelectorAll('pre').forEach(function(pre){var p=pre.parentElement;if(!p)return;if(p.classList.contains('codewrap')){if(!p.querySelector('.copybtn')){var b=document.createElement('button');b.type='button';b.className='copybtn';b.textContent='复制';p.insertBefore(b,pre);}return;}var wrap=document.createElement('div');wrap.className='codewrap';var btn=document.createElement('button');btn.type='button';btn.className='copybtn';btn.textContent='复制';p.insertBefore(wrap,pre);wrap.appendChild(btn);wrap.appendChild(pre);});
+}
+function fxCopyText(btn){
+ var text=btn.dataset.copyText||'';
+ if(text)return text;
+ var req=btn.closest('.req');
+ if(req){var u=req.querySelector('.req-url');return u?u.innerText.trim():Array.prototype.filter.call(req.querySelectorAll('span'),function(x){return !x.classList.contains('m');}).map(function(x){return x.innerText.trim();}).join(' ');}
+ var pre=btn.parentElement.querySelector('pre');return pre?pre.innerText:'';
+}
+function fxDoCopy(btn){
+ var text=fxCopyText(btn);if(!text)return;
+ function done(ok){btn.textContent=ok?'已复制':'复制失败';setTimeout(function(){btn.textContent='复制';},1600);}
+ function fallback(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();done(ok);}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){done(true);}).catch(fallback);else fallback();
+}
 function rebind(root){
+ fxEnsureCopyBtns(root);
  root.querySelectorAll('.copybtn').forEach(function(btn){
    if(btn.dataset.bound)return;btn.dataset.bound='1';
-   btn.addEventListener('click',function(){
-     var pre=btn.parentElement.querySelector('pre');if(!pre)return;
-     function done(){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制';},1600);}
-     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(pre.innerText).then(done).catch(done);else done();
-   });
+   btn.addEventListener('click',function(){fxDoCopy(btn);});
  });
  root.querySelectorAll('.langtabs').forEach(function(tabs){
    if(tabs.dataset.bound)return;tabs.dataset.bound='1';var wrap=tabs.parentElement;
@@ -68,6 +82,7 @@ function applyOverrides(map){
  });
  return allDone;
 }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){rebind(document);});else rebind(document);
 fetch('/api/bootstrap').then(function(r){return r.json();}).then(function(r){
  var c=(r&&r.data&&r.data.config)||{};
  if(kind==='privacy'||kind==='terms'){var v=c[kind+'_content'];if(v){var a=document.querySelector('article');if(a)a.innerHTML=v;}return;}
